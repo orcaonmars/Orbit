@@ -12,12 +12,14 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.SyntheticUi
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
+import com.hydrogen.ai.model.MessageA11y
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.offline.InstalledModel
 import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.network.PhoneEngineConnection
+import com.hydrogen.ai.ui.SpokenMessageWords
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.delay
@@ -121,8 +123,19 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 // Reopen the real activity, then remove this file using its confirmed picker action.
                 runOnMainSync { activity.finish() }
                 waitForIdleSync()
+                val reopeningAt = System.currentTimeMillis()
                 activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                ui.waitFor(question)
+                // The clickable bubble is one TalkBack stop; its raw Text child is deliberately hidden.
+                val words = SpokenMessageWords(activity.resources)
+                val restoredUser = persisted.messages.first()
+                ui.waitFor("restored user message") { node ->
+                    node.isClickable && listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                        node.contentDescription?.toString() == MessageA11y.label(
+                            MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
+                            restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
+                        )
+                    }
+                }
                 ui.click(label)
                 val remove = ctx.getString(R.string.offline_remove_title, label)
                 ui.click(remove, scroll = true)
