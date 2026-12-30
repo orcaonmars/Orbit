@@ -163,6 +163,17 @@ class FirstRunFlowTest {
         compose.waitForIdle()
     }
 
+    @Test fun privacyIsReadableInOrbitBeforeChoosingAService() {
+        launch()
+        tap("Privacy and data")
+        shown("Read the privacy policy")
+        assertNull("The first-run link must not open a browser", started())
+        assertTrue("Reading disclosures must not contact a provider", calls.isEmpty())
+        assertFalse(model.uiState.value.hasToken)
+        assertEquals(0, CountingClipboard.reads.get())
+        assertTrue(askedFor().isEmpty())
+    }
+
     @Test fun geminiOpensTheKeyPageAndTheClipboardWaitsForPasteKey() {
         copy(KEY)
         launch()

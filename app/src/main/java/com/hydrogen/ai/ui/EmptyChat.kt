@@ -274,7 +274,8 @@ internal fun EmptyChatPlaceholder(
     /** How many photos the chosen service gets in one request before Orbit reads them in parts; 0 hides the line. */
     photosPerRequest: Int = 0,
     /** Set while this screen still offers to pair a PC. Hiding the row moves it to the chat list. */
-    onHidePairing: (() -> Unit)? = null
+    onHidePairing: (() -> Unit)? = null,
+    onOpenPrivacy: (() -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -559,6 +560,11 @@ internal fun EmptyChatPlaceholder(
                             onDesktop = onOpenDesktop.takeUnless { temporary },
                             onMore = onOpenSettings
                         )
+                    }
+                }
+                if (onOpenPrivacy != null) {
+                    TextButton(onClick = onOpenPrivacy, modifier = Modifier.heightIn(min = spacing.touch)) {
+                        Text(uiResources.getString(R.string.studio_settings_privacy))
                     }
                 }
                 if (!temporary) {
