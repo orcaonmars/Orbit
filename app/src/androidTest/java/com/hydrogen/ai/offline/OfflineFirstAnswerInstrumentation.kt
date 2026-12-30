@@ -128,13 +128,48 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 // The clickable bubble is one TalkBack stop; its raw Text child is deliberately hidden.
                 val words = SpokenMessageWords(activity.resources)
                 val restoredUser = persisted.messages.first()
-                ui.waitFor("restored user message") { node ->
-                    node.isClickable && listOf(reopeningAt, System.currentTimeMillis()).any { at ->
-                        node.contentDescription?.toString() == MessageA11y.label(
-                            MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
-                            restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
-                        )
+                try {
+                    ui.waitFor("restored user message") { node ->
+                        node.isClickable && listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                            node.contentDescription?.toString() == MessageA11y.label(
+                                MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
+                                restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
+                            )
+                        }
                     }
+                } catch (missing: IllegalStateException) {
+                    // Disposable fixtures only: expose known UI resource names and shape, never arbitrary UI text.
+                    val snapshot = runCatching {
+                        val resources = activity.resources
+                        val names = R.string::class.java.fields.filter { it.type == Integer.TYPE }.associate { field ->
+                            resources.getString(field.getInt(null)) to field.name
+                        }
+                        fun word(value: CharSequence?): String {
+                            val raw = value?.toString().orEmpty()
+                            return when {
+                                raw.isEmpty() -> "-"
+                                raw == question -> "exact-question"
+                                question in raw -> "with-question(len=${raw.length})"
+                                raw == label -> "exact-fixture-name"
+                                label in raw -> "with-fixture-name(len=${raw.length})"
+                                else -> names[raw] ?: "other(len=${raw.length})"
+                            }
+                        }
+                        val all = ui.nodes()
+                        val visible = all.filter { it.isVisibleToUser }.mapNotNull { node ->
+                            val body = word(node.text); val description = word(node.contentDescription)
+                            if (body == "-" && description == "-") null else
+                                "${node.className?.toString()?.substringAfterLast('.')}/click=${node.isClickable}/t=$body/d=$description"
+                        }.take(45)
+                        val history = runBlocking {
+                            FileConversationStore(File(ctx.filesDir, "hydrogen_chats")).loadConversations()
+                        }
+                        val same = history.firstOrNull { it.id == persisted.id }
+                        "window=${uiAutomation.rootInActiveWindow?.packageName} focus=${activity.hasWindowFocus()} " +
+                            "chats=${history.size} matchingHistory=${same?.messages == persisted.messages} " +
+                            "fixturePresent=${store.resolve(hash)?.isFile == true} nodes=${all.size} visible=$visible"
+                    }.getOrElse { "diagnostic unavailable: ${it.javaClass.simpleName}" }
+                    throw IllegalStateException("Restored question not found: $snapshot", missing)
                 }
                 ui.click(label)
                 val remove = ctx.getString(R.string.offline_remove_title, label)
