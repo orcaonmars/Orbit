@@ -70,7 +70,7 @@ internal class HuggingFaceCatalog(
             val hash = lfs["sha256"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val ref = try { ModelFileRef(repo, revision, path, bytes, hash) } catch (_: IllegalArgumentException) { return@mapNotNull null }
             val name = path.substringAfterLast('/').uppercase()
-            val quant = Regex("(?:^|[-.])((?:I?Q[0-9]+(?:_[A-Z0-9]+)*)|BF16|F16|F32)\\.GGUF$").find(name)?.groupValues?.get(1)
+            val quant = Regex("(?:^|[-.])((?:I?Q[0-9]+(?:_[A-Z0-9]+)*)|TQ[12]_0|BF16|F16|F32)\\.GGUF$").find(name)?.groupValues?.get(1)
             CatalogFile(ref, quant, name.startsWith("MMPROJ") || name.startsWith("MMPROJECTOR"))
         }.distinctBy { it.ref.path }.sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
         return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices)

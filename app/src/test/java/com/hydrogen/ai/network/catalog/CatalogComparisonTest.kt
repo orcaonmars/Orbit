@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatalogComparisonTest {
+    @Test fun catalogPreservesSupportedTernaryQuantNamesBeforeDownload() {
+        val repo = "test/quant"
+        val rev = "a".repeat(40)
+        fun row(q: String) = """{"rfilename":"model-$q.gguf","size":100,"lfs":{"sha256":"${"c".repeat(64)}","size":100}}"""
+        val files = listOf("TQ1_0","TQ2_0","TQ3_0").joinToString { row(it) }
+        val listing = """{"id":"$repo","sha":"$rev","gated":false,"private":false,"tags":["gguf"],"gguf":{"total":1000},"siblings":[$files]}"""
+        val rows = HuggingFaceCatalog({ listing }).files(repo,200)!!.comparisons(emptyMap()).associateBy { it.file.path }
+        assertEquals("TQ1_0",rows.getValue("model-TQ1_0.gguf").quant)
+        assertEquals("TQ2_0",rows.getValue("model-TQ2_0.gguf").quant)
+        assertNull(rows.getValue("model-TQ3_0.gguf").quant)
+    }
+
     @Test fun bindsOnlyThisPhonesWordsToExactWeightsAndNeverRatesAnAddOn() {
         val repo = "ggml-org/Qwen3-0.6B-GGUF"
         val revision = "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8"
