@@ -48,7 +48,7 @@ fun OrbitListRow(
     leadingIcon: ImageVector? = null,
     trailingText: String? = null,
     enabled: Boolean = true,
-    selected: Boolean = false,
+    selected: Boolean? = null,
     showChevron: Boolean = false
 ) {
     val palette = OrbitTheme.colors
@@ -57,10 +57,12 @@ fun OrbitListRow(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = space.row)
-            .semantics { role = Role.Button }
-            .semantics { if (selected) this.selected = true },
+            .semantics {
+                role = Role.Button
+                if (selected != null) this.selected = selected
+            },
         shape = OrbitTheme.shapes.m,
-        color = if (selected) palette.surface2 else palette.surface,
+        color = if (selected == true) palette.surface2 else palette.surface,
         contentColor = if (enabled) palette.text else palette.muted
     ) {
         Row(
