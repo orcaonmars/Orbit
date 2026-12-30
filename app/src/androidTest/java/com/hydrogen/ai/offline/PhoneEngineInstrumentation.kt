@@ -1,9 +1,9 @@
 package com.hydrogen.ai.offline
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.app.Instrumentation
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -24,6 +24,8 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.ModelListResult
 import com.hydrogen.ai.network.OnDeviceBackend
+import com.hydrogen.ai.network.PhoneFailure
+import com.hydrogen.ai.network.PhoneIssue
 import com.hydrogen.ai.network.PhoneEngineConnection
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.ReplyContinuation
@@ -46,18 +48,6 @@ class PhoneEngineInstrumentation : Instrumentation() {
         super.onCreate(arguments)
         disposable = arguments?.getString("disposableSynthetic") == "true"
         start()
-    }
-
-    private fun enginePid(context: Context): Int? =
-        context.getSystemService(ActivityManager::class.java).runningAppProcesses?.singleOrNull {
-            it.uid == Process.myUid() && it.processName == context.packageName + ":engine" && it.pid != Process.myPid()
-        }?.pid
-
-    private suspend fun waitForDeath(ctx: Context, pid: Int) = withTimeout(10_000) {
-        while (enginePid(ctx) == pid) delay(20)
-        // Let the main-looper binder notification arrive while the first streamed callback is still suspended.
-        delay(250)
-        runOnMainSync {}
     }
 
     private fun localRoute(context: Context): ChatBackend {
@@ -94,24 +84,51 @@ class PhoneEngineInstrumentation : Instrumentation() {
         @Suppress("UNREACHABLE_CODE") error("No result")
     }
 
-    private suspend fun verifyRawEngine(ctx: Context, file: File) {
-        PhoneEngineConnection(ctx).use { session ->
-            session.connect()
-            session.load(file.absolutePath, 512)
-            check(session.metadata().first.contains("Orbit"))
-            check(session.count("hello") > 0)
-            val six = StringBuilder()
-            session.generate("hello", 6) { six.append(it) }
-            check(six.toString().trim() == "aaaaaa")
-            var cancelled = false
-            var sawChunk = false
-            try {
-                session.generate("hello", 128) {
-                    sawChunk = true
-                    throw CancellationException("Stop local reply")
+    private suspend fun verifyRawEngine(ctx: Context, installed: File, original: File) {
+        // Emulate the two legitimate spellings of Android app storage even on devices with no built-in alias.
+        val aliasDirectory = Files.createTempDirectory(ctx.cacheDir.toPath(), "engine-root-alias-")
+        val alias = aliasDirectory.resolve("profile")
+        val leaf = File(installed.parentFile, "0".repeat(64) + ".gguf")
+        var createdLeaf = false
+        try {
+            Files.createSymbolicLink(alias, ctx.filesDir.toPath())
+            check(!Files.exists(leaf.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            Files.createSymbolicLink(leaf.toPath(), original.toPath())
+            createdLeaf = true
+            val aliasedContext = object : ContextWrapper(ctx) {
+                override fun getFilesDir(): File = alias.toFile()
+            }
+            val aliasedModel = File(File(aliasedContext.filesDir, "orbit_models"), installed.name)
+            check(Files.isSameFile(aliasedModel.toPath(), installed.toPath()))
+            PhoneEngineConnection(aliasedContext).use { session ->
+                session.connect()
+                // The same synthetic GGUF is not eligible outside the installed location or through a leaf link.
+                val traversal = File(aliasedContext.filesDir, "orbit_models/../" + original.name)
+                val linkedModel = File(File(aliasedContext.filesDir, "orbit_models"), leaf.name)
+                for (wrong in listOf(original, traversal, linkedModel)) {
+                    val refusal = runCatching { session.load(wrong.absolutePath, 512) }.exceptionOrNull()
+                    check(refusal is PhoneFailure && refusal.issue == PhoneIssue.FORMAT)
                 }
-            } catch (_: CancellationException) { cancelled = true }
-            check(cancelled && sawChunk)
+                session.load(aliasedModel.absolutePath, 512)
+                check(session.metadata().first.contains("Orbit"))
+                check(session.count("hello") > 0)
+                val six = StringBuilder()
+                session.generate("hello", 6) { six.append(it) }
+                check(six.toString().trim() == "aaaaaa")
+                var cancelled = false
+                var sawChunk = false
+                try {
+                    session.generate("hello", 128) {
+                        sawChunk = true
+                        throw CancellationException("Stop local reply")
+                    }
+                } catch (_: CancellationException) { cancelled = true }
+                check(cancelled && sawChunk)
+            }
+        } finally {
+            if (createdLeaf) Files.deleteIfExists(leaf.toPath())
+            Files.deleteIfExists(alias)
+            Files.deleteIfExists(aliasDirectory)
         }
     }
 
@@ -129,7 +146,7 @@ class PhoneEngineInstrumentation : Instrumentation() {
             val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$hash")
             val question = ChatMessage("q", "c", MessageRole.USER, "Hello", 1)
             val request = ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(), completionTokenBudget = 4)
-            verifyRawEngine(ctx, file)
+            verifyRawEngine(ctx, installed, file)
             val backend = localRoute(ctx)
             check(backend.checkHealth(config, null) is RelayHealthResult.Reachable)
             complete(ctx, backend, config, request, "aaaa")
@@ -158,11 +175,15 @@ class PhoneEngineInstrumentation : Instrumentation() {
                     if (delta.textDelta.isNotEmpty()) {
                         check(!killed) { "Buffered output arrived after child death" }
                         partial.append(delta.textDelta)
-                        val childPid = checkNotNull(enginePid(ctx))
-                        check(childPid != chatPid && childPid == enginePid(ctx))
-                        killed = true
-                        Process.killProcess(childPid)
-                        waitForDeath(ctx, childPid)
+                        EngineBoundaryProbe(ctx).use { probe ->
+                            val childPid = probe.verifyIsolation()
+                            check(childPid != chatPid && childPid == probe.verifyIsolation())
+                            killed = true
+                            probe.stopExactProcess(childPid)
+                        }
+                        // Give the actual binding death callback the same main-looper barrier as before.
+                        delay(250)
+                        runOnMainSync {}
                     }
                     delta.notice?.let { notices += it }
                 }

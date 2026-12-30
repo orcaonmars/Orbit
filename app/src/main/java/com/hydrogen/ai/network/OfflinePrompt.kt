@@ -11,6 +11,7 @@ internal enum class PhoneIssue { NOT_INSTALLED, RESTART, DIED, FORMAT, TOO_LONG,
 internal class PhoneFailure(val issue: PhoneIssue) : Exception(issue.name)
 
 internal interface EngineSession : AutoCloseable {
+    val bindingAlive: Boolean
     suspend fun load(path: String, context: Int)
     suspend fun metadata(): Pair<String, String>
     suspend fun render(turns: List<PhoneTurn>): String

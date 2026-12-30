@@ -15,7 +15,8 @@ import kotlinx.coroutines.withContext
 
 internal interface LoadMarker {
     fun blocked(id: String, context: Int): Boolean
-    fun begin(id: String, context: Int)
+    /** Record the new load and return the previous crash threshold, if any. */
+    fun begin(id: String, context: Int): Int?
     fun clear(id: String)
 }
 internal data class FittedContext(val tokens: Int, val accepted: Boolean)
@@ -96,9 +97,19 @@ internal class OnDeviceBackend(
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
                 // Synchronous before crossing process boundaries. Uncertain load results keep the marker.
-                marker.begin(digest, context)
+                val previousContext = marker.begin(digest, context)
                 try {
                     engine.load(file.absolutePath, context)
+                } catch (stopped: CancellationException) {
+                    // A real disconnect can race Stop. Keep the crash guard if the binding is already lost.
+                    if (!engine.bindingAlive) throw stopped
+                    // Undo this attempt only, not a crash previously seen with a larger context.
+                    try {
+                        if (previousContext == null) marker.clear(digest) else marker.begin(digest, previousContext)
+                    } catch (storage: IOException) {
+                        stopped.addSuppressed(storage)
+                    }
+                    throw stopped
                 } catch (failure: PhoneFailure) {
                     if (failure.issue != PhoneIssue.DIED) marker.clear(digest)
                     throw failure
@@ -139,8 +150,10 @@ internal class OnDeviceBackend(
             val prefs = ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
             val marker = object : LoadMarker {
                 override fun blocked(id: String, context: Int) = prefs.contains(id) && context >= prefs.getInt(id, 0)
-                override fun begin(id: String, context: Int) {
+                override fun begin(id: String, context: Int): Int? {
+                    val previous = if (prefs.contains(id)) prefs.getInt(id, 0) else null
                     if (!prefs.edit().putInt(id, context).commit()) throw IOException()
+                    return previous
                 }
                 override fun clear(id: String) {
                     if (!prefs.edit().remove(id).commit()) throw IOException()

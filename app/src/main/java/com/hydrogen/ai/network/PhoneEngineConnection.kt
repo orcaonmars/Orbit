@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.orbit.engine.InstalledModelInput
 import com.orbit.engine.EngineWire
 import com.orbit.engine.LocalEngineService
 import java.nio.ByteBuffer
@@ -66,8 +67,10 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
     }
 
     // A closed channel can still contain accepted messages. Do not publish that buffered output after a disconnect.
+    override val bindingAlive: Boolean get() = !dead.get() && remote.binder.isBinderAlive
+
     private fun ensureAlive() {
-        if (dead.get() || !remote.binder.isBinderAlive) {
+        if (!bindingAlive) {
             lost()
             throw PhoneFailure(PhoneIssue.DIED)
         }
@@ -107,7 +110,16 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         }
     }
     override suspend fun load(path: String, context: Int) {
-        call(EngineWire.LOAD, Bundle().apply { putString("path", path); putInt("context", context) })
+        val descriptor = try {
+            val files = this.context.filesDir
+            InstalledModelInput.open(files, installedModelPathForEngine(files, path))
+        } catch (_: java.io.IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
+        descriptor.use { model ->
+            call(EngineWire.LOAD, Bundle().apply {
+                putParcelable(EngineWire.MODEL_DESCRIPTOR, model)
+                putInt("context", context)
+            })
+        }
     }
     override suspend fun metadata(): Pair<String, String> = call(EngineWire.METADATA).let {
         it.getString("name").orEmpty() to it.getString("template").orEmpty()

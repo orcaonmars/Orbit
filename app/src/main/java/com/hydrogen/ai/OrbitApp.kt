@@ -22,7 +22,10 @@ class OrbitApp : Application(), Configuration.Provider {
         chatVisible.value = chatWindows > 0
     }
 
-    override fun attachBaseContext(base: Context) = super.attachBaseContext(Profiles.open(base))
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(
+        // An isolated service only receives its model descriptor; never initialize app profile storage there.
+        if (base.applicationInfo.uid == android.os.Process.myUid()) Profiles.open(base) else base,
+    )
 
     /** One for the whole run: a sign-in can come back while no screen is open. */
     val toolServers: McpServers by lazy { McpServers.open(this) }
