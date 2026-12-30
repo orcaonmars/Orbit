@@ -62,6 +62,7 @@ jobs:
         run: bash gradlew -Porbit.engine.emulator=true --console=plain --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Start the emulator
+        id: boot_emulator
         timeout-minutes: 12
         shell: bash
         run: |
@@ -103,6 +104,20 @@ jobs:
             echo "::error::Failed device tests: ${failed[*]}"
             exit 1
           fi
+
+      - name: Verify the offline stream survives a stopped engine
+        if: ${{ always() && !cancelled() && steps.boot_emulator.outcome == 'success' }}
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # Install the APKs built above even if an unrelated test runner could not finish.
+          "$adb" install -r -t app/build/outputs/apk/debug/app-debug.apk
+          "$adb" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          output=$("$adb" shell am instrument -w -e disposableSynthetic true io.github.orcaonmars.orbit.debug.test/com.hydrogen.ai.offline.PhoneEngineInstrumentation)
+          printf '%s\n' "$output"
+          grep -Fq 'result=phone-engine-smoke-passed' <<< "$output"
+          grep -Fq 'INSTRUMENTATION_CODE: -1' <<< "$output"
 
       - name: Collect device logs and receipts
         if: always()

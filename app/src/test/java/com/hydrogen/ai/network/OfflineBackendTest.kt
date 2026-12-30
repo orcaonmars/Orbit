@@ -1,0 +1,116 @@
+package com.hydrogen.ai.network
+
+import com.hydrogen.ai.model.*
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class OfflineBackendTest {
+    private val digest = "f".repeat(64)
+    private val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$digest")
+    private fun turn(role: MessageRole, text: String) = ChatMessage(text, "x", role, text, 1)
+    private val turns = listOf(PhoneTurn("system", "Rule"), PhoneTurn("user", "Hi"),
+        PhoneTurn("assistant", "Hello"), PhoneTurn("user", "Last"))
+    @Test fun qwenGolden() {
+        assertEquals("<|im_start|>system\nRule<|im_end|>\n<|im_start|>user\nHi<|im_end|>\n"+
+            "<|im_start|>assistant\nHello<|im_end|>\n<|im_start|>user\nLast<|im_end|>\n<|im_start|>assistant\n",
+            OfflinePrompt.fallback("Qwen 2B", turns))
+    }
+    @Test fun llama3Golden() {
+        assertEquals("<|start_header_id|>system<|end_header_id|>\n\nRule<|eot_id|>"+
+            "<|start_header_id|>user<|end_header_id|>\n\nHi<|eot_id|>"+
+            "<|start_header_id|>assistant<|end_header_id|>\n\nHello<|eot_id|>"+
+            "<|start_header_id|>user<|end_header_id|>\n\nLast<|eot_id|>"+
+            "<|start_header_id|>assistant<|end_header_id|>\n\n", OfflinePrompt.fallback("Llama-3.2", turns))
+    }
+    @Test fun gemmaGolden() {
+        assertEquals("<start_of_turn>user\nRule\n\nHi<end_of_turn>\n<start_of_turn>model\nHello<end_of_turn>\n"+
+            "<start_of_turn>user\nLast<end_of_turn>\n<start_of_turn>model\n", OfflinePrompt.fallback("Gemma", turns))
+    }
+    @Test fun unknownFamilyNeverGuessesWhenTemplateIsMissing() {
+        assertEquals(PhoneIssue.FORMAT, assertThrows(PhoneFailure::class.java) { OfflinePrompt.fallback("unlisted", turns) }.issue)
+    }
+    private class Session : EngineSession {
+        var loadFailure = false; var dieDuringReply = false; var closed = false
+        var loaded = 0; var prompt = ""; var cap = 0
+        override suspend fun load(path: String, context: Int) {
+            loaded++
+            if (loadFailure) throw PhoneFailure(PhoneIssue.DIED)
+            cap = context
+        }
+        override suspend fun metadata() = "new unknown family" to "embedded model template"
+        override suspend fun render(turns: List<PhoneTurn>) = turns.joinToString("|") { it.role + ":" + it.text }
+        override suspend fun count(prompt: String) = prompt.length
+        override suspend fun generate(prompt: String, limit: Int, emit: suspend (String) -> Unit) {
+            this.prompt = prompt; emit("First ")
+            if (dieDuringReply) throw PhoneFailure(PhoneIssue.DIED)
+            emit("reply")
+        }
+        override fun close() { closed = true }
+    }
+    private class Marker : LoadMarker {
+        val values = mutableMapOf<String, Int>()
+        override fun blocked(id: String, context: Int) = values[id]?.let { context >= it } ?: false
+        override fun begin(id: String, context: Int) { values[id] = context }
+        override fun clear(id: String) { values.remove(id) }
+    }
+    private fun backend(session: Session, marker: Marker = Marker(), memory: Boolean = true) =
+        OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, _ -> memory },
+            { 2048 }, marker, { session }, { it.name })
+    private val request = ChatDispatchRequest("x", config.modelId, listOf(turn(MessageRole.USER, "Hello")), emptyList())
+    @Test fun routerUsesOnlyLocalStreamAndNoKey() = runBlocking {
+        val session = Session()
+        val local = backend(session)
+        val network = object : ChatBackend by local {
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = error("unexpected network")
+        }
+        val routed = RoutingChatBackend(network, network, network, localBackend = local)
+        val chunks = mutableListOf<String>()
+        val result = routed.sendChat(request, config, "unused") { chunks.add(it.textDelta) } as ChatDispatchResult.Success
+        assertEquals(listOf("First ", "reply"), chunks)
+        assertEquals("First reply", result.assistantText)
+        assertEquals("user:Hello", session.prompt)
+        assertTrue(session.closed)
+        assertFalse(config.capabilities().supportsVision)
+        assertEquals(config.modelId, ChatConnectionPreference.capture(config)?.applyTo(RelayConfig())?.modelId)
+    }
+    @Test fun oldTurnsRemovedButNewestQuestionAndSystemInstructionsNeverCut() = runBlocking {
+        val session = Session()
+        val history = listOf(turn(MessageRole.SYSTEM, "Rule"), turn(MessageRole.USER, "x".repeat(2500)),
+            turn(MessageRole.ASSISTANT, "y"), turn(MessageRole.USER, "Latest"))
+        assertTrue(backend(session).sendChat(request.copy(messages = history), config, null) {} is ChatDispatchResult.Success)
+        assertEquals("system:Rule|user:Latest", session.prompt)
+        assertEquals(2048, session.cap)
+        assertEquals(2048, OfflinePrompt.context(8L shl 30))
+        assertEquals(4096, OfflinePrompt.context(12L shl 30))
+    }
+    @Test fun crashDuringLoadPreventsNextStartFromReloadingIt() = runBlocking {
+        val session = Session().apply { loadFailure = true }
+        val marker = Marker()
+        assertTrue(backend(session, marker).sendChat(request, config, null) {} is ChatDispatchResult.Failure)
+        val fresh = Session()
+        val second = backend(fresh, marker).sendChat(request, config, null) {} as ChatDispatchResult.Failure
+        assertEquals("RESTART", second.error.userMessage)
+        assertEquals(0, fresh.loaded)
+        assertTrue(backend(fresh, marker).sendChat(request, config.copy(maxContextTokensBudget = 1024), null) {} is ChatDispatchResult.Success)
+        assertTrue(marker.values.isEmpty())
+    }
+    @Test fun crashAfterLoadKeepsPartialAndOffersExistingStoppedReplyPath() = runBlocking {
+        val session = Session().apply { dieDuringReply = true }
+        val chunks = mutableListOf<StreamDelta>()
+        var cancelled = false
+        try { backend(session).sendChat(request, config, null) { chunks += it } }
+        catch (_: CancellationException) { cancelled = true }
+        assertTrue(cancelled); assertTrue(session.closed)
+        assertEquals(listOf(StreamDelta(textDelta = "First "), StreamDelta(notice = "DIED")), chunks)
+    }
+    @Test fun noMemoryAndInvalidIdentifierCannotEnterEngine() = runBlocking {
+        val session = Session()
+        assertTrue(backend(session, memory = false).sendChat(request, config, null) {} is ChatDispatchResult.Failure)
+        assertTrue(backend(session).sendChat(request, config.copy(modelId = "gguf:../file"), null) {} is ChatDispatchResult.Failure)
+        assertEquals(0, session.loaded)
+    }
+}
