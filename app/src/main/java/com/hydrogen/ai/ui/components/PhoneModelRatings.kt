@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,12 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.offline.ModelPriority
 import com.hydrogen.ai.model.offline.PhoneModelRating
@@ -48,28 +51,62 @@ internal fun PhoneModelPriorityChooser(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.xs)) {
         Text(res.getString(R.string.phone_rating_priority), Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleSmall, color = colors.text)
-        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(space.xs),
-            verticalArrangement = Arrangement.spacedBy(space.xs)) {
-            for (priority in ModelPriority.entries) {
-                val chosen = priority == selected
-                val label = when (priority) {
-                    ModelPriority.FASTEST -> R.string.phone_rating_fastest
-                    ModelPriority.BALANCED -> R.string.phone_rating_balanced
-                    ModelPriority.QUALITY -> R.string.phone_rating_quality_first
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // At larger text sizes or a narrow column, let every choice use a full row. The
+            // compact chips remain on ordinary-width screens.
+            val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f
+            if (stacked) {
+                // At very narrow widths the selected check must not eat the label's line.
+                val checkBelow = maxWidth < 200.dp
+                Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                    for (priority in ModelPriority.entries) {
+                        PhonePriorityChoice(priority, selected, onSelect, Modifier.fillMaxWidth(),
+                            expanded = true, checkBelow = checkBelow)
+                    }
                 }
-                Row(
-                    Modifier.clip(OrbitTheme.shapes.m)
-                        .background(if (chosen) colors.surface2 else colors.surface)
-                        .orbitChoice(chosen) { if (!chosen) onSelect(priority) }
-                        .heightIn(min = space.touch).widthIn(min = space.touch)
-                        .padding(horizontal = space.s, vertical = space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(space.xs)
-                ) {
-                    if (chosen) Icon(OrbitIcons.Check, null, Modifier.size(OrbitTheme.icon.s), tint = colors.text)
-                    Text(res.getString(label), style = MaterialTheme.typography.labelMedium, color = colors.text)
+            } else {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(space.xs),
+                    verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                    for (priority in ModelPriority.entries) PhonePriorityChoice(priority, selected, onSelect)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhonePriorityChoice(
+    priority: ModelPriority,
+    selected: ModelPriority,
+    onSelect: (ModelPriority) -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    checkBelow: Boolean = false,
+) {
+    val res = LocalResources.current
+    val space = OrbitTheme.space
+    val colors = OrbitTheme.colors
+    val chosen = priority == selected
+    val label = res.getString(when (priority) {
+        ModelPriority.FASTEST -> R.string.phone_rating_fastest
+        ModelPriority.BALANCED -> R.string.phone_rating_balanced
+        ModelPriority.QUALITY -> R.string.phone_rating_quality_first
+    })
+    val target = modifier.clip(OrbitTheme.shapes.m)
+        .background(if (chosen) colors.surface2 else colors.surface)
+        .orbitChoice(chosen) { if (!chosen) onSelect(priority) }
+        .heightIn(min = space.touch).widthIn(min = space.touch)
+        .padding(horizontal = space.s, vertical = space.xs)
+    if (checkBelow) {
+        Column(target, verticalArrangement = Arrangement.spacedBy(space.xs)) {
+            Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium, color = colors.text)
+            if (chosen) Icon(OrbitIcons.Check, null, Modifier.size(OrbitTheme.icon.s), tint = colors.text)
+        }
+    } else {
+        Row(target, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.xs)) {
+            if (chosen) Icon(OrbitIcons.Check, null, Modifier.size(OrbitTheme.icon.s), tint = colors.text)
+            Text(label, if (expanded) Modifier.weight(1f) else Modifier,
+                style = MaterialTheme.typography.labelMedium, color = colors.text)
         }
     }
 }
