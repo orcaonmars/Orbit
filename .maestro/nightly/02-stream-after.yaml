@@ -1,0 +1,19 @@
+appId: io.github.orcaonmars.orbit.debug
+name: After the kill the question is still there and was sent once
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Orbit closed before this reply finished.*"
+    timeout: 60000
+- assertNotVisible: "Stop reply"
+- scrollUntilVisible:
+    element: ".*slow death"
+    direction: UP
+- runScript:
+    file: ../steps/count.js
+    env:
+      TEXT: "slow death"
+      TIMES: "1"
+- tapOn: "Message"
+- inputText: "words not sent yet"

@@ -1,0 +1,23 @@
+# Every picture run.sh put in Pictures/OrbitTest, added to the message box.
+appId: io.github.orcaonmars.orbit.debug
+---
+- tapOn: "Add photos and files"
+- tapOn: "Photos"
+# The photo picker has no "select all". Its menu opens the file browser, which does. Android 8 opens that directly.
+- runFlow:
+    when:
+      visible: "This app can only access the photos you select"
+    commands:
+      - tapOn: "More options"
+      - tapOn: "Browse…"
+- tapOn: "Show roots"
+- tapOn:
+    id: "android:id/title"
+    text: "Images"
+- tapOn: "OrbitTest"
+- tapOn: "More options"
+- tapOn: "Select all"
+- tapOn: "Select|Open|OPEN|SELECT"
+- extendedWaitUntil:
+    visible: "200 photos in 7 rounds.*"
+    timeout: 120000
