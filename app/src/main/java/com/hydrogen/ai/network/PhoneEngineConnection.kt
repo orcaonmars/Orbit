@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.orbit.engine.InstalledModelInput
 import com.orbit.engine.EngineWire
 import com.orbit.engine.LocalEngineService
 import java.nio.ByteBuffer
@@ -109,7 +110,14 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         }
     }
     override suspend fun load(path: String, context: Int) {
-        call(EngineWire.LOAD, Bundle().apply { putString("path", path); putInt("context", context) })
+        val descriptor = try { InstalledModelInput.open(this.context.filesDir, path) }
+            catch (_: java.io.IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
+        descriptor.use { model ->
+            call(EngineWire.LOAD, Bundle().apply {
+                putParcelable(EngineWire.MODEL_DESCRIPTOR, model)
+                putInt("context", context)
+            })
+        }
     }
     override suspend fun metadata(): Pair<String, String> = call(EngineWire.METADATA).let {
         it.getString("name").orEmpty() to it.getString("template").orEmpty()

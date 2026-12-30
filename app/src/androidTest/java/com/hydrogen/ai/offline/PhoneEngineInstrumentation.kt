@@ -1,7 +1,6 @@
 package com.hydrogen.ai.offline
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -24,6 +23,8 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.ModelListResult
 import com.hydrogen.ai.network.OnDeviceBackend
+import com.hydrogen.ai.network.PhoneFailure
+import com.hydrogen.ai.network.PhoneIssue
 import com.hydrogen.ai.network.PhoneEngineConnection
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.ReplyContinuation
@@ -46,18 +47,6 @@ class PhoneEngineInstrumentation : Instrumentation() {
         super.onCreate(arguments)
         disposable = arguments?.getString("disposableSynthetic") == "true"
         start()
-    }
-
-    private fun enginePid(context: Context): Int? =
-        context.getSystemService(ActivityManager::class.java).runningAppProcesses?.singleOrNull {
-            it.uid == Process.myUid() && it.processName == context.packageName + ":engine" && it.pid != Process.myPid()
-        }?.pid
-
-    private suspend fun waitForDeath(ctx: Context, pid: Int) = withTimeout(10_000) {
-        while (enginePid(ctx) == pid) delay(20)
-        // Let the main-looper binder notification arrive while the first streamed callback is still suspended.
-        delay(250)
-        runOnMainSync {}
     }
 
     private fun localRoute(context: Context): ChatBackend {
@@ -94,10 +83,13 @@ class PhoneEngineInstrumentation : Instrumentation() {
         @Suppress("UNREACHABLE_CODE") error("No result")
     }
 
-    private suspend fun verifyRawEngine(ctx: Context, file: File) {
+    private suspend fun verifyRawEngine(ctx: Context, installed: File, original: File) {
         PhoneEngineConnection(ctx).use { session ->
             session.connect()
-            session.load(file.absolutePath, 512)
+            // Both files contain the same tiny synthetic GGUF; only the installed digest is eligible.
+            val refusal = runCatching { session.load(original.absolutePath, 512) }.exceptionOrNull()
+            check(refusal is PhoneFailure && refusal.issue == PhoneIssue.FORMAT)
+            session.load(installed.absolutePath, 512)
             check(session.metadata().first.contains("Orbit"))
             check(session.count("hello") > 0)
             val six = StringBuilder()
@@ -125,7 +117,7 @@ class PhoneEngineInstrumentation : Instrumentation() {
             val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$hash")
             val question = ChatMessage("q", "c", MessageRole.USER, "Hello", 1)
             val request = ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(), completionTokenBudget = 4)
-            verifyRawEngine(ctx, file)
+            verifyRawEngine(ctx, installed, file)
             val backend = localRoute(ctx)
             check(backend.checkHealth(config, null) is RelayHealthResult.Reachable)
             complete(ctx, backend, config, request, "aaaa")
@@ -154,11 +146,15 @@ class PhoneEngineInstrumentation : Instrumentation() {
                     if (delta.textDelta.isNotEmpty()) {
                         check(!killed) { "Buffered output arrived after child death" }
                         partial.append(delta.textDelta)
-                        val childPid = checkNotNull(enginePid(ctx))
-                        check(childPid != chatPid && childPid == enginePid(ctx))
-                        killed = true
-                        Process.killProcess(childPid)
-                        waitForDeath(ctx, childPid)
+                        EngineBoundaryProbe(ctx).use { probe ->
+                            val childPid = probe.verifyIsolation()
+                            check(childPid != chatPid && childPid == probe.verifyIsolation())
+                            killed = true
+                            probe.stopExactProcess(childPid)
+                        }
+                        // Give the actual binding death callback the same main-looper barrier as before.
+                        delay(250)
+                        runOnMainSync {}
                     }
                     delta.notice?.let { notices += it }
                 }
