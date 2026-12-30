@@ -11,6 +11,8 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal interface LoadMarker {
@@ -35,9 +37,11 @@ internal class OnDeviceBackend(
     private val contextLimit: () -> Int,
     private val marker: LoadMarker,
     private val open: suspend () -> EngineSession,
-    private val explain: (PhoneIssue) -> String
+    private val explain: (PhoneIssue) -> String,
+    private val now: () -> Long = System::nanoTime,
+    private val recordSpeed: (String, Double) -> Boolean = { _, _ -> false },
+    private val lock: Mutex = Mutex(),
 ) : ChatBackend {
-    private val lock = Mutex()
 
     private fun error(issue: PhoneIssue) = ProviderError(
         category = when (issue) {
@@ -83,16 +87,33 @@ internal class OnDeviceBackend(
     }
 
     override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
-        onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = withContext(Dispatchers.IO) {
+        onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult =
+        sendLocal(request, config, onStreamDelta) {}
+
+    internal suspend fun testSpeed(id: String): Double? {
+        val request = PhoneModelSpeedTest.request(id) ?: return null
+        val config = RelayConfig(route = com.hydrogen.ai.model.ProviderRoute.LOCAL_OFFLINE, modelId = id)
+        var saved: Double? = null
+        sendLocal(request, config, {}) { saved = it }
+        return saved
+    }
+
+    private suspend fun sendLocal(request: ChatDispatchRequest, config: RelayConfig,
+        onStreamDelta: suspend (StreamDelta) -> Unit, onSaved: (Double) -> Unit): ChatDispatchResult = withContext(Dispatchers.IO) {
         val id = config.modelId
         if (request.attachments.isNotEmpty() || request.messages.any { it.attachments.isNotEmpty() } ||
             request.tools.isNotEmpty() || request.toolRounds.isNotEmpty() || request.hostedSearch != null)
             return@withContext ChatDispatchResult.Failure(error(PhoneIssue.TEXT_ONLY))
-        if (id == "nano") return@withContext nano?.sendChat(request, config, null, onStreamDelta)
-            ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
         try {
+            if (id == "nano") {
+                val started = now()
+                val result = nano?.sendChat(request, config, null, onStreamDelta)
+                    ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
+                if (result is ChatDispatchResult.Success) saveSpeed(id, result.assistantText, started, onSaved)
+                return@withContext result
+            }
             val (digest, file, context) = checkGguf(config)
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
@@ -117,6 +138,7 @@ internal class OnDeviceBackend(
                 marker.clear(digest)
                 val prompt = OfflinePrompt.prepare(engine, request.messages, context, limit)
                 val full = StringBuilder()
+                val started = now()
                 engine.generate(prompt, limit) { part ->
                     if (full.length.toLong() + part.length > 1_000_000L) throw PhoneFailure(PhoneIssue.TOO_LONG)
                     if (part.isNotEmpty()) {
@@ -126,7 +148,9 @@ internal class OnDeviceBackend(
                     }
                 }
                 if (full.isEmpty()) throw PhoneFailure(PhoneIssue.FORMAT)
-                ChatDispatchResult.Success(full.toString(), id, wasStreamed = true)
+                val text = full.toString()
+                saveSpeed(id, text, started, onSaved)
+                ChatDispatchResult.Success(text, id, wasStreamed = true)
             }
         } catch (stopped: CancellationException) {
             throw stopped
@@ -142,7 +166,23 @@ internal class OnDeviceBackend(
         } finally { lock.unlock() }
     }
 
+    private suspend fun saveSpeed(id: String, text: String, started: Long, onSaved: (Double) -> Unit) {
+        val elapsed = now() - started
+        currentCoroutineContext().ensureActive()
+        val rate = PhoneWordSpeed.rate(text, elapsed) ?: return
+        // A missed optional sample must never turn a completed reply into a failure.
+        try {
+            if (recordSpeed(id, rate)) onSaved(rate)
+        } catch (_: IOException) {
+            // Storage can be full or the file already removed.
+        } catch (_: SecurityException) {
+            // Storage access was revoked.
+        }
+    }
+
     companion object {
+        // A screen benchmark and a conversation must not use two clients to load the same engine at once.
+        private val productionLock = Mutex()
         private val ID = Regex("[0-9a-f]{64}")
         fun create(application: Context, nano: ChatBackend? = null): OnDeviceBackend {
             val ctx = application.applicationContext
@@ -181,7 +221,10 @@ internal class OnDeviceBackend(
                 PhoneIssue.NO_MEMORY -> R.string.offline_no_memory
                 PhoneIssue.BUSY -> R.string.offline_busy
                 PhoneIssue.IO -> R.string.offline_storage
-            }) })
+            }) }, recordSpeed = { id, rate ->
+                if (id == "nano") PhoneModelSpeedTest.recordNano(ctx, rate)
+                else store.recordWordsPerSecond(id.removePrefix("gguf:"), rate)
+            }, lock = productionLock)
         }
     }
 }

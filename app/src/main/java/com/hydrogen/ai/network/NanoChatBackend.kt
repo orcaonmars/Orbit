@@ -72,7 +72,7 @@ internal class NanoChatBackend(
             if (!MlKitPhoneModel.mayBeSupported(ctx)) return null
             return NanoChatBackend(foreground, {
                 ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).getBoolean(CONSENT, false)
-            }, { MlKitPhoneModel(ctx) { foreground.value } }, { ctx.getString(it) })
+            }, { MlKitPhoneModel.forRoutedChat(ctx) { foreground.value } }, { ctx.getString(it) })
         }
     }
 }

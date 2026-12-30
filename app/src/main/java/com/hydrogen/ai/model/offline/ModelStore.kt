@@ -11,7 +11,9 @@ internal data class InstalledModel(
     val repo: String, val file: String, val sha256: String, val size: Long, val licence: String,
     val quant: String, val parameters: Long, val visionFile: String? = null, val measuredSpeed: Double? = null,
     // From the model header; the active parameter figure must come from explicit model metadata.
-    val experts: MoeExperts? = null, val activeParameters: Long? = null
+    val experts: MoeExperts? = null, val activeParameters: Long? = null,
+    // Separate units: measuredSpeed is tokens/s. Never display it as words/s.
+    val measuredWordsPerSecond: Double? = null
 )
 
 /** App-private index. The file name from a remote repository is display metadata, never a local path. */
@@ -22,13 +24,19 @@ internal class ModelStore(filesDir: File) {
     fun list(): List<InstalledModel> = synchronized(lock) { read() }
 
     /** One index read per picker refresh. Incomplete, unregistered and removed files are never choices. */
-    fun available(): List<InstalledModel> = synchronized(lock) { read().filter { fileFor(it) != null } }
+    fun available(): List<InstalledModel> = availableFiles().map { it.first }
+
+    fun availableFiles(): List<Pair<InstalledModel, File>> = synchronized(lock) {
+        read().mapNotNull { entry -> fileFor(entry)?.let { entry to it } }
+    }
 
     /** The importer supplies verified bytes at the digest path before registering the entry. */
     fun put(model: InstalledModel) = synchronized(lock) {
         require(valid(model))
         val previous = read()
-        val all = previous.filterNot { it.sha256 == model.sha256 } + model
+        val sameFile = previous.firstOrNull { it.sha256 == model.sha256 }
+        val updated = model.copy(measuredWordsPerSecond = model.measuredWordsPerSecond ?: sameFile?.measuredWordsPerSecond)
+        val all = previous.filterNot { it.sha256 == model.sha256 } + updated
         write(all)
     }
 
@@ -36,7 +44,9 @@ internal class ModelStore(filesDir: File) {
     fun remove(expected: InstalledModel): Boolean = synchronized(lock) {
         require(digest.matches(expected.sha256))
         val records = read()
-        if (expected !in records) return false
+        val current = records.firstOrNull { it.sha256 == expected.sha256 } ?: return false
+        // A completed reply can update only this observation while the removal confirmation is open.
+        if (expected.copy(measuredWordsPerSecond = current.measuredWordsPerSecond) != current) return false
         val weight = File(folder, "${expected.sha256}.gguf").toPath()
         if (!Files.notExists(weight, NOFOLLOW_LINKS) && !Files.isRegularFile(weight, NOFOLLOW_LINKS)) {
             throw IOException("Invalid installed file")
@@ -53,8 +63,18 @@ internal class ModelStore(filesDir: File) {
             put("version", 1)
             put("models", buildJsonArray { all.forEach { add(it.encode()) } })
         }.toString()
-        require(json.toByteArray().size <= MAX_BYTES)
+        if (json.toByteArray().size > MAX_BYTES) throw IOException("Model index is full")
         SafeFileReplace.writeText(index, json)
+    }
+
+    /** Update the current row under the same lock as removal/import. A late answer cannot revive a removed file. */
+    fun recordWordsPerSecond(id: String, rate: Double): Boolean = synchronized(lock) {
+        require(rate.isFinite() && rate > 0)
+        val records = read()
+        val model = records.firstOrNull { it.sha256 == id } ?: return false
+        if (fileFor(model) == null) return false
+        write(records.map { if (it.sha256 == id) it.copy(measuredWordsPerSecond = rate) else it })
+        true
     }
 
     fun resolve(id: String): File? = synchronized(lock) {
@@ -94,6 +114,7 @@ internal class ModelStore(filesDir: File) {
         visionFile?.let { put("visionFile", it) }; measuredSpeed?.let { put("measuredSpeed", it) }
         experts?.let { e -> put("experts", buildJsonObject { put("count", e.count); put("usedCount", e.usedCount) }) }
         activeParameters?.let { put("activeParameters", it) }
+        measuredWordsPerSecond?.let { put("wordsPerSecond", it) }
     }
 
     private fun decode(o: JsonObject): InstalledModel {
@@ -102,7 +123,7 @@ internal class ModelStore(filesDir: File) {
             s("licence"), s("quant"), o.getValue("parameters").jsonPrimitive.long,
             o["visionFile"]?.let { s("visionFile") }, o["measuredSpeed"]?.jsonPrimitive?.double,
             o["experts"]?.jsonObject?.let { MoeExperts(it.getValue("count").jsonPrimitive.long, it.getValue("usedCount").jsonPrimitive.long) },
-            o["activeParameters"]?.jsonPrimitive?.long)
+            o["activeParameters"]?.jsonPrimitive?.long, o["wordsPerSecond"]?.jsonPrimitive?.double)
     }
 
     private fun valid(m: InstalledModel) = digest.matches(m.sha256) && m.size > 0 && m.parameters > 0 &&
@@ -110,6 +131,7 @@ internal class ModelStore(filesDir: File) {
         m.licence.length in 1..256 && m.quant.length in 1..64 && m.licence.isNotBlank() && m.quant.isNotBlank() &&
         (m.visionFile == null || HubModelLink.validFile(m.visionFile)) &&
         (m.measuredSpeed == null || (m.measuredSpeed.isFinite() && m.measuredSpeed > 0)) &&
+        (m.measuredWordsPerSecond == null || (m.measuredWordsPerSecond.isFinite() && m.measuredWordsPerSecond > 0)) &&
         (m.activeParameters == null || m.activeParameters in 1..m.parameters)
 
     companion object {
