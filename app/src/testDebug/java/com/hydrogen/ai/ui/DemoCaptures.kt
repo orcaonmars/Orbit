@@ -593,6 +593,22 @@ class DemoCaptures(private val shot: String, private val device: String, private
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun shots(): List<Array<Any>> = buildList {
             fun shot(name: String, device: String, draw: DemoCaptures.() -> Unit) = add(arrayOf(name, device, draw))
+            if (System.getenv("ORBIT_GOLDEN_MATRIX") == "1") {
+                val screens = listOf<Pair<String, DemoCaptures.(Boolean) -> Unit>>(
+                    "empty" to { start(it) }, "reply" to { reply(it) }, "first-run" to { firstRun(it) },
+                    "settings" to { screen { app(null, it); openSettings() } }, "models" to { models(it) },
+                    "fleet" to { fleet(it) }
+                )
+                for (dark in listOf(false, true)) for ((size, scale) in listOf("100" to 1f, "130" to 1.3f)) {
+                    val theme = if (dark) "dark" else "light"
+                    val device = "en-rUS-w360dp-h720dp-" + (if (dark) "night" else "notnight") + "-mdpi"
+                    for ((name, draw) in screens) shot("$name-$theme-$size", device) {
+                        RuntimeEnvironment.setFontScale(scale)
+                        draw(dark)
+                    }
+                }
+                return@buildList
+            }
             if (System.getenv("ORBIT_CAPTURE_DEMO") != null) {
                 shot("fares", "en-rUS-w420dp-h492dp-night-xhdpi") { fares() }
                 shot("fares-frames", "en-rUS-w1000dp-h512dp-night-mdpi") { faresFrames() }

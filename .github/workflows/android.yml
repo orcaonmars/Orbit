@@ -133,6 +133,25 @@ jobs:
             app/build/reports/lint-results-debug.*
             app/build/photo-benchmark/*.json
 
+      - name: Compare the 24 real screen renders with their references
+        id: render
+        shell: bash
+        env:
+          ORBIT_GOLDEN_MATRIX: '1'
+          ORBIT_CAPTURE_DIR: ${{ runner.temp }}/orbit-screen-matrix
+        run: |
+          bash gradlew --console=plain --max-workers=2 :app:testDebugUnitTest --tests '*DemoCaptures*'
+          java scripts/VerifyScreenGoldens.java app/src/testDebug/resources/screen-goldens "$ORBIT_CAPTURE_DIR/screens"
+
+      - name: Keep screen renders for comparison
+        if: ${{ !cancelled() && steps.render.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screen-matrix-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/orbit-screen-matrix/screens/*.png
+          retention-days: 14
+          if-no-files-found: error
+
   reproducible-release:
     # Pull requests and main are enough; a branch push would build the same commit twice more.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
