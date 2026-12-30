@@ -1,0 +1,7 @@
+<resources>
+    <string name="first_pc_heading">Use my PC</string>
+    <string name="first_pc_lm_studio">LM Studio on my PC</string>
+    <string name="first_pc_ollama">Ollama on my PC</string>
+    <string name="first_pc_lm_hint">Use the address in LM Studio’s server panel. No API key needed.</string>
+    <string name="first_pc_ollama_hint">Use your PC’s local address and an installed Ollama model. No API key needed.</string>
+</resources>
