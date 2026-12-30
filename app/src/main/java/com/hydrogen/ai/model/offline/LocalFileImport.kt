@@ -41,7 +41,7 @@ internal class LocalFileImport(private val filesDir: File, private val free: (Fi
             if (header.weightFileCount != 1 || header.architecture !in ARCHITECTURES)
                 throw IOException("Unsupported architecture or split file")
             val record = InstalledModel("", name, hash.digest().joinToString("") { "%02x".format(it) }, count,
-                "unknown", "unknown", parameters, experts = header.experts)
+                "unknown", header.quant ?: "unknown", parameters, experts = header.experts)
             active(); ModelStore(filesDir).install(part, record)
             return record
         } finally { Files.deleteIfExists(part.toPath()) }

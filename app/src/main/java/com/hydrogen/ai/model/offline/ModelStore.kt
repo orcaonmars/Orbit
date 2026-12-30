@@ -46,7 +46,9 @@ internal class ModelStore(filesDir: File) {
         Files.move(staged.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
             java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         try {
-            put(prior ?: model)
+            // A new inspection can fill missing precision for the same verified digest.
+            // Preserve the previous record and measurements otherwise.
+            put(prior?.let { if (it.quant == "unknown") it.copy(quant = model.quant) else it } ?: model)
         } catch (failure: Exception) {
             if (prior == null) Files.deleteIfExists(dest.toPath())
             throw failure
