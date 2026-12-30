@@ -4,6 +4,8 @@ import android.content.Context
 import com.hydrogen.ai.OrbitApp
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.offline.ModelStore
+import java.io.IOException
 import java.text.BreakIterator
 import java.util.Locale
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,7 +37,7 @@ internal object PhoneWordSpeed {
 /** Runs only an explicitly selected, installed phone model. No chat, credentials, download, or network fallback. */
 internal object PhoneModelSpeedTest {
     private const val PROMPT = "Use one short sentence to describe a garden after rain."
-    private const val NANO_RATE = "nano_words_per_second_v1"
+    private const val LEGACY_NANO_RATE = "nano_words_per_second_v1"
     private val ggufId = Regex("gguf:[0-9a-f]{64}")
 
     internal fun request(id: String): ChatDispatchRequest? {
@@ -52,12 +54,30 @@ internal object PhoneModelSpeedTest {
     }
 
     internal fun recordNano(context: Context, rate: Double): Boolean = try {
-        context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).edit().putLong(NANO_RATE, rate.toBits()).commit()
+        if (!rate.isFinite() || rate <= 0) false else {
+            ModelStore(context.filesDir).recordNanoWordsPerSecond(rate)
+            // The preference was used by an earlier development build. Never restore its mixed-interval sample.
+            runCatching { discardLegacyNanoRate(context) }
+            true
+        }
+    } catch (_: IOException) {
+        false
     } catch (_: SecurityException) {
         false // Optional speed data must never discard a completed local answer.
     }
 
-    fun measuredNano(context: Context): Double? = Double.fromBits(
-        context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).getLong(NANO_RATE, 0L)
-    ).takeIf { it.isFinite() && it > 0 }
+    internal fun discardLegacyNanoRate(context: Context) {
+        val prefs = context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
+        if (prefs.contains(LEGACY_NANO_RATE) && !prefs.edit().remove(LEGACY_NANO_RATE).commit())
+            throw IOException("Could not remove the old speed measurement")
+    }
+
+    fun measuredNano(context: Context): Double? = try {
+        runCatching { discardLegacyNanoRate(context) }
+        ModelStore(context.filesDir).nanoWordsPerSecond()
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 }

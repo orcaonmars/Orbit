@@ -108,10 +108,14 @@ internal class OnDeviceBackend(
         var emitted = false
         try {
             if (id == "nano") {
-                val started = now()
-                val result = nano?.sendChat(request, config, null, onStreamDelta)
-                    ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
-                if (result is ChatDispatchResult.Success) saveSpeed(id, result.assistantText, started, onSaved)
+                // The system model times its actual generation, just as the first-run answer does.
+                var elapsed: Long? = null
+                val result = if (nano is NanoChatBackend) nano.sendMeasuredChat(request) { elapsed = it }
+                    else nano?.sendChat(request, config, null, onStreamDelta)
+                        ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
+                if (result is ChatDispatchResult.Success) elapsed?.let {
+                    saveSpeed(id, result.assistantText, it, onSaved)
+                }
                 return@withContext result
             }
             val (digest, file, context) = checkGguf(config)
@@ -149,7 +153,7 @@ internal class OnDeviceBackend(
                 }
                 if (full.isEmpty()) throw PhoneFailure(PhoneIssue.FORMAT)
                 val text = full.toString()
-                saveSpeed(id, text, started, onSaved)
+                saveSpeed(id, text, now() - started, onSaved)
                 ChatDispatchResult.Success(text, id, wasStreamed = true)
             }
         } catch (stopped: CancellationException) {
@@ -166,8 +170,7 @@ internal class OnDeviceBackend(
         } finally { lock.unlock() }
     }
 
-    private suspend fun saveSpeed(id: String, text: String, started: Long, onSaved: (Double) -> Unit) {
-        val elapsed = now() - started
+    private suspend fun saveSpeed(id: String, text: String, elapsed: Long, onSaved: (Double) -> Unit) {
         currentCoroutineContext().ensureActive()
         val rate = PhoneWordSpeed.rate(text, elapsed) ?: return
         // A missed optional sample must never turn a completed reply into a failure.

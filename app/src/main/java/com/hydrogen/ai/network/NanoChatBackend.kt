@@ -45,7 +45,10 @@ internal class NanoChatBackend(
     }
 
     override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
-        onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+        onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult =
+        sendMeasuredChat(request) {}
+
+    internal suspend fun sendMeasuredChat(request: ChatDispatchRequest, onGenerated: (Long) -> Unit): ChatDispatchResult {
         val turns = request.messages.filterNot { it.comparison }
         if (turns.lastOrNull()?.role != MessageRole.USER || turns.sumOf { it.content.length.toLong() } > 16000L ||
             turns.size > 64) return ChatDispatchResult.Failure(failure(R.string.offline_too_long))
@@ -53,7 +56,7 @@ internal class NanoChatBackend(
             "${it.role.name}: ${it.content}"
         }
         return active<ChatDispatchResult>(ChatDispatchResult.Failure(failure(R.string.first_phone_unavailable))) { model ->
-            when (val result = model.answer(prompt)) {
+            when (val result = model.answerWithTiming(prompt, onGenerated)) {
                 is PhoneAnswer.Text -> ChatDispatchResult.Success(result.value, "nano")
                 PhoneAnswer.Busy -> ChatDispatchResult.Failure(failure(R.string.first_phone_busy))
                 PhoneAnswer.BatteryQuota -> ChatDispatchResult.Failure(failure(R.string.first_phone_quota))

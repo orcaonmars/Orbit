@@ -20,6 +20,7 @@ internal data class InstalledModel(
 internal class ModelStore(filesDir: File) {
     private val folder = File(filesDir, FOLDER)
     private val index = File(folder, "models.json")
+    private val nanoRate = File(folder, "nano_words_per_second")
 
     fun list(): List<InstalledModel> = synchronized(lock) { read() }
 
@@ -75,6 +76,19 @@ internal class ModelStore(filesDir: File) {
         if (fileFor(model) == null) return false
         write(records.map { if (it.sha256 == id) it.copy(measuredWordsPerSecond = rate) else it })
         true
+    }
+
+    /** The system-model sample belongs to the same private storage and deletion lock as local model records. */
+    fun recordNanoWordsPerSecond(rate: Double) = synchronized(lock) {
+        require(rate.isFinite() && rate > 0)
+        if (Files.isSymbolicLink(folder.toPath())) throw IOException("Invalid model directory")
+        SafeFileReplace.writeText(nanoRate, rate.toString())
+    }
+
+    fun nanoWordsPerSecond(): Double? = synchronized(lock) {
+        if (Files.isSymbolicLink(folder.toPath()) || !Files.isRegularFile(nanoRate.toPath(), NOFOLLOW_LINKS) ||
+            nanoRate.length() !in 1..64L) return null
+        nanoRate.readText().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     }
 
     fun resolve(id: String): File? = synchronized(lock) {

@@ -262,6 +262,7 @@ private fun PrivacyPage(
                             attempts.run {
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, saved::deleteFile)
                             }
+                            attempts.run { com.hydrogen.ai.network.PhoneModelSpeedTest.discardLegacyNanoRate(context) }
                             attempts.run { crashGuard?.clear() }
                             attempts.run { crashReports?.allow(false) }
                             attempts.finish()
