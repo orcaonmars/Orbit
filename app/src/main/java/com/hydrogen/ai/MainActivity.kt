@@ -72,9 +72,18 @@ class MainActivity : ComponentActivity() {
         val deadline = android.os.SystemClock.uptimeMillis() + 1_600L
         splash.setKeepOnScreenCondition { !firstFrameReady && android.os.SystemClock.uptimeMillis() < deadline }
         splash.setOnExitAnimationListener { screen ->
-            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) screen.remove()
+            // The splash library puts back the launch theme's white icons before this and again in remove(). They
+            // vanish on the light theme, so colour them after both.
+            val night = android.content.res.Configuration.UI_MODE_NIGHT_MASK and resources.configuration.uiMode
+            val dark = appearance.isDark(night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+            colorBarIcons(dark)
+            val finish = {
+                screen.remove()
+                colorBarIcons(dark)
+            }
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) finish()
             else screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
-                .withEndAction { screen.remove() }.start()
+                .withEndAction(finish).start()
         }
         enableEdgeToEdge()
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
@@ -141,12 +150,7 @@ class MainActivity : ComponentActivity() {
             }
             // Re-applied after every composition, so the icons stay readable on the paper background (light theme)
             // and on the night background (dark theme) even after a drawer or sheet has been open.
-            SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
-                }
-            }
+            SideEffect { colorBarIcons(dark) }
             val appearanceController = remember(appearance) {
                 AppearanceController(appearance) { updated ->
                     appearance = updated
@@ -216,6 +220,14 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
+    }
+
+    /** Dark icons in the status and navigation bars on the light theme, light ones on the dark theme. */
+    private fun colorBarIcons(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
