@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_browser_title">Hugging Face</string>
+    <string name="hub_browser_results">返回模型列表</string>
+    <string name="hub_browser_scope">最多 %1$s 个参数的公开 GGUF 模型，按下载量排序。</string>
+    <string name="hub_browser_web">在 Hugging Face 上打开</string>
+    <string name="hub_browser_web_error">没有浏览器能打开此链接。请检查默认浏览器。</string>
+    <plurals name="hub_browser_downloads">
+        <item quantity="other">下载 %1$s 次</item>
+    </plurals>
+    <string name="hub_browser_file_detail">%1$s\n%2$s</string>
+    <string name="hub_browser_none">没有符合本机条件的搜索结果。请尝试更短的名称。</string>
+    <string name="hub_browser_unknown_limit">无法确定本机能运行多大的模型。请关闭列表后重试。</string>
+    <string name="hub_browser_empty">没有适合本机的模型。请尝试其他搜索词。</string>
+    <string name="hub_browser_error">无法加载模型。请检查网络连接后重试。</string>
+    <string name="hub_browser_wait">正在加载模型 · %1$d 秒</string>
+    <string name="hub_browser_gated">需要 Hugging Face 账号，暂不支持</string>
+    <string name="hub_browser_no_files">没有适合本机的 GGUF 文件。请选择其他模型。</string>
+    <string name="hub_browser_variants">选择量化版本</string>
+    <string name="hub_browser_usual">%1$s · 常用选择</string>
+    <string name="hub_browser_size">%1$s · %2$s</string>
+    <string name="hub_browser_more">浏览其他模型</string>
+    <string name="hub_browser_vision">视觉附件</string>
+    <string name="hub_browser_vision_hint">选择一个视觉投影文件以使用图片。再次点按即可取消选择。</string>
+    <string name="hub_browser_licence">查看 %1$s 许可协议</string>
+    <string name="hub_browser_licence_check">在 Hugging Face 上查看许可协议</string>
+    <string name="hub_browser_download">下载 %1$s</string>
+    <string name="privacy_card_model_browser">在 Orbit 内浏览 Hugging Face 模型时，应用只会连接 huggingface.co。</string>
+</resources>
