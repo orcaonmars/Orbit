@@ -124,4 +124,5 @@ jobs:
         with:
           name: android-nightly-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
+          include-hidden-files: true
           path: nightly-results/

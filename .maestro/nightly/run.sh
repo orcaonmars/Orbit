@@ -40,8 +40,11 @@ orbit_healthy "$results/process-death.log" || failed+=(process-death-log)
 echo "== Random taps, seed $seed"
 flow 06-before-random
 adb logcat -c || true
-adb shell monkey -p "$app" -s "$seed" --throttle 50 --pct-syskeys 0 -v 5000 > "$results/monkey.txt" 2>&1 || failed+=(random-taps)
+# Without the ignore options the run ends when any app crashes, such as the keyboard of Android 8.
+adb shell monkey -p "$app" -s "$seed" --throttle 50 --pct-syskeys 0 \
+  --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/monkey.txt" 2>&1 || failed+=(random-taps)
 grep -E "Events injected|CRASH|NOT RESPONDING|aborted" "$results/monkey.txt" || true
+if grep -E "(CRASH|NOT RESPONDING): $app" "$results/monkey.txt"; then failed+=(random-taps-crash); fi
 grep -q "Events injected: 5000" "$results/monkey.txt" || failed+=(random-taps-unfinished)
 orbit_healthy "$results/random-taps.log" || failed+=(random-taps-log)
 
