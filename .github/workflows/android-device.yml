@@ -85,7 +85,8 @@ jobs:
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$adb" shell settings put global "$setting" 0
           done
-          "$adb" shell input keyevent 82
+          python3 .github/scripts/test_wait_emulator_home.py
+          python3 .github/scripts/wait_emulator_home.py "$adb"
 
       - name: Run the device tests one at a time
         timeout-minutes: 45
