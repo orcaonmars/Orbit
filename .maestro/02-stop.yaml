@@ -1,0 +1,32 @@
+appId: io.github.orcaonmars.orbit.debug
+name: Stop ends a reply and the chat goes on
+---
+- runFlow: steps/connect.yaml
+- tapOn: "Message"
+- inputText: "slow stop"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*word3 .*"
+    timeout: 30000
+- tapOn: "Stop reply"
+- extendedWaitUntil:
+    notVisible: "Stop reply"
+    timeout: 10000
+- assertVisible: ".*word3 .*"
+- assertNotVisible: ".*finished\\..*"
+- tapOn: "Message"
+- inputText: "after stop"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*Echo: after stop.*"
+    timeout: 30000
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "slow stop"
+      TIMES: "1"
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "after stop"
+      TIMES: "1"

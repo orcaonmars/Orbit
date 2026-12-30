@@ -1,0 +1,9 @@
+# A fresh install with the pretend provider.
+appId: io.github.orcaonmars.orbit.debug
+---
+- clearState
+- launchApp
+- extendedWaitUntil:
+    visible: "Welcome to Orbit"
+    timeout: 60000
+- runFlow: provider.yaml

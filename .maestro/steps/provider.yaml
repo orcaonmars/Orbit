@@ -1,0 +1,27 @@
+# From the welcome screen: the pretend provider, added through the same form a person uses.
+appId: io.github.orcaonmars.orbit.debug
+---
+- tapOn: "More providers"
+- tapOn: "More: local servers and custom"
+- scrollUntilVisible:
+    element: "Custom \\(OpenAI-compatible\\)"
+- tapOn: "Custom \\(OpenAI-compatible\\)"
+- tapOn: "Server URL"
+- inputText: "http://10.0.2.2:18790/v1"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Model ID"
+    centerElement: true
+- tapOn: "Model ID"
+- inputText: "orbit-test-model"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save and test"
+- tapOn: "Save and test"
+- extendedWaitUntil:
+    visible: "Server reachable"
+    timeout: 30000
+- tapOn: "Save and close"
+- extendedWaitUntil:
+    visible: "Send message"
+    timeout: 15000
