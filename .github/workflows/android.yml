@@ -28,6 +28,11 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/metadata_text_test.cpp -o "$RUNNER_TEMP/metadata-text-test"
           "$RUNNER_TEMP/metadata-text-test"
 
+      - name: Check read-only model input
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/model_input_test.cpp -o "$RUNNER_TEMP/model-input-test"
+          "$RUNNER_TEMP/model-input-test"
+
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
 

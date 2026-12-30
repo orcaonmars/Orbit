@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.Executors;
 
-/** Bound in the private :engine process. A recreated service still shares one native runtime. */
+/** Bound in an isolated UID without app storage or permissions. A recreated service still shares one native runtime. */
 public final class LocalEngineService extends Service {
     // JNI model/context are process-wide. Queue retirement and the next binding on the same worker.
     // Only this worker accesses loadedLibrary; cancellation is a separate atomic JNI flag.
@@ -42,7 +42,8 @@ public final class LocalEngineService extends Service {
         try { peer.send(m); return true; } catch(RemoteException ex){return false;}
     }
     private boolean handle(EngineLifetime.Lease lease, Message m) {
-        if(m.sendingUid!=android.os.Process.myUid() || m.replyTo==null)return true;
+        if(m.sendingUid != getApplicationInfo().uid || m.replyTo == null) return true;
+        if (EngineDeviceChecks.handle(this, m)) return true;
         int op=m.what;
         int id=m.arg1;
         Messenger peer=m.replyTo;
@@ -51,6 +52,18 @@ public final class LocalEngineService extends Service {
             return true;
         }
         Bundle args=m.getData();
+        final ParcelFileDescriptor input;
+        try {
+            if (op == EngineWire.LOAD) {
+                Object value = args.getParcelable(EngineWire.MODEL_DESCRIPTOR);
+                if (!(value instanceof ParcelFileDescriptor)) {
+                    reply(peer,id,EngineWire.ERROR,value("code","invalid_model")); return true;
+                }
+                input = (ParcelFileDescriptor)value;
+            } else input = null;
+        } catch (BadParcelableException | ClassCastException error) {
+            reply(peer,id,EngineWire.ERROR,value("code","invalid_model")); return true;
+        }
         EngineLifetime.Submission submission=lifetime.submit(lease,id,peer,job->{
             Bundle result=new Bundle(); int kind=EngineWire.OK;
             boolean cancelled;
@@ -59,7 +72,7 @@ public final class LocalEngineService extends Service {
                     throw new IllegalStateException("cancelled");
                 switch(op){
                     case EngineWire.LOAD:
-                        NativeEngine.load(modelPath(args.getString("path")),args.getInt("context",4096));break;
+                        NativeEngine.load(input.getFd(),args.getInt("context",4096));break;
                     case EngineWire.UNLOAD: NativeEngine.unload();break;
                     case EngineWire.GENERATE:
                         NativeEngine.generate(utf8(args.getString("prompt")),args.getInt("maxTokens",512),bytes->{
@@ -77,13 +90,15 @@ public final class LocalEngineService extends Service {
                     default: throw new IllegalArgumentException("invalid");
                 }
             }catch(LinkageError ex){kind=EngineWire.ERROR;result=value("code","unavailable");}
-             catch(IOException|RuntimeException ex){kind=EngineWire.ERROR;result=value("code",safeCode(ex.getMessage()));}
-            finally { cancelled=lifetime.finish(job); }
+             catch(RuntimeException ex){kind=EngineWire.ERROR;result=value("code",safeCode(ex.getMessage()));}
+            finally { closeInput(input); cancelled=lifetime.finish(job); }
             if(cancelled){kind=EngineWire.ERROR;result=value("code","cancelled");}
             reply(peer,id,kind,result);
         });
-        if(submission!=EngineLifetime.Submission.ACCEPTED)
+        if(submission!=EngineLifetime.Submission.ACCEPTED) {
+            closeInput(input);
             reply(peer,id,EngineWire.ERROR,value("code",submission==EngineLifetime.Submission.BUSY?"busy":"cancelled"));
+        }
         return true;
     }
     static Bundle benchResult(long[] sample) {
@@ -105,15 +120,8 @@ public final class LocalEngineService extends Service {
             default:return "engine_error";
         }
     }
-    private byte[] modelPath(String path) throws IOException {
-        if(path==null || !new File(path).isAbsolute())throw new IOException("invalid_model");
-        File f=new File(path).getCanonicalFile();
-        if(!f.toPath().startsWith(getFilesDir().getCanonicalFile().toPath()) ||
-           !f.isFile() || f.length()<24 || !f.getName().toLowerCase(Locale.ROOT).endsWith(".gguf"))throw new IOException("invalid_model");
-        try(DataInputStream in=new DataInputStream(new FileInputStream(f))) {
-            if(in.readInt()!=0x47475546)throw new IOException("invalid_model");
-        }
-        return utf8(f.getAbsolutePath());
+    private static void closeInput(ParcelFileDescriptor input) {
+        if (input != null) try { input.close(); } catch (IOException ignored) { /* Already released. */ }
     }
     private static String text(byte[] b){return new String(b,StandardCharsets.UTF_8);}
     private static byte[] utf8(String s){
