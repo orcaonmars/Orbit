@@ -24,8 +24,11 @@ internal class CatalogHeaderPreview(private val calls: Call.Factory = publicClie
                     .header("Range", "bytes=0-${size - 1}").build()
                 calls.newCall(request).execute().use { response ->
                     if (hop == 0 && response.code in redirects) {
-                        if (response.header("X-Repo-Commit")?.let { it != ref.revision } == true ||
-                            response.header("X-Linked-Etag")?.trim('"')?.let { it != ref.sha256 } == true) return null
+                        // A delivery URL may be accepted only when the trusted revision endpoint binds all three
+                        // properties of the requested weights before handing off.
+                        if (response.header("X-Repo-Commit") != ref.revision ||
+                            response.header("X-Linked-Etag")?.trim('"') != ref.sha256 ||
+                            response.header("X-Linked-Size")?.toLongOrNull() != ref.size) return null
                         val next = response.header("Location")?.let { uri.resolve(it) } ?: return null
                         if (!allowedRedirect(next)) return null
                         uri = next
@@ -66,7 +69,7 @@ internal class CatalogHeaderPreview(private val calls: Call.Factory = publicClie
         internal const val MAX_PREFIX_BYTES = 4L * 1024 * 1024
         private val redirects = setOf(301, 302, 303, 307, 308)
         private val deliveryHosts = setOf("huggingface.co", "cas-bridge.xethub.hf.co", "cdn-lfs.huggingface.co",
-            "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co")
+            "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co", "us.aws.cdn.hf.co")
         private fun allowedRedirect(uri: URI) = uri.scheme == "https" && uri.port == -1 && uri.userInfo == null &&
             uri.fragment == null && uri.host in deliveryHosts
         // Deliberately separate from provider clients: no keys, cookies, redirects, or automatic retries.

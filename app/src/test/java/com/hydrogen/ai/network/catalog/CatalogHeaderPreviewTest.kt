@@ -24,6 +24,10 @@ class CatalogHeaderPreviewTest {
     private fun ok(r: Request, data: ByteArray = payload) = response(r, 206, data)
         .header("Content-Range", "bytes 0-1023/4096").header("Content-Length", "1024")
 
+    private fun redirect(r: Request, location: String) = response(r,302).header("Location",location)
+        .header("X-Repo-Commit",ref.revision).header("X-Linked-Etag","\""+ref.sha256+"\"")
+        .header("X-Linked-Size",ref.size.toString())
+
     private fun preview(reply: (Request) -> Response): CatalogHeaderPreview = CatalogHeaderPreview(
         OkHttpClient.Builder().addInterceptor { reply(it.request()) }.build())
 
@@ -31,8 +35,7 @@ class CatalogHeaderPreviewTest {
         val requests = mutableListOf<Request>()
         val v = preview { r ->
             requests += r
-            if (requests.size == 1) response(r,302).header("Location","https://cas-bridge.xethub.hf.co/x?sig=key")
-                .header("X-Repo-Commit",ref.revision).header("X-Linked-Etag","\""+ref.sha256+"\"").build()
+            if (requests.size == 1) redirect(r,"https://cas-bridge.xethub.hf.co/x?sig=key").build()
             else ok(r).build()
         }
         val result = v.read(ref, folder.root) { it.readBytes() }
@@ -58,19 +61,52 @@ class CatalogHeaderPreviewTest {
         }
     }
 
+    @Test fun knowsTheCurrentPublicDeliveryHostWhenTheOriginBindsExactRevisionDigestAndSize() {
+        val host = "us.aws.cdn.hf.co"
+        var count = 0
+        val v = preview { r ->
+            count++
+            if (count == 1) response(r,302).header("Location","https://$host/fixture?sig=synthetic")
+                .header("X-Repo-Commit",ref.revision).header("X-Linked-Etag",ref.sha256)
+                .header("X-Linked-Size",ref.size.toString()).build()
+            else {
+                assertEquals(host,r.url.host); ok(r).build()
+            }
+        }
+        assertArrayEquals(payload,v.read(ref,folder.root){ it.readBytes() })
+        assertEquals(2,count)
+    }
+
+    @Test fun refusesADeliveryRedirectWithNoIdentityOrTheWrongSize() {
+        for (missing in listOf("X-Repo-Commit", "X-Linked-Etag", "X-Linked-Size", "wrong-size")) {
+            var count = 0
+            val v = preview { r ->
+                count++
+                if (count != 1) ok(r).build() else {
+                    val redirect = response(r,302).header("Location","https://cdn-lfs.hf.co/path")
+                        .header("X-Repo-Commit",ref.revision).header("X-Linked-Etag",ref.sha256)
+                        .header("X-Linked-Size",if (missing == "wrong-size") "8192" else ref.size.toString())
+                    if (missing != "wrong-size") redirect.removeHeader(missing)
+                    redirect.build()
+                }
+            }
+            assertNull(v.read(ref,folder.root){ it.readBytes() })
+            assertEquals(1,count)
+        }
+    }
+
     @Test fun rejectsUnexpectedLocationOrIdentityWithoutFollowing() {
         val targets = listOf("http://huggingface.co/file", "https://huggingface.co.bad.test/file",
             "https://huggingface.co@bad.test/file", "https://cas-bridge.xethub.hf.co:8443/file",
             "https://u@huggingface.co/file", "https://huggingface.co/file#fragment")
         for (target in targets) {
             var count = 0
-            val v = preview { count++; response(it,302).header("Location",target).build() }
+            val v = preview { count++; redirect(it,target).build() }
             assertNull(v.read<String>(ref,folder.root){ error("must not parse") }); assertEquals(1,count)
         }
         for (key in listOf("X-Repo-Commit","X-Linked-Etag")) {
             var count = 0
-            val v = preview { count++; response(it,302).header("Location","https://cdn-lfs.hf.co/path")
-                .header(key,"stale").build() }
+            val v = preview { count++; redirect(it,"https://cdn-lfs.hf.co/path").header(key,"stale").build() }
             assertNull(v.read<String>(ref,folder.root){ error("must not parse") }); assertEquals(1,count)
         }
     }
@@ -89,7 +125,7 @@ class CatalogHeaderPreviewTest {
         assertNull(preview { ok(it).build() }.read<String>(ref,folder.root){ throw IOException("short header") })
         assertTrue(folder.root.list()!!.isEmpty())
         var count = 0
-        val v = preview { count++; response(it,302).header("Location","https://cdn-lfs.hf.co/path").build() }
+        val v = preview { count++; redirect(it,"https://cdn-lfs.hf.co/path").build() }
         assertNull(v.read<String>(ref,folder.root){ error("must not parse") }); assertEquals(2,count)
     }
 }

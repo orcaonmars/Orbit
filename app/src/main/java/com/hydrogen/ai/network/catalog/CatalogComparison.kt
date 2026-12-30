@@ -10,8 +10,12 @@ internal data class CatalogComparison(
     val measuredWordsPerSecond: Double?,
 )
 
-internal fun CatalogChoices.comparisons(wordsPerSecondByDigest: Map<String, Double>): List<CatalogComparison> =
+/** A local observation is tied to the measured file's digest and actual byte count. */
+internal data class CatalogLocalMeasurement(val bytes: Long, val wordsPerSecond: Double)
+
+internal fun CatalogChoices.comparisons(observations: Map<String, CatalogLocalMeasurement>): List<CatalogComparison> =
     files.filterNot { it.projector }.map {
         CatalogComparison(it.ref, it.quant, parameters,
-            wordsPerSecondByDigest[it.ref.sha256]?.takeIf { speed -> speed.isFinite() && speed > 0 })
+            observations[it.ref.sha256]?.takeIf { sample -> sample.bytes == it.ref.size }
+                ?.wordsPerSecond?.takeIf { speed -> speed.isFinite() && speed > 0 })
     }
