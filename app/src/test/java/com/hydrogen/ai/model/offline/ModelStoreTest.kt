@@ -13,6 +13,21 @@ class ModelStoreTest {
     private val sha = "49".repeat(32)
     private val entry = InstalledModel("demo/files", "q/tiny.gguf", sha, 3, "MIT", "Q4", 100, "vision.gguf", 6.5)
 
+    @Test fun pickerContainsOnlyRegisteredCompleteFilesAndRefreshesAfterRemoval() {
+        val store = ModelStore(tmp.root)
+        val folder = File(tmp.root, ModelStore.FOLDER).also { it.mkdirs() }
+        val file = File(folder, "$sha.gguf")
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(store.available().isEmpty())
+        store.put(entry)
+        assertEquals(listOf(entry), store.available())
+        file.appendBytes(byteArrayOf(4))
+        assertTrue(store.available().isEmpty())
+        assertNull(store.resolve(sha))
+        assertTrue(file.delete())
+        assertTrue(store.available().isEmpty())
+    }
+
     @Test fun acceptsRepositoryAndPinnedFileLinksOnEitherOfficialHost() {
         for (host in listOf("huggingface.co","hf.co")) {
             assertEquals(HubModelLink("demo/files"), HubModelLink.parse("https://$host/demo/files/"))

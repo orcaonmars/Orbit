@@ -122,6 +122,10 @@ class PhoneEngineInstrumentation : Instrumentation() {
         check(installed.createNewFile())
         try {
             file.copyTo(installed, overwrite = true)
+            com.hydrogen.ai.model.offline.ModelStore(ctx.filesDir).put(
+                com.hydrogen.ai.model.offline.InstalledModel("", "tiny-engine.gguf", hash,
+                    installed.length(), "Test fixture", "F32", 5_000)
+            )
             val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$hash")
             val question = ChatMessage("q", "c", MessageRole.USER, "Hello", 1)
             val request = ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(), completionTokenBudget = 4)

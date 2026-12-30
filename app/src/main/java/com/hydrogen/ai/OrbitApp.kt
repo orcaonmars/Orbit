@@ -15,6 +15,13 @@ import com.hydrogen.ai.schedule.openSchedule
 
 /** Opens the chosen profile before any store reads a file. Activities and services take theirs from here. */
 class OrbitApp : Application(), Configuration.Provider {
+    internal val chatVisible = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private var chatWindows = 0
+    internal fun chatWindow(started: Boolean) {
+        chatWindows = (chatWindows + if (started) 1 else -1).coerceAtLeast(0)
+        chatVisible.value = chatWindows > 0
+    }
+
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Profiles.open(base))
 
     /** One for the whole run: a sign-in can come back while no screen is open. */
