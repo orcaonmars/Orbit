@@ -46,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h891dp")
@@ -171,7 +172,13 @@ class PhoneModelRatingComponentsTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h640dp")
-    fun priorityChooserWrapsWithoutClippingOrOverlappingAtDoubleFontScale() {
+    fun priorityChooserWrapsWithoutClippingOrOverlappingAtDoubleFontScale() = checkLargeFontChooser()
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun priorityChooserAlsoFitsWithNativeTextMeasurement() = checkLargeFontChooser()
+
+    private fun checkLargeFontChooser() {
         // Make wrapping inevitable even with the test runner's font metrics: three 48 dp targets plus
         // the row gaps cannot fit in 144 dp. Still exercise real layout and text at twice normal size.
         val narrow = 144.dp
@@ -199,14 +206,22 @@ class PhoneModelRatingComponentsTest {
             assertTrue("Choice targets must not overlap", a.right <= b.left || b.right <= a.left ||
                 a.bottom <= b.top || b.bottom <= a.top)
         }
-        for (label in labels) {
+        fun assertChoiceTextFits(label: String) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals(1, layouts.size)
             assertEquals("Layout must actually use double font scale", 2f, layouts.single().layoutInput.density.fontScale, 0f)
-            assertFalse("Large choice label must not be clipped", layouts.single().hasVisualOverflow)
+            val layout = layouts.single()
+            assertFalse("Large choice label must not be clipped: $label, size=${layout.size}, " +
+                "constraints=${layout.layoutInput.constraints}, lines=${layout.lineCount}, " +
+                "widthOverflow=${layout.didOverflowWidth}, heightOverflow=${layout.didOverflowHeight}",
+                layout.hasVisualOverflow)
+        }
+        for (label in labels) {
+            assertChoiceTextFits(label)
             compose.onNodeWithText(label).performClick().assertIsSelected()
+            assertChoiceTextFits(label)
         }
     }
 
