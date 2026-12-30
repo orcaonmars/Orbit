@@ -183,7 +183,25 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 } == true) { "The completed native answer did not save a measured word rate" }
                 val conversations = FileConversationStore(File(ctx.filesDir, "hydrogen_chats"))
                 val beforeBenchmark = runBlocking { conversations.loadConversations().associate { it.id to it.messages } }
-                ratings.afterReopening { capture(activity, "offline-picker-measured.png") }
+                ratings.afterReopening(
+                    readRate = { store.list().single { it.sha256 == hash }.measuredWordsPerSecond },
+                    seedAndReopen = { sentinel ->
+                        check(store.recordWordsPerSecond(hash, sentinel))
+                        check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+                        // Observe the restored chat before reopening, not a stale model row in the closing sheet.
+                        ui.waitFor("restored message after closing the picker") { node ->
+                            listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                                node.contentDescription?.toString() == MessageA11y.label(
+                                    MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
+                                    restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
+                                )
+                            }
+                        }
+                        ui.click(label)
+                    },
+                    onMeasured = { capture(activity, "offline-picker-measured.png") },
+                    onRecommended = { capture(activity, "offline-picker-recommended.png") },
+                )
                 check(runBlocking { conversations.loadConversations().associate { it.id to it.messages } } == beforeBenchmark) {
                     "Testing speed must not create a chat or change its messages"
                 }
