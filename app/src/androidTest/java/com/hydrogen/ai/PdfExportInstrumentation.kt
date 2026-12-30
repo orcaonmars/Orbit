@@ -6,6 +6,8 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -260,24 +262,61 @@ class PdfExportInstrumentation : Instrumentation() {
                 uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        ui.click(targetContext.getString(R.string.document_save_word), scroll = true)
-        val end = System.nanoTime() + 15_000_000_000
-        while (uiAutomation.rootInActiveWindow?.packageName?.contains("documentsui") != true) {
-            check(System.nanoTime() < end) { "The file picker didn't open" }
-            Thread.sleep(100)
+        val originalFlags = uiAutomation.serviceInfo.flags
+        fun setWindowFlags(flags: Int) {
+            uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply { this.flags = flags }
         }
-        // On Android 8 the first Back can close only the keyboard. Never send Back to the app.
-        val closeBy = System.nanoTime() + 15_000_000_000
-        while (true) {
-            val owner = uiAutomation.rootInActiveWindow?.packageName?.toString()
-            if (owner == targetContext.packageName) break
-            check(System.nanoTime() < closeBy) { "The file picker didn't return to Orbit" }
-            if (owner?.contains("documentsui") == true) {
-                check(uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                Thread.sleep(700)
-            } else Thread.sleep(100)
+        try {
+            setWindowFlags(originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS)
+            ui.click(targetContext.getString(R.string.document_save_word), scroll = true)
+            val end = System.nanoTime() + 15_000_000_000
+            while (pickerState() !in pickerStates) {
+                check(System.nanoTime() < end) { "The file picker didn't open" }
+                Thread.sleep(100)
+            }
+            closePicker()
+        } finally {
+            setWindowFlags(originalFlags)
         }
         ui.waitFor(targetContext.getString(R.string.document_save_word), scroll = true)
+    }
+
+    private enum class PickerState { KEYBOARD, PICKER, ORBIT, TRANSITION }
+
+    /** Confirm the input-focused app, not just an accessibility root cached during an animation. */
+    private fun pickerState(): PickerState {
+        if (Build.VERSION.SDK_INT >= 34) uiAutomation.clearCache()
+        val windows = uiAutomation.windows
+        val focused = windows.singleOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+        val root = focused?.root ?: return PickerState.TRANSITION
+        if (!root.refresh()) return PickerState.TRANSITION
+        val owner = root.packageName?.toString() ?: return PickerState.TRANSITION
+        if (owner == targetContext.packageName) return PickerState.ORBIT
+        if (!owner.endsWith(".documentsui")) return PickerState.TRANSITION
+        return if (windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD })
+            PickerState.KEYBOARD else PickerState.PICKER
+    }
+
+    private fun closePicker() {
+        val end = System.nanoTime() + 15_000_000_000
+        var previous = PickerState.TRANSITION
+        var keyboardBackSent = false
+        var pickerBackSent = false
+        while (true) {
+            val state = pickerState()
+            if (state == PickerState.ORBIT) return
+            check(System.nanoTime() < end) { "The file picker didn't return to Orbit (last state: $state)" }
+            // On Android 8 one Back can dismiss only the IME. Wait for two matching observations
+            // of the still-focused picker without its keyboard before pressing the second Back.
+            // After closing the picker, wait only: stale snapshots must never dismiss the app.
+            if (!pickerBackSent && state == previous &&
+                (state == PickerState.PICKER || (state == PickerState.KEYBOARD && !keyboardBackSent))) {
+                check(uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                if (state == PickerState.KEYBOARD) keyboardBackSent = true else pickerBackSent = true
+            }
+            previous = state
+            Thread.sleep(100)
+        }
     }
 
     /** Every colour on the first pages, without alpha. */
@@ -300,6 +339,7 @@ class PdfExportInstrumentation : Instrumentation() {
     }
 
     private companion object {
+        val pickerStates = setOf(PickerState.KEYBOARD, PickerState.PICKER)
         const val BROKEN = """{"sheets":[{"name":"Plan","columns":[{"header":"Cost"}],"rows":[["=SUM(B2"]]}]}"""
         const val RICH_TITLE = "Tide pool report"
         const val TITLE = "Synthetic export"
