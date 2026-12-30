@@ -1,25 +1,43 @@
 package com.hydrogen.ai.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.offline.ModelPriority
 import com.hydrogen.ai.model.offline.PhoneModelRating
 import com.hydrogen.ai.model.offline.PhoneWordSpeed
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +71,7 @@ class PhoneModelRatingComponentsTest {
             } }
         }
         compose.onNodeWithText("No model to recommend for this phone right now.").assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         compose.onNodeWithText("Speed: Not enough model details").assertIsDisplayed()
         compose.onNodeWithText("Quality: Not enough model details").assertIsDisplayed()
         compose.onNodeWithText("Measured on this phone").assertDoesNotExist()
@@ -113,4 +132,73 @@ class PhoneModelRatingComponentsTest {
         compose.onNodeWithText("Testing speed").assertIsNotEnabled()
         compose.runOnIdle { assertEquals(1, starts) }
     }
+
+    @Test fun recommendationUpdatesInOnePoliteAnnouncement() {
+        compose.setContent {
+            var priority by remember { mutableStateOf(ModelPriority.BALANCED) }
+            HydrogenAITheme { Column {
+                PhoneModelPriorityChooser(priority, { priority = it })
+                val name = if (priority == ModelPriority.FASTEST) "Quick" else "Steady"
+                PhoneModelRecommendation(name, priority)
+            } }
+        }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        compose.onNode(hasText("Recommended: Steady") and hasText(
+            "Best balance of speed and quality among models that run well on this phone."
+        )).assert(polite)
+        compose.onNodeWithText("Fastest").performClick().assertIsSelected()
+        compose.onNode(hasText("Recommended: Quick") and hasText(
+            "Fastest model that runs well on this phone."
+        )).assert(polite)
+    }
+
+    @Test fun ratesNearBandBoundariesRetainEnoughPrecision() {
+        // Both formerly rounded up to the next band even though the actual rate was below it.
+        compose.setContent {
+            HydrogenAITheme { Column {
+                PhoneModelRatingLines(PhoneModelRating(PhoneWordSpeed(1.95, true), 1))
+                PhoneModelRatingLines(PhoneModelRating(PhoneWordSpeed(7.95, false), 3))
+            } }
+        }
+        compose.onNode(hasText("Speed: Slow, 1.95 words/s") and hasText("Measured on this phone")).assertIsDisplayed()
+        compose.onNode(hasText("Speed: Steady, about 7.95 words/s") and hasText("Estimate")).assertIsDisplayed()
+        assertEquals("7.99", formatPhoneWordsPerSecond(PhoneWordSpeed(7.999, true), Locale.US))
+        assertEquals("8", formatPhoneWordsPerSecond(PhoneWordSpeed(8.0, true), Locale.US))
+        assertEquals("1,95", formatPhoneWordsPerSecond(PhoneWordSpeed(1.95, true), Locale.GERMANY))
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp")
+    fun priorityChooserWrapsWithoutClippingOrOverlappingAtDoubleFontScale() {
+        compose.setContent {
+            var priority by remember { mutableStateOf(ModelPriority.BALANCED) }
+            HydrogenAITheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    PhoneModelPriorityChooser(priority, { priority = it }, Modifier.width(224.dp))
+                }
+            }
+        }
+        val labels = listOf("Fastest", "Balanced", "Best quality")
+        val bounds = labels.map { label ->
+            compose.onNodeWithText(label).assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                .fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue("Choices must be able to wrap across rows", bounds.map { it.top }.distinct().size > 1)
+        for (i in bounds.indices) for (j in i + 1 until bounds.size) {
+            val a = bounds[i]
+            val b = bounds[j]
+            assertTrue("Choice targets must not overlap", a.right <= b.left || b.right <= a.left ||
+                a.bottom <= b.top || b.bottom <= a.top)
+        }
+        for (label in labels) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(1, layouts.size)
+            assertFalse("Large choice label must not be clipped", layouts.single().hasVisualOverflow)
+            compose.onNodeWithText(label).performClick().assertIsSelected()
+        }
+    }
+
 }
