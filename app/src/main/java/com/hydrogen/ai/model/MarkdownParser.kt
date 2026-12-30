@@ -51,7 +51,6 @@ object MarkdownParser {
 
     private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*)(.*)$""")
     private val HEADING = Regex("""^(#{1,6})\s+(.*)$""")
-    private val RULE = Regex("""^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$""")
     private val LIST_ITEM = Regex("""^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$""")
     private const val ESCAPABLE = "\\`*_[]()#+-.!>~|$"
     private val DELIMITER_CELL = Regex("""^:?-+:?$""")
@@ -103,7 +102,7 @@ object MarkdownParser {
                     continue
                 }
                 val plainLine = LIST_ITEM.matchEntire(line) == null && HEADING.matchEntire(trimmed) == null &&
-                    !RULE.matches(trimmed) && !trimmed.startsWith(">") && !trimmed.startsWith("|") &&
+                    !isRule(trimmed) && !trimmed.startsWith(">") && !trimmed.startsWith("|") &&
                     FENCE.matchEntire(trimmed) == null &&
                     !('|' in trimmed && i + 1 < lines.size && startTable(trimmed, lines[i + 1].trim()) != null)
                 if (plainLine && (indented || !blankSinceItem)) {
@@ -176,7 +175,7 @@ object MarkdownParser {
                     flushParagraph()
                     blocks += MdBlock.Heading(heading.groupValues[1].length, parseInline(headingText(heading.groupValues[2])))
                 }
-                RULE.matches(trimmed) -> {
+                isRule(trimmed) -> {
                     flushParagraph()
                     blocks += MdBlock.Rule
                 }
@@ -224,6 +223,12 @@ object MarkdownParser {
         }
         // No end before the next blank line. Keep the source as it is rather than reading it as Markdown.
         return if (MathText.opensUnfinished(lines[start].trim())) Formula(MdBlock.Math(text.toString(), null), null, next) else null
+    }
+
+    /** Three or more of `*`, `-` or `_` alone on a line. Counted by hand: a pattern overflows the stack on a very long line. */
+    private fun isRule(trimmed: String): Boolean {
+        val mark = trimmed.firstOrNull()
+        return (mark == '*' || mark == '-' || mark == '_') && trimmed.all { it == mark || it.isWhitespace() } && trimmed.count { it == mark } >= 3
     }
 
     /**

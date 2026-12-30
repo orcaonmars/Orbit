@@ -25,16 +25,18 @@ object SpeakableText {
     private val chinese = Spoken("（代码块见屏幕）", "链接", " 和 ", " 小于 ", " 大于 ",
         " 到 ", " 来自 ", " 乘以 ", " 除以 ") { if (it.isEmpty()) "%" else "百分之$it" }
 
+    // Repeated groups end in "+" so they never step back: a very long line would otherwise run out of stack.
+    // A label ends after 1,000 characters, so a line of nothing but "[" is not read again from every one of them.
     private val image = Regex(
-        "!\\[([^\\]\\n]*)]\\((?:<[^>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*)" +
+        "!\\[([^\\]\\n]{0,1000}+)]\\((?:<[^>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*+)" +
             "(?:\\s+(?:\"[^\"\\n]*\"|'[^'\\n]*'))?\\)"
     )
-    private val imageRef = Regex("!\\[([^\\]\\n]*)]\\[[^\\]\\n]*]")
+    private val imageRef = Regex("!\\[([^\\]\\n]{0,1000}+)]\\[[^\\]\\n]*]")
     private val link = Regex(
-        "\\[([^\\]\\n]+)]\\((?:<[^>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*)" +
+        "\\[([^\\]\\n]{1,1000}+)]\\((?:<[^>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*+)" +
             "(?:\\s+(?:\"[^\"\\n]*\"|'[^'\\n]*'))?\\)"
     )
-    private val linkRef = Regex("\\[([^\\]\\n]+)]\\[[^\\]\\n]*]")
+    private val linkRef = Regex("\\[([^\\]\\n]{1,1000}+)]\\[[^\\]\\n]*]")
     private val referenceDefinition = Regex("(?m)^[ \\t]{0,3}\\[[^\\]\\n]+]:[ \\t]*\\S+.*$")
     private val autoLink = Regex("<(https?://[^>\\s]+)>")
     private val bareUrl = Regex("https?://[^\\s<>。！？]+")
@@ -44,9 +46,9 @@ object SpeakableText {
     private val setextHeading = Regex("(?m)^[ \\t]{0,3}={2,}[ \\t]*$")
     private val blockquote = Regex("(?m)^[ \\t]{0,3}>[ \\t]?")
     private val bullet = Regex("(?m)^[ \\t]*[-*+][ \\t]+")
-    private val rule = Regex("(?m)^[ \\t]*([-*_])([ \\t]*\\1){2,}[ \\t]*$")
+    private val rule = Regex("(?m)^[ \\t]*([-*_])(?:[ \\t]*\\1){2,}+[ \\t]*$")
     private val tableDivider = Regex(
-        "(?m)^[ \\t]*\\|?[ \\t]*:?-{2,}:?[ \\t]*(\\|[ \\t]*:?-{2,}:?[ \\t]*)*\\|?[ \\t]*$"
+        "(?m)^[ \\t]*\\|?[ \\t]*:?-{2,}:?[ \\t]*(?:\\|[ \\t]*:?-{2,}:?[ \\t]*)*+\\|?[ \\t]*$"
     )
     private val strongOrStrike = Regex("(\\*\\*|__|~~)(.+?)\\1")
     private val emphasis = Regex("(?<![\\w*])[*_](?!\\s)(.+?)(?<!\\s)[*_](?![\\w*])")
@@ -63,7 +65,7 @@ object SpeakableText {
         "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{26FF}\\x{2700}-\\x{27BF}" +
             "\\x{FE0F}\\x{200D}\\x{20E3}]"
     )
-    private val initialism = Regex("(?:[a-z]\\.)+[a-z]")
+    private val initialism = Regex("(?:[a-z]\\.)++[a-z]")
 
     private val abbreviations = setOf(
         "e.g", "i.e", "etc", "vs", "mr", "mrs", "ms", "dr", "prof", "sr", "jr",
