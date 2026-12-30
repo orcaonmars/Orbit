@@ -20,6 +20,9 @@ python3 "$here/fake_provider.py" "$port" > "$results/provider.txt" 2>&1 &
 provider=$!
 trap 'kill "$provider" 2> /dev/null || true; rm -rf "$photos"' EXIT
 
+# A slow emulator can report its own home screen as frozen, and that message would cover the app.
+# A frozen or crashed Orbit is still caught in the log below.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$apk" > /dev/null
 python3 "$here/make_photos.py" "$photos" 200
 adb shell rm -rf /sdcard/Pictures/OrbitTest
