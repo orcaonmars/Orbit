@@ -5,4 +5,5 @@
     <instrumentation android:name="com.hydrogen.ai.WebSearchInstrumentation" android:targetPackage="io.github.orcaonmars.orbit.debug" />
     <instrumentation android:name="com.hydrogen.ai.ReleaseUiInstrumentation" android:targetPackage="io.github.orcaonmars.orbit.debug" />
     <instrumentation android:name="com.hydrogen.ai.offline.PhoneEngineInstrumentation" android:targetPackage="io.github.orcaonmars.orbit.debug" />
+    <instrumentation android:name="com.hydrogen.ai.offline.OfflineFirstAnswerInstrumentation" android:targetPackage="io.github.orcaonmars.orbit.debug" />
 </manifest>
