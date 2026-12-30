@@ -441,6 +441,7 @@ internal fun RelaySettingsSheet(
                 label = uiResources.getString(R.string.ui_find_a_provider),
                 clearDescription = uiResources.getString(R.string.ui_clear_provider_search)
             )
+            if (providerSearch.isBlank()) PhoneModelSettingsGroup()
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {
                 SectionLabel(uiResources.getString(R.string.ui_saved_connections))
@@ -1035,6 +1036,7 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
+                PhoneModelSettingsGroup()
             }
             Spacer(modifier = Modifier.height(OrbitTheme.space.s))
         }
