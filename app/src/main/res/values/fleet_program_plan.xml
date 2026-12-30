@@ -1,0 +1,5 @@
+<resources>
+    <string name="fleet_program_plan_warning">Installed programs may send files to their service. Their charges are outside the limit shown here. Approving the plan does not approve a charge: each start still needs confirmation on the PC.</string>
+    <string name="fleet_program_plan_worker">Installed program: %1$s</string>
+    <string name="fleet_program_plan_done">Done when: %1$s</string>
+</resources>
