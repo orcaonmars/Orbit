@@ -205,11 +205,12 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             return PhoneDownloadStatus.reason(info, reason, osReason)
         }
         internal fun preferWifi(size: Long) = size > 500_000_000L
-        internal fun request(ref: ModelFileRef, profile: String, wifiOnly: Boolean = preferWifi(ref.size),
+        internal fun request(ref: ModelFileRef, profile: String, wifiOnly: Boolean? = null,
                              install: ModelDownload? = null): OneTimeWorkRequest {
+            val wifi = wifiOnly ?: preferWifi(install?.bytes ?: ref.size)
             val data = Data.Builder().putString("profile", profile).putString("repo", ref.repo)
                 .putString("revision", ref.revision).putString("path", ref.path)
-                .putLong("size", ref.size).putString("sha256", ref.sha256).putBoolean("wifi", wifiOnly)
+                .putLong("size", ref.size).putString("sha256", ref.sha256).putBoolean("wifi", wifi)
             if (install != null) {
                 require(install.model == ref)
                 data.putBoolean("install", true).putString("licence", install.licence)
@@ -220,11 +221,11 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             return OneTimeWorkRequest.Builder(PhoneDownloadWorker::class.java).setInputData(data.build())
                 .addTag(PROFILE_TAG + profile).addTag(DIGEST_TAG + ref.sha256)
                 .apply {
-                    if (wifiOnly) addTag(WIFI_TAG)
+                    if (wifi) addTag(WIFI_TAG)
                     if (install != null) addTag(tag(profile)).addTag(INSTALL_TAG + install.key)
                 }
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(
-                    if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()).build()
+                    if (wifi) NetworkType.UNMETERED else NetworkType.CONNECTED).build()).build()
         }
 
         internal fun selection(data: Data, ref: ModelFileRef) = ModelDownload(ref, data.getString("licence"),
@@ -239,7 +240,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             val ctx = context.applicationContext
             val manager = WorkManager.getInstance(ctx)
             val name = "${tag(ctx.profile)}-${selection.key}"
-            val request = request(selection.model, ctx.profile, preferWifi(selection.bytes), selection)
+            val request = request(selection.model, ctx.profile, install = selection)
             selection.approve(ctx.filesDir, request.id.toString())
             val marker = File(selection.staging(ctx.filesDir), request.id.toString())
             manager.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request).result.get(20, TimeUnit.SECONDS)

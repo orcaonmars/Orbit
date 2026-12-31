@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.StatFs
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.download.DISK_MARGIN
 import com.hydrogen.ai.model.download.ModelDownload
@@ -51,12 +52,13 @@ internal class PhoneHubCatalog(
     private val context: Context,
     private val memory: () -> BrowserMemory = { BrowserMemory.read(context) },
     private val services: HubServices = hubServices,
+    private val freeBytes: () -> Long = { StatFs(context.filesDir.absolutePath).availableBytes },
     private val download: (ModelDownload) -> Unit
 ) : BrowserCatalog {
     val limit = memory().maxParameters
 
     override fun search(query: String, maxParameters: Long) =
-        services.catalog.search(query, maxParameters).filter { HubModelLink.validRepo(it.id) }
+        services.catalog.search(query, maxParameters)
             .map { BrowserModel(it.id, it.downloads) }
 
     override fun webSearch(query: String, maxParameters: Long) = services.catalog.webSearch(query, maxParameters)
@@ -64,10 +66,10 @@ internal class PhoneHubCatalog(
     override fun files(repo: String) = files(HubModelLink(repo))
 
     override fun files(link: HubModelLink): BrowserFiles {
-        if (!HubModelLink.validRepo(link.repo) || '/' !in link.repo) return BrowserFiles.Unavailable
+        if (!HubModelLink.validModelRepo(link.repo)) return BrowserFiles.Unavailable
         val store = ModelStore(context.filesDir)
         val installed = store.availableFiles().associateBy { it.first.sha256 }
-        val space = (context.filesDir.usableSpace - DISK_MARGIN).coerceAtLeast(0)
+        val space = (freeBytes() - DISK_MARGIN).coerceAtLeast(0)
         var gated = false
         val choices = services.catalog.files(link.repo, Long.MAX_VALUE, link.revision) { gated = true }
             ?: return if (gated) BrowserFiles.Gated else BrowserFiles.Unavailable
@@ -124,7 +126,7 @@ internal class PhoneHubCatalog(
     }
 
     private fun checkFit(plan: ModelDownload, store: ModelStore): FitVerdict? {
-        if (plan.bytes > minOf(context.filesDir.usableSpace - DISK_MARGIN, memory().maxBytes)) return FitVerdict.WONT_FIT
+        if (plan.bytes > minOf(freeBytes() - DISK_MARGIN, memory().maxBytes)) return FitVerdict.WONT_FIT
         val ref = plan.model
         return try {
             val header = store.resolve(ref.sha256)?.takeIf { it.length() == ref.size }?.let(GgufHeader::read)

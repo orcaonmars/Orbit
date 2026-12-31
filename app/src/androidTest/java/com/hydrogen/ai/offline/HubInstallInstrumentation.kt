@@ -63,6 +63,7 @@ class HubInstallInstrumentation : Instrumentation() {
                     activity = startActivitySync(intent)
                     when (phase) {
                         "share" -> share(server)
+                        "paste" -> paste(server)
                         "install" -> install(server)
                         "answer" -> answer(server, continuous)
                         "remove" -> remove(server)
@@ -118,6 +119,22 @@ class HubInstallInstrumentation : Instrumentation() {
         check(store.list().isEmpty())
     }
 
+    private fun paste(server: LoopbackModelHub) {
+        step = "paste link"
+        tap(R.string.top_bar_choose_model)
+        tap(R.string.hub_browser_browse)
+        ui.text("https://huggingface.co/${server.repo}/resolve/${server.revision}/${server.filename}?download=true")
+        ui.waitFor(ctx.getString(R.string.hub_browser_review))
+        // Opening Browse may request an unfiltered page. The pasted URL must never be a search term.
+        check(server.requests.all { it.startsWith("/api/models?") && it.trimEnd().endsWith("&search=") })
+        setInTouchMode(true)
+        tap(R.string.hub_browser_review)
+        ui.waitFor("F32", scroll = true)
+        check(server.requests.filterNot { it.startsWith("/api/models?") }.single()
+            .startsWith("/api/models/${server.repo}/revision/${server.revision}?"))
+        check(store.list().isEmpty())
+    }
+
     private fun install(server: LoopbackModelHub) {
         check(store.available().isEmpty())
         step = "open browser"
@@ -127,6 +144,8 @@ class HubInstallInstrumentation : Instrumentation() {
         ui.text("Alder")
         ui.waitFor(server.repo)
         capture("search")
+        // The synthetic editor requests keyboard focus. Return to touch navigation for the file rows.
+        setInTouchMode(true)
         ui.click(server.repo)
         step = "choose file"
         ui.click("F32", scroll = true)

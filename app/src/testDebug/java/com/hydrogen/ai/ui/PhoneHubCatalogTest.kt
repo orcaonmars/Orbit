@@ -37,12 +37,12 @@ class PhoneHubCatalogTest {
     private fun page(gated: String = "false", files: String = "$row,$vision", revision: String = rev) =
         """{"id":"$repo","downloads":80,"tags":["gguf"],"private":false,"gated":$gated,"sha":"$revision",
            "gguf":{"total":90000000},"cardData":{"license":"mit"},"siblings":[$files]}"""
-    private fun catalog(body: String = page()): PhoneHubCatalog {
+    private fun catalog(body: String = page(), free: Long = 8_000_000_000): PhoneHubCatalog {
         val service = HuggingFaceCatalog({ uri ->
             requests += uri
             if (uri.path == "/api/models") "[$body]" else body
         })
-        return PhoneHubCatalog(ctx, { memory }, HubServices(catalog = service)) { download = it }
+        return PhoneHubCatalog(ctx, { memory }, HubServices(catalog = service), { free }) { download = it }
     }
 
     private fun share(raw: String) = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -60,6 +60,8 @@ class PhoneHubCatalogTest {
         val uri = Uri.parse("content://source/photo")
         assertNull(sharedModelLink(share(short).putExtra(Intent.EXTRA_STREAM, uri)))
         assertNull(sharedModelLink(share(short).apply { clipData = ClipData.newRawUri("attachment", uri) }))
+        assertEquals(short, sharedModelLink(share(short).apply { clipData = ClipData.newPlainText("link", short) }))
+        assertNull(sharedModelLink(share(short).apply { clipData = ClipData.newPlainText("note", "unrelated note") }))
         assertNull(sharedModelLink(share(short).setAction(Intent.ACTION_SEND_MULTIPLE)))
         assertNull(sharedModelLink(share(short).setType("image/png")))
     }
@@ -74,6 +76,7 @@ class PhoneHubCatalogTest {
         assertEquals(rev, files.revision)
         assertEquals("mit", files.licence)
         assertEquals("Q4_K_M", files.variants.single().label)
+        assertTrue(files.variants.single().selectable)
         assertNotNull(files.variants.single().rating)
         assertNull(files.projectors.single().rating)
         assertNull(download)
@@ -98,6 +101,35 @@ class PhoneHubCatalogTest {
         assertNull(download)
     }
 
+    @Test fun legacyLinksAndSpacesKeepTheExactCatalogPath() {
+        val name = "Alder"
+        val file = "q/Alder small-Q4_K_M.gguf"
+        val browser = catalog(page(files = sibling(file, main)).replace(repo, name))
+        val url = "https://hf.co/$name/resolve/main/q/Alder%20small-Q4_K_M.gguf"
+        val link = requireNotNull(HubModelLink.parse(requireNotNull(sharedModelLink(share(url)))))
+        assertEquals(listOf(BrowserModel(name, 80)), browser.search(name, browser.limit))
+        val files = browser.files(link) as BrowserFiles.Available
+        assertEquals("/api/models/Alder/revision/main", requests.last().path)
+        assertEquals(file, files.variants.single().filename)
+        files.onDownload(files.variants.single(), null)
+        assertEquals("https://huggingface.co/Alder/resolve/$rev/q/Alder%20small-Q4_K_M.gguf",
+            requireNotNull(download).model.url.toExternalForm())
+    }
+
+    @Test fun specialRoutesAndEncodedControlCharactersStayOutOfDownloads() {
+        val browser = catalog()
+        for (name in listOf("datasets", "spaces/test", "api", "models", "a/b/c", "bad.git")) {
+            assertSame(BrowserFiles.Unavailable, browser.files(name))
+        }
+        assertTrue(requests.isEmpty())
+        for (file in listOf("../file.gguf", "a%2fb.gguf", "name?x.gguf", "x#y.gguf", "a /b.gguf", " a.gguf", "a\nb.gguf")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                com.hydrogen.ai.model.download.ModelFileRef("demo", rev, file, 4000, main)
+            }
+        }
+        assertNull(download)
+    }
+
     @Test fun aRenamedCopyOfTheModelCannotBeSelectedAsItsOwnProjector() {
         val browser = catalog(page(files = "$row,${sibling("mmproj-F16.gguf", main)}"))
         val files = browser.files(repo) as BrowserFiles.Available
@@ -107,6 +139,16 @@ class PhoneHubCatalogTest {
         files.onDownload(files.variants.single(), null)
         assertEquals(main, download?.model?.sha256)
         assertNull(download?.vision)
+    }
+
+    @Test fun theDiskMarginAppliesToTheSelectedFilesTogetherBeforePreview() {
+        val insufficient = catalog(free = 1_000_003_999).files(repo) as BrowserFiles.Available
+        assertFalse(insufficient.variants.single().selectable)
+        val single = catalog(free = 1_000_004_000).files(repo) as BrowserFiles.Available
+        val model = single.variants.single()
+        assertTrue(model.selectable)
+        assertEquals(FitVerdict.WONT_FIT, requireNotNull(single.checkFit)(model, single.projectors.single()))
+        assertNull(download)
     }
 
     @Test fun unknownRatingsFallBackToFitAndHeadersAccountForTheProjector() {

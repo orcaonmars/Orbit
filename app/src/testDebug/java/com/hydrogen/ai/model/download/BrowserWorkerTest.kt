@@ -25,6 +25,11 @@ class BrowserWorkerTest {
     @Test fun thePairKeepsItsWifiRequirementAndProfileScopedRetryReason() {
         val work = request
         assertEquals(NetworkType.UNMETERED, work.workSpec.constraints.requiredNetworkType)
+        val automatic = PhoneDownloadWorker.request(weights, "main", install = plan)
+        assertEquals(NetworkType.UNMETERED, automatic.workSpec.constraints.requiredNetworkType)
+        assertTrue(automatic.workSpec.input.getBoolean("wifi", false))
+        assertEquals(NetworkType.CONNECTED,
+            PhoneDownloadWorker.request(weights, "main", install = plan.copy(vision = null)).workSpec.constraints.requiredNetworkType)
         assertEquals(plan, PhoneDownloadWorker.selection(work.workSpec.input, weights))
         val pending = WorkInfo(work.id, WorkInfo.State.ENQUEUED, work.tags)
         assertEquals(PhoneDownloadReason.WAITING_WIFI, PhoneDownloadWorker.status(ctx, pending))

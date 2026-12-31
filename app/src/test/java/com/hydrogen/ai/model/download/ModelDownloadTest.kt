@@ -102,6 +102,23 @@ class ModelDownloadTest {
         assertTrue(ModelStore(root).list().isEmpty())
     }
 
+    @Test fun theWorkerReservesBothFilesButCountsBytesAlreadyOnDisk() {
+        selected.approve(root, id)
+        val dir = selected.staging(root)
+        val space = DISK_MARGIN + selected.bytes - 1
+        val transfer = VerifiedModelTransfer(dir, space = { space }) {
+            URL("http://127.0.0.1:${server.address.port}${it.path}").openConnection() as HttpURLConnection
+        }
+        serve()
+        assertThrows(NotEnoughDisk::class.java) { selected.install(root, id, transfer, {}, {}) }
+        assertTrue(requests.isEmpty())
+        assertTrue(store.available().isEmpty())
+        File(dir, "${addOn.sha256}.part").writeBytes(projector.copyOf(1))
+        selected.install(root, id, transfer, {}, {})
+        assertEquals(listOf(primary.url.path, addOn.url.path), requests)
+        assertEquals(primary.sha256, store.available().single().sha256)
+    }
+
     @Test fun aBadAddOnNeverPublishesTheMainFile() {
         serve(extra = ByteArray(projector.size))
         selected.approve(root, id)

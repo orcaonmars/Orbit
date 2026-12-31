@@ -58,7 +58,7 @@ internal data class ModelDownload(val model: ModelFileRef, val licence: String?,
             if (!Files.isRegularFile(ticket.toPath(), NOFOLLOW_LINKS)) throw InvalidTransfer("Download cancelled")
         }
         approved()
-        val file = transfer.download(model, ::approved)
+        val file = transfer.download(model, vision, ::approved)
         val (header, parameters) = try {
             GgufHeader.inspectForImport(file).also {
                 if (!LocalFileImport.supported(it.first)) throw IOException("Unsupported model")
