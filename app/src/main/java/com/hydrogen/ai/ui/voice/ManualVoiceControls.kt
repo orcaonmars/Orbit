@@ -59,7 +59,7 @@ internal fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
 
 /** The adjacent tap button provides the same turn without holding, including with TalkBack and keys. */
 @Composable
-internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
+internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?, heldLabel: Int = R.string.ui_release_to_send) {
     val uiResources = LocalResources.current
     val start by rememberUpdatedState(onHold)
     val colors = OrbitTheme.colors
@@ -88,7 +88,7 @@ internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
             }.padding(OrbitTheme.space.s),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(if (held) uiResources.getString(R.string.ui_release_to_send) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
+        Text(if (held) uiResources.getString(heldLabel) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center, color = if (held) colors.onAccent else colors.accent,
             style = OrbitTheme.type.bodyMedium)
     }

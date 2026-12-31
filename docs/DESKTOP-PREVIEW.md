@@ -20,6 +20,20 @@ The encrypted pairing session does not protect plain HTTP model requests.
 On the PC, turn on **Phone → Network and task access → Allow fleet access**.
 On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. For text and shared-folder tasks, you can enter a US-dollar spending cap. The PC checks after each turn, so its last turn can run over. If your PC does not support the cap, the phone does not start an uncapped task. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
 
+### Start a Fleet goal
+
+With an Orbit Desktop version that can take a goal from the phone, Fleet shows **New goal**. Write the goal, or hold
+**Hold to talk** and speak. Your phone turns the speech into text. Letting go puts the words in the field, where you can
+change them. The PC never gets the audio, and speech never sends anything.
+
+Choose a project and a spending cap. The page shows the models you last chose for that project on the PC, so start a
+project’s first goal there. If a finished run left copies whose changes never joined the result, the page lists them and
+asks you before a new goal deletes them. **Draft a plan** sends the goal once. Making the plan can cost money, within the
+cap. No worker starts until you approve the plan.
+
+If the connection drops while the goal is on its way, Orbit reads the current run after reconnecting and says whether the
+goal arrived. It doesn’t send the goal again by itself. What you wrote stays until you close Orbit or remove the PC.
+
 ### Review a Fleet lead run
 
 If a **Fleet lead** run on the PC works in exactly a folder you shared, Fleet shows it first. Read the goal, tasks,
@@ -36,8 +50,8 @@ To review finished work here, turn on **Allow approving candidates from my paire
 default. Then open **Review changes** to read every change, tap a line to comment on it, or ask a task for a change.
 **Approve and apply** puts the result on your project’s current branch on the PC without asking there. If the project has
 checks, they must pass on the PC first. If the run also changed files those checks rely on, such as tests, the phone
-lists them next to the pass, so read those changes yourself. If part of the change can’t be shown on the phone, approve it on the PC. Starting
-a run, approving sensitive edits and turning on Full autonomy always stay on the PC.
+lists them next to the pass, so read those changes yourself. If part of the change can’t be shown on the phone, approve it on the PC. Approving
+sensitive edits and turning on Full autonomy always stay on the PC.
 This needs an Orbit Desktop version with the Fleet lead.
 
 ## Work on a shared project

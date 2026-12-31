@@ -43,7 +43,10 @@ internal class FleetFolderReview(folders: List<DeskFolder>) {
 }
 
 /** Held in memory while the screen turns, never saved. */
-internal data class DeskResume(val pairing: Long, val task: String?, val fleet: Boolean, val draft: String)
+internal data class DeskResume(
+    val pairing: Long, val task: String?, val fleet: Boolean, val draft: String,
+    val goal: DeskGoalForm? = null, val goalOpen: Boolean = false
+)
 
 private fun DeskPair.display() = SavedDesktop(target.name, target.address.host, target.fingerprint, identity.fingerprint)
 private typealias Operation = suspend DeskClient.() -> Unit
@@ -92,6 +95,12 @@ internal class DeskController(
         private set
     var leadReview by mutableStateOf<DeskLeadReview?>(null)
         private set
+    /** The new goal on screen, or null when its page is closed. */
+    var goalForm by mutableStateOf<DeskGoalForm?>(null)
+        private set
+    /** False until the PC has answered a Fleet request, and again when it refuses one. */
+    private var fleetAnswered by mutableStateOf(false)
+    val canStartGoal get() = info?.fleetLeadStart == true && showingFleet && fleetAnswered
     var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
     var fleetPageReview by mutableStateOf<FleetPageReview?>(null)
@@ -129,6 +138,9 @@ internal class DeskController(
     private var resumeTask: String? = null
     private var reconnectDraft: ReconnectDraft? = null
     private var resumeFleet = false
+    /** Keeps what was written while the page is closed or the connection is lost. */
+    private var goalKept: DeskGoalForm? = null
+    private var resumeGoal = false
     private var pairingVersion = 0L
     private var job: Job? = null
     private var operations: Channel<Operation>? = null
@@ -140,13 +152,15 @@ internal class DeskController(
 
     /** What to open again after the screen turns. Null when nothing is connected, or when a write may not have arrived. */
     fun resumePoint(): DeskResume? = if (info == null || uncertain) null
-        else DeskResume(pairingVersion, task?.summary?.id, showingFleet, draft)
+        else DeskResume(pairingVersion, task?.summary?.id, showingFleet, draft, goalKept, goalForm != null)
 
     /** Connects again after the screen turned. It only reads, and never sends the draft. */
     fun resume(point: DeskResume) {
         if (busy || info != null || saved == null || point.pairing != vault.generation) return
         resumeTask = point.task
         resumeFleet = point.fleet
+        goalKept = point.goal
+        resumeGoal = point.goalOpen
         reconnectDraft = point.draft.takeIf { it.isNotEmpty() }?.let { ReconnectDraft(point.task, point.pairing, it) }
         connect()
     }
@@ -184,6 +198,7 @@ internal class DeskController(
                 resumeTask = null
                 reconnectDraft = null
                 resumeFleet = false
+                goalKept = null
                 problem = null
                 draft = ""
             } catch (cancel: CancellationException) {
@@ -331,6 +346,7 @@ internal class DeskController(
                         if (resumeFleet) {
                             showingFleet = true
                             refreshFleet()
+                            goalKept?.takeIf { resumeGoal }?.let { showGoal(it) }
                         }
                     }
                 }
@@ -390,11 +406,14 @@ internal class DeskController(
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
+            fleetAnswered = true
             lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
             if (lead?.canReview != true || lead?.id != leadReview?.run) leadReview = null
+            settleGoal()
         } catch (refusal: DeskRefusal) {
             // Access may have been turned off on the PC. Don't leave old controls available.
             fleetItems = emptyList()
+            fleetAnswered = false
             lead = null
             leadReview = null
             throw refusal
@@ -410,6 +429,8 @@ internal class DeskController(
             problem = refusal.reason
             if (showingFleet && refusal.code == "fleet-disabled") {
                 fleetItems = emptyList()
+                fleetAnswered = false
+                goalForm = null
                 lead = null
                 leadReview = null
             }
@@ -441,6 +462,8 @@ internal class DeskController(
         filePage = null
         tasks = emptyList()
         showingFleet = false
+        goalForm = null
+        fleetAnswered = false
         fleetPageReview = null
         fleetFolderReview = null
         fleetItems = emptyList()
@@ -463,6 +486,7 @@ internal class DeskController(
         job = null
         reconnectDraft = null
         resumeFleet = false
+        resumeGoal = false
         if (uncertain) problem = "Disconnected. Check the task on your PC before sending again."
         alertFocus = null
         clearConnection()
@@ -556,6 +580,9 @@ internal class DeskController(
             resumeFleet = open
             showingFleet = open
             if (!open) alertFocus = null
+            goalForm = null
+            resumeGoal = false
+            fleetAnswered = false
             fleetPageReview = null
             fleetFolderReview = null
             fleetItems = emptyList()
@@ -750,6 +777,109 @@ internal class DeskController(
         if (!showingFleet || info?.fleetLead != true || action !in reviewed.actions) return
         if (note.length > LEAD_NOTE_LIMIT || (note.isNotBlank() && action != DeskLeadAction.Decline)) return
         leadStep(reviewed, sent, { action in it.actions && (!action.decides || it.plan == reviewed.plan) }) { actOnLead(reviewed, action, note) }
+    }
+
+    /** Opens the page for a new goal with what was written before. This only reads. */
+    fun openGoal() {
+        if (!canStartGoal) return
+        submit {
+            alertFocus = null
+            val kept = goalKept?.takeIf { it.pairing == pairingVersion }
+            // An old refusal says nothing about a new read. A goal that may have arrived still does.
+            if (kept?.problem != GOAL_UNSURE) kept?.problem = null
+            showGoal(kept ?: DeskGoalForm(pairingVersion))
+        }
+    }
+
+    /** Reads the projects again after a failed read. */
+    fun rereadGoal(form: DeskGoalForm) {
+        if (goalForm === form) submit {
+            if (form.problem != GOAL_UNSURE) form.problem = null
+            showGoal(form)
+        }
+    }
+
+    fun closeGoal() {
+        goalForm = null
+        resumeGoal = false
+    }
+
+    /** From the page that says a run is under way. */
+    fun openLeadRun() {
+        closeGoal()
+        alertFocus = lead?.id
+    }
+
+    private suspend fun DeskClient.showGoal(form: DeskGoalForm) {
+        if (form.pairing != vault.generation || info?.fleetLeadStart != true) return closeGoal()
+        goalKept = form
+        goalForm = form
+        resumeGoal = true
+        readGoal(form)
+    }
+
+    private suspend fun DeskClient.readGoal(form: DeskGoalForm) {
+        try {
+            val offer = goalOffer()
+            if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            form.show(offer)
+        } catch (refusal: DeskRefusal) {
+            if (refusal.code == "fleet-disabled") throw refusal
+            // The reason for reading again matters more than a failed read.
+            if (form.problem == null) form.problem = refusal.said.takeIf { refusal.code == "denied" && it.isNotEmpty() } ?: GOAL_UNREAD
+        }
+    }
+
+    /** Sends the goal once, exactly as shown. A refusal keeps the words and shows what changed. */
+    fun startGoal(form: DeskGoalForm, start: DeskGoalStart) {
+        if (goalForm !== form || !canStartGoal || form.ready() != start) return
+        submit {
+            if (goalForm !== form || form.ready() != start) return@submit
+            form.problem = null
+            form.sent = start.goal to lead?.id
+            uncertain = true
+            val run = try {
+                newGoal(start)
+            } catch (refusal: DeskRefusal) {
+                uncertain = false
+                // The PC may have started it all the same. The run itself says so.
+                if (refusal.code == "failed" || refusal.code == "unconfirmed") {
+                    refreshFleet()
+                    if (goalForm === form) readGoal(form)
+                    return@submit
+                }
+                form.sent = null
+                if (refusal.code == "fleet-disabled") throw refusal
+                val reason = when (refusal.code) {
+                    "rate-limited", "unsupported" -> refusal.reason
+                    else -> refusal.said.ifEmpty { GOAL_REFUSED }
+                }
+                if (goalForm === form) {
+                    form.problem = reason
+                    readGoal(form)
+                } else problem = reason
+                return@submit
+            }
+            uncertain = false
+            goalStarted(run)
+            refreshFleet()
+        }
+    }
+
+    private fun goalStarted(run: String) {
+        goalKept = null
+        closeGoal()
+        alertFocus = run
+    }
+
+    /** After a lost answer, the run on the PC says whether the goal arrived. Nothing is ever sent again from here. */
+    private fun settleGoal() {
+        val form = goalKept ?: return
+        val (goal, before) = form.sent ?: return
+        form.sent = null
+        problem = null
+        val run = lead
+        if (run != null && run.id != before && run.goal == goal) goalStarted(run.id) else form.problem = GOAL_UNSURE
     }
 
     /** Choose a task’s model. The task and its choices must still be as they were on screen. */
