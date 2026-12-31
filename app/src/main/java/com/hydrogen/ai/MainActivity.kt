@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { screen.remove() }.start()
         }
         enableEdgeToEdge()
+        com.hydrogen.ai.ui.KeyboardSpace.watch(window.decorView)
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         val crashReports = com.hydrogen.ai.data.CrashReports.install(
             applicationContext, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android API ${android.os.Build.VERSION.SDK_INT}"
