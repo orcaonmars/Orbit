@@ -1,0 +1,27 @@
+<resources>
+    <string name="debug_menu_title">Debug: recent process exits</string>
+    <string name="debug_history_loading">Reading recent exits…</string>
+    <string name="debug_history_empty">Android has not reported any process exits yet.</string>
+    <string name="debug_history_unsupported">Process exit history needs Android 11 or later.</string>
+    <string name="debug_exit_row">%1$s: %2$s</string>
+    <string name="debug_other_reason">Other reason (%1$d)</string>
+    <string-array name="debug_exit_reasons">
+        <item>Unknown</item>
+        <item>Exited normally</item>
+        <item>Signal</item>
+        <item>Low memory</item>
+        <item>Crash</item>
+        <item>Native crash</item>
+        <item>Not responding</item>
+        <item>Could not start</item>
+        <item>Permission changed</item>
+        <item>Resource limit</item>
+        <item>Requested by user</item>
+        <item>Stopped by user</item>
+        <item>Dependency stopped</item>
+        <item>Other</item>
+        <item>Frozen process stopped</item>
+        <item>Package state changed</item>
+        <item>App updated</item>
+    </string-array>
+</resources>
