@@ -20,6 +20,10 @@ them changed. Deleting the copies of a finished run needs its own yes for that e
 and Orbit never sends a goal twice on its own. Speech for a goal becomes text through the phone’s own recognizer; the
 audio doesn’t go to the PC.
 
+When the PC allows it, the phone can answer a change that its settings agent proposed there. It can’t start or edit one.
+An answer names the exact change that was on screen and is sent once. A change with a setting, value or model the phone
+doesn’t know can only be declined on the phone. Turning on Full autonomy always needs the PC.
+
 ## Chat sync with your PC
 
 Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats go straight to the paired PC over the same encrypted
