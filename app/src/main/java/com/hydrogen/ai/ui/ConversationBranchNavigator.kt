@@ -52,7 +52,7 @@ internal fun ConversationBranchNavigator(
                     val archived = if (row.archived) stringResource(R.string.branch_tree_archived) else null
                     Row(Modifier.fillMaxWidth().padding(start = space.s * row.depth.coerceAtMost(4))
                         .clip(OrbitTheme.shapes.m).orbitChoice(row.active) { onSelect(row.chatId) }
-                        .semantics { stateDescription = listOfNotNull(level, archived).joinToString(" · ") }
+                        .semantics { stateDescription = listOfNotNull(level, archived).joinToString(", ") }
                         .heightIn(min = space.touch).padding(horizontal = space.s, vertical = space.s),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
                         if (row.depth > 0) Icon(OrbitIcons.Branch, null, Modifier.size(OrbitTheme.icon.m), tint = colors.muted)

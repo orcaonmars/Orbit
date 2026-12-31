@@ -46,9 +46,15 @@ class ConversationBranchNavigatorTest {
         })
         try {
             compose.atLargeType { ChatScreen(model) }
-            compose.waitForIdle()
+            // The production chat initially follows the newest reply. At 2x text, the earlier question
+            // may not have a composed row until a reader scrolls back to it.
+            compose.waitUntil(5_000) { !model.uiState.value.isLoading && model.uiState.value.activeConversationId == root.id }
             if (model.uiState.value.whatsNew) compose.onNodeWithText(WhatsNew.DONE).performClick()
-            compose.onNodeWithText("First question", useUnmergedTree = true).performTouchInput { longClick() }
+            val answer = hasText("First answer") or hasContentDescription("First answer", substring = true)
+            val conversation = hasScrollToIndexAction() and hasAnyDescendant(answer)
+            compose.onNode(conversation).performScrollToIndex(0)
+            val question = hasContentDescription("First question", substring = true) and hasClickAction()
+            compose.onNode(question).assertIsDisplayed().performTouchInput { longClick() }
             compose.onNodeWithText("Branch from here").assertHeightIsAtLeast(48.dp).performClick()
             compose.waitUntil(5_000) { model.uiState.value.activeConversationId != root.id }
             val fork = model.uiState.value.activeConversation!!
@@ -60,6 +66,11 @@ class ConversationBranchNavigatorTest {
             compose.onNode(hasText(fork.title) and tree).assertIsSelected().assertHeightIsAtLeast(48.dp)
             compose.onNode(hasText("Root chat") and tree).assertIsDisplayed().performClick()
             compose.waitUntil(5_000) { model.uiState.value.activeConversationId == root.id }
+            compose.waitForIdle()
+            assertEquals(root.messages, model.uiState.value.activeConversation!!.messages)
+            // Returning to a branch preserves reading position. Scroll down to prove the later reply is still visible.
+            val restored = hasScrollToIndexAction() and hasAnyDescendant(question or answer)
+            compose.onNode(restored).performScrollToIndex(1)
             compose.onNodeWithText("First answer", useUnmergedTree = true).assertIsDisplayed()
             assertEquals(0, requests.get())
         } finally { model.viewModelScope.cancel() }
