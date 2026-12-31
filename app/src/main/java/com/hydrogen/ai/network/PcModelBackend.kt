@@ -95,10 +95,9 @@ internal class PcModelBackend(
                 turns.toString().encodeToByteArray().size > MAX_BYTES) throw PcModelFailure(PcModelIssue.TOO_LONG)
             val run = UUID.randomUUID().toString()
             val events = Channel<PcModelEvent>(Channel.UNLIMITED)
-            val done = link.use({ event -> event.pcModelEvent(run)?.let { events.trySend(it) } }) { _, client ->
-                client.startPcModel(run, server, config.modelId, system, turns)
-                var last: PcModelEvent.Done? = null
-                while (last == null) when (val event = events.receive()) {
+            /** Null until the reply is over. */
+            suspend fun take(event: PcModelEvent): PcModelEvent.Done? {
+                when (event) {
                     is PcModelEvent.Words -> {
                         written.append(event.text)
                         if (written.length > MAX_REPLY) throw PcModelFailure(PcModelIssue.TOO_LONG)
@@ -110,8 +109,22 @@ internal class PcModelBackend(
                         if (request.stream) onStreamDelta(StreamDelta(thinkingDelta = event.text))
                     }
                     is PcModelEvent.Failed -> throw PcModelFailure(PcModelIssue.EMPTY, event.text)
-                    is PcModelEvent.Done -> last = event
+                    is PcModelEvent.Done -> return event
                 }
+                return null
+            }
+            val done = try {
+                link.use({ event -> event.pcModelEvent(run)?.let { events.trySend(it) } }) { _, client ->
+                    client.startPcModel(run, server, config.modelId, system, turns)
+                    var last: PcModelEvent.Done? = null
+                    while (last == null) last = take(events.receive())
+                    last
+                }
+            } catch (lost: PcModelFailure) {
+                if (lost.issue != PcModelIssue.LOST) throw lost
+                // A dropped link ends the wait at once. Words that had already arrived still count.
+                var last: PcModelEvent.Done? = null
+                while (last == null) last = take(events.tryReceive().getOrNull() ?: throw lost)
                 last
             }
             if (written.isBlank()) {
@@ -127,7 +140,9 @@ internal class PcModelBackend(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: PcModelFailure) {
-            return ChatDispatchResult.Failure(error(failure), unsafeToRepeat = written.isNotEmpty() || thoughts.isNotEmpty())
+            return ChatDispatchResult.Failure(error(failure), 
+                // The PC may have started writing even when none of it arrived.
+                unsafeToRepeat = failure.issue == PcModelIssue.LOST || written.isNotEmpty() || thoughts.isNotEmpty())
         }
     }
 

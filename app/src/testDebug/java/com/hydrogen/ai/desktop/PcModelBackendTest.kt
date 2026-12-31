@@ -149,6 +149,32 @@ class PcModelBackendTest {
         assertTrue(result.unsafeToRepeat)
     }
 
+    @Test fun wordsThatArrivedBeforeTheLinkDroppedAreKept() = withPc(scenario = {
+        val run = read("models.chat").also { reply() }.string("run")
+        for (word in listOf("One ", "two ", "three")) event(run, "\"delta\":\"$word\"")
+    }) { backend ->
+        val seen = StringBuilder()
+        val result = backend.sendChat(question, config, null) {
+            // Still busy with the first word while the rest arrives and the link drops.
+            if (seen.isEmpty()) Thread.sleep(500)
+            seen.append(it.textDelta)
+        } as ChatDispatchResult.Failure
+        assertEquals("One two three", seen.toString())
+        assertEquals(ProviderErrorCategory.INTERRUPTED, result.error.category)
+        assertTrue(result.unsafeToRepeat)
+    }
+
+    @Test fun aReplyThatEndedBeforeTheLinkDroppedIsComplete() = withPc(scenario = {
+        val run = read("models.chat").also { reply() }.string("run")
+        event(run, "\"delta\":\"One \"")
+        event(run, "\"delta\":\"two\"")
+        event(run, "\"done\":true")
+    }) { backend ->
+        var first = true
+        val result = backend.sendChat(question, config, null) { if (first) Thread.sleep(500); first = false }
+        assertEquals("One two", (result as ChatDispatchResult.Success).assistantText)
+    }
+
     @Test fun eachRefusalSaysWhatToDo() {
         for ((code, issue) in listOf("denied" to PcModelIssue.TURNED_OFF, "unsupported" to PcModelIssue.UPDATE_PC,
             "not-found" to PcModelIssue.MODEL_GONE, "busy" to PcModelIssue.BUSY, "bad-request" to PcModelIssue.LINK)) {

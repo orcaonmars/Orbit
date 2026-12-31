@@ -2138,7 +2138,7 @@
     <string name="privacy_card_mic_recognizer">Your phone\'s speech recognizer turns what you say into text, on the phone when it can. Orbit never saves the audio.</string>
     <string name="privacy_card_mic_draft">Dictated words stay in the message box until you send them.</string>
     <string name="privacy_card_pc_none">No PC is paired, so Orbit doesn\'t talk to any computer.</string>
-    <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it while you have it or the model menu open, and for replies from its models. Every session is encrypted.</string>
+    <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it over an encrypted link: on its screen, in the model menu and for replies.</string>
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
     <string name="link_confirm_title">Open %1$s?</string>
