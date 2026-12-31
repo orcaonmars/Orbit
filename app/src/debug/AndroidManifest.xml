@@ -2,6 +2,18 @@
 <!-- Debug builds only. The demo seeder fills saved chats with sample data for screenshots; release builds never merge this file. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <provider
+            android:name=".diagnostics.DebugMonitor"
+            android:authorities="${applicationId}.debug-monitor"
+            android:exported="false" />
+        <!-- System App info > Additional settings opens this local-only debug screen. -->
+        <activity android:name=".diagnostics.DebugMenu" android:label="@string/debug_menu_title"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name=".demo.DemoSeedReceiver"
             android:permission="android.permission.DUMP"

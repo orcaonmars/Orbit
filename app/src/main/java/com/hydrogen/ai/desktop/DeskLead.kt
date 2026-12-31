@@ -53,7 +53,8 @@ internal data class DeskLeadTask(
     val estimateUsd: Pair<Double, Double>? = null,
     val capped: DeskLeadCapped? = null,
     /** Several models do this task. Their models can’t change while they work. */
-    val racing: Boolean = false
+    val racing: Boolean = false,
+    val program: String? = null, val done: List<String> = emptyList()
 ) {
     val asking get() = state == "asking" && raise != null
     val atCap get() = state == "capped" && capped != null
@@ -97,8 +98,10 @@ internal data class DeskLeadRun(
     /** Tasks a worker can change again after the run finished. */
     val changeable get() = tasks.filter { it.role != "scout" && it.state in setOf("done", "unchanged", "failed") }
 
+    val programs get() = tasks.any { it.program != null }
+
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
-        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why) }, models)
+        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why, it.program, it.done) }, models)
 
     val stage get() = when (phase) {
         "planning", "running" -> RunStage.RUNNING
@@ -157,7 +160,9 @@ private fun JsonObject.capped() = DeskLeadCapped(micros("spentMicros", 0..Long.M
 })
 
 /** An empty result means the PC has no run, or none in a folder shared with this phone. */
-internal fun JsonElement.leadRun(): DeskLeadRun? {
+internal fun JsonElement.leadRun(): DeskLeadRun? = leadRun(programReview = false)
+
+internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
     val view = jsonObject["run"]?.jsonObject ?: return null
     // An approval covers these words, so a hidden, shortened or invisible part leaves the decision to the PC.
     var whole = true
@@ -181,20 +186,27 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
     fun JsonObject.place(key: String) = if (key in this) count(key, models.indices) else null
     val tasks = view.getValue("tasks").jsonArray.also { require(it.size <= 12) }.map { row ->
         with(row.jsonObject) {
+            val program = get("agent")?.jsonObject?.let { shown(it.string("name"), 40) }
+            val done = get("done")?.jsonArray.orEmpty().also { require(it.size <= 3) }.map {
+                shown(it.jsonPrimitive.also { point -> require(point.isString) }.content, 200)
+            }
+            if (program != null && (program.isBlank() || !programReview || models.isEmpty() ||
+                    view["programCosts"] != JsonPrimitive("outside-cap") || "model" in this || "estimateUsd" in this)) whole = false
             DeskLeadTask(count("number", 1..12), shown(string("name"), 200), shown(string("scope"), 300),
                 getValue("after").jsonArray.map { it.jsonPrimitive.run { require(!isString); content.toInt() } }.also { require(it.size <= 12) },
                 note(string("state"), 32), count("attempt", 0..1000),
-                shown(optionalText("role"), 32), if (models.isEmpty()) null else count("model", models.indices), shown(optionalText("why"), 200),
+                shown(optionalText("role"), 32), if (models.isEmpty() || program != null) null else count("model", models.indices), shown(optionalText("why"), 200),
                 place("switching"), place("raise"), (get("estimateUsd") as? JsonArray)?.let { range ->
                     require(range.size == 2)
                     val (low, high) = range.map { requireNotNull(it.jsonPrimitive.also { value -> require(!value.isString) }.doubleOrNull) }
                     require(low.isFinite() && high.isFinite() && low >= 0 && high >= low)
                     low to high
-                }, get("capped")?.jsonObject?.capped(), "race" in this && count("race", 1..12) > 0)
+                }, get("capped")?.jsonObject?.capped(), "race" in this && count("race", 1..12) > 0, program, done)
         }
     }
     require(tasks.distinctBy { it.number }.size == tasks.size)
     val phase = note(view.string("phase"), 32)
+    if (view["reviewOnPc"] == JsonPrimitive(true) || ("programCosts" in view && tasks.none { it.program != null })) whole = false
     val revision = view.optionalText("revision").takeIf {
         it.isNotEmpty() && phase == "plan-review" && whole && tasks.isNotEmpty() && goal.isNotBlank()
     }?.checkedId()
@@ -209,6 +221,6 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
         tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
-        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd")
+        phase == "ready" && tasks.none { it.program != null } && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd")
     )
 }

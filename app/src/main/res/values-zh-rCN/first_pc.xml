@@ -1,0 +1,7 @@
+<resources>
+    <string name="first_pc_heading">使用我的电脑</string>
+    <string name="first_pc_lm_studio">电脑上的 LM Studio</string>
+    <string name="first_pc_ollama">电脑上的 Ollama</string>
+    <string name="first_pc_lm_hint">填写 LM Studio 服务面板中显示的地址，无需 API 密钥。</string>
+    <string name="first_pc_ollama_hint">填写电脑的局域网地址，选择已安装的 Ollama 模型，无需 API 密钥。</string>
+</resources>

@@ -104,7 +104,10 @@ private class OnboardingRow(val title: Int, val detail: Int, val icon: ImageVect
 
 /** The other ways to start, as neutral rows in one card. Only the button above them has the accent. */
 @Composable
-private fun OnboardingRows(onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?, onMore: () -> Unit, modifier: Modifier = Modifier) {
+private fun OnboardingRows(
+    onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?,
+    onLocalPreset: (ProviderPreset) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier
+) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val shape = LocalOrbitShapeTokens.current.l
@@ -113,6 +116,10 @@ private fun OnboardingRows(onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDes
         OnboardingRow(R.string.setup_openrouter, R.string.setup_openrouter_detail, OrbitIcons.Key, onOpenRouter),
         // A temporary chat can't move to the PC.
         onDesktop?.let { OnboardingRow(R.string.setup_pc, R.string.setup_pc_detail, OrbitIcons.Computer, it) },
+        onDesktop?.let { OnboardingRow(R.string.first_pc_lm_studio, R.string.first_pc_lm_hint, OrbitIcons.Computer,
+            { onLocalPreset(ProviderPreset.LM_STUDIO) }) },
+        onDesktop?.let { OnboardingRow(R.string.first_pc_ollama, R.string.first_pc_ollama_hint, OrbitIcons.Computer,
+            { onLocalPreset(ProviderPreset.OLLAMA) }) },
         OnboardingRow(R.string.ui_more_providers, R.string.ui_openai_anthropic_local_models_and_more, OrbitIcons.Cloud, onMore)
     )
     Column(
@@ -123,6 +130,11 @@ private fun OnboardingRows(onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDes
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
+            if (row.title == R.string.setup_pc) {
+                Text(uiResources.getString(R.string.first_pc_heading),
+                    Modifier.padding(start = OrbitTheme.space.l, top = OrbitTheme.space.s).semantics { heading() },
+                    style = MaterialTheme.typography.labelMedium, color = orbit.muted)
+            }
             OrbitListRow(uiResources.getString(row.title), row.onClick, leadingIcon = row.icon, showChevron = true,
                 subtitle = uiResources.getString(row.detail),
                 modifier = Modifier.semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) })
@@ -274,7 +286,8 @@ internal fun EmptyChatPlaceholder(
     /** How many photos the chosen service gets in one request before Orbit reads them in parts; 0 hides the line. */
     photosPerRequest: Int = 0,
     /** Set while this screen still offers to pair a PC. Hiding the row moves it to the chat list. */
-    onHidePairing: (() -> Unit)? = null
+    onHidePairing: (() -> Unit)? = null,
+    onOpenPrivacy: (() -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -557,8 +570,14 @@ internal fun EmptyChatPlaceholder(
                             onSignIn = signIn,
                             onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
                             onDesktop = onOpenDesktop.takeUnless { temporary },
+                            onLocalPreset = onSetupProvider,
                             onMore = onOpenSettings
                         )
+                    }
+                }
+                if (onOpenPrivacy != null) {
+                    TextButton(onClick = onOpenPrivacy, modifier = Modifier.heightIn(min = spacing.touch)) {
+                        Text(uiResources.getString(R.string.studio_settings_privacy))
                     }
                 }
                 if (!temporary) {

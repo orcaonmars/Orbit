@@ -1,0 +1,6 @@
+<resources>
+    <string name="fleet_program_plan_warning">已安装的程序可能会将文件发送给其服务商。相关费用不受此处显示的上限约束。批准计划不等于同意付费：每次启动程序仍需在电脑上确认。</string>
+    <string name="fleet_program_plan_worker">已安装的程序：%1$s</string>
+    <string name="fleet_program_plan_done">完成条件：%1$s</string>
+    <string name="fleet_program_plan_approve">批准计划</string>
+</resources>

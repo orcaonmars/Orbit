@@ -189,8 +189,12 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 }
                 val remove = ctx.getString(R.string.offline_remove_title, label)
                 ui.click(remove, scroll = true)
+                val receipts = ctx.getSharedPreferences("orbit_phone_load", android.content.Context.MODE_PRIVATE)
+                val otherDigest = "b7".repeat(32)
+                check(receipts.edit().putInt(hash, 2048).putInt(otherDigest, 1024).commit())
                 ui.click(ctx.getString(R.string.saved_prompts_cancel))
                 check(ModelStore(ctx.filesDir).resolve(hash)?.isFile == true)
+                check(receipts.getInt(hash, 0) == 2048)
                 ui.click(remove, scroll = true)
                 ui.click(ctx.getString(R.string.offline_remove_confirm))
                 runBlocking {
@@ -199,6 +203,7 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                     }
                 }
                 check(ModelStore(ctx.filesDir).resolve(hash) == null && !installed.exists())
+                check(!receipts.contains(hash) && receipts.getInt(otherDigest, 0) == 1024)
                 val retained = runBlocking { FileConversationStore(File(ctx.filesDir, "hydrogen_chats")).loadConversations() }.single { it.id == persisted.id }
                 check(retained.messages == persisted.messages && retained.preferredConnection == persisted.preferredConnection)
                 check(SharedPrefsRelayConfigStore(ctx).loadConfig().route == ProviderRoute.LOCAL_OFFLINE)
