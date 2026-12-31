@@ -42,9 +42,7 @@ For a screen change, show before and after with demo data. Keep each pull
 request small and let Android verification finish. No signing or release step
 is needed.
 
-Orbit is licensed under [AGPL-3.0](LICENSE). Outside contributors agree to a short [CLA](CLA.md): you keep your
-copyright, and Orcaonmars may relicense your contribution. After you open a pull request, a comment asks you to
-reply with one sentence.
+Contributions are accepted under [AGPL-3.0](LICENSE), the same license as Orbit.
 
 A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
 The forms already label their reports. Unmarked titles are left for a maintainer.
