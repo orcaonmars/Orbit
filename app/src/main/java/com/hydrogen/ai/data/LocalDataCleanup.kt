@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.schedule.ScheduledPrompts
 import java.io.File
 import java.io.IOException
@@ -43,6 +44,7 @@ internal object LocalDataCleanup {
     ) {
         val attempts = DeletionAttempts()
         attempts.run(deleteConnections)
+        attempts.run { ModelStore.deleteAll(filesDir) }
         listOf("hydrogen_prompts.json", "hydrogen_personas.json", "orbit_chat_sync.json", ScheduledPrompts.FILE)
             .forEach { name -> attempts.run { SafeFileReplace.deleteSnapshot(File(filesDir, name)) } }
         listOf(
