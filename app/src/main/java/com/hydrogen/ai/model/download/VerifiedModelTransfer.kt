@@ -46,11 +46,14 @@ internal class VerifiedModelTransfer(
         if (result.exists() && result.length() == ref.size && digest(result, active) == ref.sha256) return@synchronized result
         if (result.exists()) Files.delete(result.toPath())
         if (part.length() > ref.size) Files.delete(part.toPath())
-        fun checkSpace() { if (space(directory) < ref.size + DISK_MARGIN) throw NotEnoughDisk() }
+        fun checkSpace(written: Long) {
+            // Usable space already excludes the bytes held in the partial file.
+            if (space(directory) < (ref.size - written) + DISK_MARGIN) throw NotEnoughDisk()
+        }
         if (part.length() < ref.size) {
-            checkSpace()
-            active()
             val offset = part.length()
+            checkSpace(offset)
+            active()
             val response = open(ref.url, offset)
             try {
                 val append = when (val code = response.responseCode) {
@@ -74,7 +77,7 @@ internal class VerifiedModelTransfer(
                         var nextSpace = start
                         while (true) {
                             active()
-                            if (written >= nextSpace) { checkSpace(); nextSpace = written + 1024 * 1024 }
+                            if (written >= nextSpace) { checkSpace(written); nextSpace = written + 1024 * 1024 }
                             val n = input.read(buf)
                             if (n < 0) break
                             if (n > ref.size - written) throw InvalidTransfer("Excess data")
