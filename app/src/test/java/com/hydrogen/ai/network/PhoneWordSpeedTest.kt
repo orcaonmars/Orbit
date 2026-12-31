@@ -125,6 +125,36 @@ class PhoneWordSpeedTest {
         assertEquals(listOf(1.0), rates)
     }
 
+    @Test fun nanoChatAndSpeedTestCountOnlyGenerationNotClientOrAvailabilityChecks() = runBlocking {
+        var clock = 0L
+        val nano = NanoChatBackend(kotlinx.coroutines.flow.MutableStateFlow(true), { true }, {
+            clock += 3_000_000_000L
+            com.hydrogen.ai.ondevice.MlKitPhoneModel({ true }, now = { clock }) {
+                object : com.hydrogen.ai.ondevice.PhoneModelCalls {
+                    override suspend fun status(): Int {
+                        clock += 10_000_000_000L
+                        return com.google.mlkit.genai.common.FeatureStatus.AVAILABLE
+                    }
+                    override fun download() = kotlinx.coroutines.flow.emptyFlow<com.google.mlkit.genai.common.DownloadStatus>()
+                    override suspend fun generate(text: String): String {
+                        clock += 2_000_000_000L
+                        return "Two words"
+                    }
+                    override fun close() {}
+                }
+            }
+        }, Int::toString)
+        val samples = mutableListOf<Double>()
+        val local = OnDeviceBackend(nano, { null }, { emptyList() }, PhoneFit { _, _ -> error("not GGUF") },
+            { 2048 }, mark, { error("not GGUF") }, { it.name }, now = { clock },
+            recordSpeed = { key, rate -> assertEquals("nano", key); samples.add(rate) })
+        val nanoConfig = config.copy(modelId = "nano")
+        val result = local.sendChat(PhoneModelSpeedTest.request("nano")!!, nanoConfig, null) {}
+        assertTrue(result is ChatDispatchResult.Success)
+        assertEquals(1.0, local.testSpeed("nano")!!, 0.0)
+        assertEquals(listOf(1.0, 1.0), samples)
+    }
+
     @Test fun stoppingTheBenchmarkDuringLoadStillAllowsANormalReply() = runBlocking {
         val entered = CompletableDeferred<Unit>()
         val engine = Engine().apply { blockLoad = { entered.complete(Unit); awaitCancellation() } }
