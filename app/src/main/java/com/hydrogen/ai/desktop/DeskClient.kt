@@ -455,6 +455,21 @@ internal class DeskClient(
         put("messages", messages)
     }.syncReceipt()
 
+    /** The models in LM Studio and Ollama. The PC asks both programs each time. */
+    suspend fun pcModels() = request("models.list").pcModels()
+
+    /** Returns once the PC took the chat. The words then arrive as events named [run]. Closing this client stops the model. */
+    suspend fun startPcModel(run: String, server: com.hydrogen.ai.model.PcServer, model: String, system: String, messages: JsonArray) {
+        require(model.isNotBlank() && model.length <= PC_MODEL_NAME_LIMIT)
+        request("models.chat") {
+            put("run", run.checkedId())
+            put("server", server.id)
+            put("model", model)
+            if (system.isNotBlank()) put("system", system)
+            put("messages", messages)
+        }
+    }
+
     suspend fun folders() = request("folders.list").folders()
     suspend fun tasks() = request("tasks.list").summaries()
     suspend fun start(folder: String, prompt: String): String {

@@ -126,11 +126,16 @@ internal fun SavedModelSwitcher(
     val uiResources = LocalResources.current
     var revision by remember { mutableIntStateOf(0) }
     val phone = rememberPhoneInventory(revision)
+    val pc = rememberPcModels()
     ConnectionSwitcherSheet(
         current = state.relayConfig,
-        phoneMatches = phone::matchCount,
+        phoneMatches = { query -> phone.matchCount(query) + pc.matches(query).size },
         connections = saved.list,
         phoneModels = { query ->
+            PcModelChoices(pc, query, state.relayConfig, enabled = !state.isSending) { target ->
+                viewModel.usePcModel(target)
+                onDismiss()
+            }
             InstalledPhoneChoices(phone, query, state.relayConfig.modelId, allowRemoval = !state.isSending,
                 onRemoved = { revision++ }) { id ->
                 val cfg = state.relayConfig

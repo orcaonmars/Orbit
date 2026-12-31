@@ -145,6 +145,8 @@ internal class ScheduledPrompts(
     /** Can a run use this without the app open? Null means yes. */
     fun problem(chosen: ChatConnectionPreference): RunNote? {
         val config = connection.config(chosen) ?: return RunNote.NO_KEY
+        // The PC answers for its own models. It needs no key, only the pairing.
+        if (config.route == com.hydrogen.ai.model.ProviderRoute.PC_MODEL) return null
         return if (connection.key(config).isNullOrBlank() && !LocalServerPresets.isPrivateServer(config.effectiveBaseUrl)) RunNote.NO_KEY else null
     }
 
