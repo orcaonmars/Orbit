@@ -1,0 +1,5 @@
+<resources>
+    <string name="phone_model_fit_runs_well">Runs well</string>
+    <string name="phone_model_fit_tight">Tight</string>
+    <string name="phone_model_fit_wont_fit">Won’t fit</string>
+</resources>

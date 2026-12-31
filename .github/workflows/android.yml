@@ -21,6 +21,17 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          submodules: true
+
+      - name: Test the native metadata copy limit
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/metadata_text_test.cpp -o "$RUNNER_TEMP/metadata-text-test"
+          "$RUNNER_TEMP/metadata-text-test"
+
+      - name: Check read-only model input
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/model_input_test.cpp -o "$RUNNER_TEMP/model-input-test"
+          "$RUNNER_TEMP/model-input-test"
 
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
@@ -143,6 +154,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          submodules: true
 
       - name: Check the comparison script
         run: python3 scripts/reproducible_build.py self-test

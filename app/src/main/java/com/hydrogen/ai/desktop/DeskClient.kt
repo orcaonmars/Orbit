@@ -341,7 +341,10 @@ internal class DeskClient(
     }
 
     /** The Fleet lead's current run, or null when there is none this phone may see. */
-    suspend fun leadRun(picks: Boolean) = request("fleet.lead.get") { if (picks) put("picks", true) }.leadRun()
+    suspend fun leadRun(picks: Boolean, programs: Boolean = false) = request("fleet.lead.get") {
+        if (picks) put("picks", true)
+        if (picks && programs) put("programReview", true)
+    }.leadRun(programs && picks)
 
     /** Names the run, and for a decision the plan, that was on screen. The PC refuses anything else. */
     suspend fun actOnLead(run: DeskLeadRun, action: DeskLeadAction, note: String = "") {
@@ -349,6 +352,7 @@ internal class DeskClient(
         leadRequest(run) {
             put("action", action.wire)
             if (action.decides) put("revision", checkNotNull(run.revision))
+            if (action.decides && run.programs) put("programReview", true)
             // Says this approval was given with every task’s model on screen.
             if (action == DeskLeadAction.Approve && run.models.isNotEmpty()) put("picks", true)
             if (note.isNotBlank()) put("note", note.trim())

@@ -246,7 +246,7 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> HydrogenDefaults.PRIMARY_MODEL_ID
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_DEFAULT_MODEL
             ProviderRoute.ANTHROPIC_MESSAGES -> "claude-opus-5-5"
-            ProviderRoute.LOCAL_OFFLINE -> HydrogenDefaults.PRIMARY_MODEL_ID
+            ProviderRoute.LOCAL_OFFLINE -> ""
         }
         val baseUrl = prefs.getString(KEY_BASE_URL, "") ?: ""
         val modelId = prefs.getString(KEY_MODEL_ID, defaultModel) ?: defaultModel

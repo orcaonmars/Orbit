@@ -178,6 +178,14 @@ internal fun RelaySettingsSheet(
     onSwitchSaved: (SavedConnection) -> Unit = {}
 ) {
     val uiResources = LocalResources.current
+    val chooseRegistered: (String) -> Unit = { id ->
+        if (!isCheckingHealth) {
+            onSave(ProviderRoute.LOCAL_OFFLINE, "", id, null, relayConfig.maxContextTokensBudget,
+                relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+            onDismiss()
+        }
+    }
     // "Find models" saves the draft first, which changes relayConfig. A blank model is stored as the relay
     // placeholder, so detect() alone would flip the sheet from Custom/LM Studio to "Self-hosted relay" and put
     // the placeholder back in the model box. While the sheet is open, the card the user saved with wins.
@@ -441,6 +449,7 @@ internal fun RelaySettingsSheet(
                 label = uiResources.getString(R.string.ui_find_a_provider),
                 clearDescription = uiResources.getString(R.string.ui_clear_provider_search)
             )
+            if (providerSearch.isBlank()) PhoneModelSettingsGroup(chooseRegistered.takeUnless { isCheckingHealth })
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {
                 SectionLabel(uiResources.getString(R.string.ui_saved_connections))
@@ -1035,6 +1044,7 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
+                PhoneModelSettingsGroup(chooseRegistered.takeUnless { isCheckingHealth })
             }
             Spacer(modifier = Modifier.height(OrbitTheme.space.s))
         }

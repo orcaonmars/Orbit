@@ -70,9 +70,22 @@ class AboutOrbitTest {
         assertTrue(text.contains("Version 2.0, January 2004"))
         assertTrue(text.contains("END OF TERMS AND CONDITIONS"))
         val others = AboutOrbit.LIBRARIES.filter { it.license != AboutOrbit.APACHE_2 }
-        assertEquals(listOf("Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them",
+        assertEquals(listOf("llama.cpp", "Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them",
             "Chart.js, three.js and KaTeX", "docx and the libraries inside it", "PptxGenJS, ExcelJS and fflate"), others.map { it.name })
-        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License", AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT), others.map { it.license })
+        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License", AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT), others.map { it.license })
+    }
+
+    @Test fun thePhoneEngineCreditsTheFullPinnedMitNotice() {
+        val credit = AboutOrbit.LIBRARIES.single { it.name == "llama.cpp" }
+        assertEquals("The ggml authors", credit.by)
+        assertEquals(AboutOrbit.MIT, credit.license)
+        val engine = File("../engine-llama")
+        val notice = engine.resolve("src/main/assets/licenses/llama-cpp.txt").readText().replace("\r\n", "\n")
+        val pinned = engine.resolve("vendor/llama.cpp/LICENSE").readText().replace("\r\n", "\n")
+        assertEquals("The shipped notice must match the pinned upstream license exactly", pinned, notice)
+        assertTrue(notice.startsWith("MIT License"))
+        assertTrue(notice.contains("Permission is hereby granted"))
+        assertTrue(notice.contains("THE SOFTWARE IS PROVIDED"))
     }
 
     /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */

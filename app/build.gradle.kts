@@ -213,6 +213,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":engine-llama"))
     testLayoutSdk(libs.robolectricApi35)
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

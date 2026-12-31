@@ -1,0 +1,3 @@
+[submodule "llama-cpp"]
+	path = engine-llama/vendor/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git
