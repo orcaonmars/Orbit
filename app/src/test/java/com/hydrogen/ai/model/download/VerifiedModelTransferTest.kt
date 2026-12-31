@@ -119,6 +119,13 @@ class VerifiedModelTransferTest {
         assertThrows(InvalidTransfer::class.java) { transfer().download(ref) }
         assertEquals(1,hits.get()); assertFalse(installed.exists())
     }
+    @Test fun explicitDiscardNeverDeletesCompletedBytes() {
+        part.writeBytes(byteArrayOf(1, 2))
+        installed.writeBytes(data)
+        assertTrue(transfer().discardPartial(ref))
+        assertFalse(part.exists())
+        assertArrayEquals(data, installed.readBytes())
+    }
     @Test fun verifiesPreviouslyFinishedFileWithoutNetwork() {
         installed.writeBytes(data)
         assertEquals(installed,VerifiedModelTransfer(dir, { 0 }) { error("unexpected connection") }.download(ref))

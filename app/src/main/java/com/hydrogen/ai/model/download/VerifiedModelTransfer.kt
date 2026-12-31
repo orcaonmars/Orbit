@@ -101,6 +101,12 @@ internal class VerifiedModelTransfer(
         result
     }
 
+    /** Explicit discard only removes a resumable partial, never a finished model. */
+    fun discardPartial(ref: ModelFileRef) = synchronized(locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]) {
+        require(!Files.isSymbolicLink(directory.toPath()))
+        Files.deleteIfExists(File(directory, "${ref.sha256}.part").toPath())
+    }
+
     private fun open(start: URL, offset: Long): HttpURLConnection {
         var url = start
         repeat(6) {
