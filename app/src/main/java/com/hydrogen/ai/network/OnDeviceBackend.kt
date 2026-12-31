@@ -5,6 +5,7 @@ import android.content.Context
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.RelayConfig
 import java.io.File
 import java.io.IOException
@@ -92,8 +93,10 @@ internal class OnDeviceBackend(
             ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
+        var fileUse: java.io.Closeable? = null
         try {
             val (digest, file, context) = checkGguf(config)
+            fileUse = PhoneModelFileUse.claim(digest) ?: throw PhoneFailure(PhoneIssue.BUSY)
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
                 // Synchronous before crossing process boundaries. Uncertain load results keep the marker.
@@ -139,7 +142,7 @@ internal class OnDeviceBackend(
             ChatDispatchResult.Failure(error(failure.issue), unsafeToRepeat = emitted)
         } catch (_: IOException) {
             ChatDispatchResult.Failure(error(PhoneIssue.IO), unsafeToRepeat = emitted)
-        } finally { lock.unlock() }
+        } finally { fileUse?.close(); lock.unlock() }
     }
 
     companion object {

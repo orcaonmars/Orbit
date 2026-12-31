@@ -103,4 +103,24 @@ internal class ModelStore(filesDir: File) {
             com.hydrogen.ai.data.LocalDataCleanup.deleteTree(File(filesDir, FOLDER))
         }
     }
+
+    /** Verified staging file and registry entry are published under the same mutation lock. */
+    fun install(staged: File, model: InstalledModel) = synchronized(lock) {
+        require(valid(model) && !Files.isSymbolicLink(folder.toPath()))
+        require(staged.parentFile?.canonicalFile == folder.canonicalFile &&
+            staged.name.startsWith("import-") && staged.name.endsWith(".part") &&
+            Files.isRegularFile(staged.toPath(), NOFOLLOW_LINKS) && staged.length() == model.size)
+        val dest = File(folder, "${model.sha256}.gguf")
+        val prior = read().firstOrNull { it.sha256 == model.sha256 }
+        Files.move(staged.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        try {
+            // A new inspection can fill missing precision for the same verified digest.
+            // Preserve the previous record and measurements otherwise.
+            put(prior?.let { if (it.quant == "unknown") it.copy(quant = model.quant) else it } ?: model)
+        } catch (failure: Exception) {
+            if (prior == null) Files.deleteIfExists(dest.toPath())
+            throw failure
+        }
+    }
 }
