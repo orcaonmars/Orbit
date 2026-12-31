@@ -21,7 +21,8 @@ end_process() {
   sleep 2
   adb shell am kill "$app"
   sleep 1
-  if adb shell pidof "$app" > /dev/null; then adb shell "run-as $app kill -9 \$(pidof $app)"; fi
+  # Android may end it between the two commands, so only the check below decides.
+  if adb shell pidof "$app" > /dev/null; then adb shell "run-as $app kill -9 \$(pidof $app)" || true; fi
   sleep 1
   if adb shell pidof "$app" > /dev/null; then echo "The app is still running" >&2; exit 1; fi
 }
