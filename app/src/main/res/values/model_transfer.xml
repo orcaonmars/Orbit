@@ -1,4 +1,24 @@
 <resources>
     <string name="model_transfer_channel">Model downloads</string>
     <string name="model_transfer_notice">Downloading a model</string>
+    <string name="model_transfer_queued">Waiting for Android to start the download</string>
+    <string name="model_transfer_waiting_wifi">Waiting for Wi-Fi or for Android to start the download</string>
+    <string name="model_transfer_waiting_network">No network connection. Waiting to retry.</string>
+    <string name="model_transfer_verified">Model file downloaded and verified.</string>
+    <string name="model_transfer_retry_connection">The connection or file transfer was interrupted. Waiting to retry.</string>
+    <string name="model_transfer_retry_unknown">Download paused. Android has not reported a reason. Waiting to retry.</string>
+    <string name="model_transfer_profile_changed">Download stopped because the selected profile changed.</string>
+    <string name="model_transfer_metadata">Download stopped because the model file details are invalid.</string>
+    <string name="model_transfer_storage">Download stopped because there is not enough free storage.</string>
+    <string name="model_transfer_verification">Download stopped because the file could not be verified or the server refused it.</string>
+    <string name="model_transfer_connection">Download stopped after repeated connection or file transfer errors.</string>
+    <string name="model_transfer_foreground">Download stopped because Android could not start the background download.</string>
+    <string name="model_transfer_access">Download stopped because Android could not access the file or network.</string>
+    <string name="model_transfer_user_cancelled">You cancelled the download.</string>
+    <string name="model_transfer_app_cancelled">Orbit cancelled the download.</string>
+    <string name="model_transfer_system_network">Android stopped the download when the network requirements were no longer met.</string>
+    <string name="model_transfer_system_storage">Android stopped the download because storage requirements were no longer met.</string>
+    <string name="model_transfer_system_limit">Android stopped the download because a background time or usage limit was reached.</string>
+    <string name="model_transfer_system_stop">Android stopped the background download.</string>
+    <string name="model_transfer_unknown">Download stopped. No further reason was reported.</string>
 </resources>

@@ -1,4 +1,24 @@
 <resources>
     <string name="model_transfer_channel">模型下载</string>
     <string name="model_transfer_notice">正在下载模型</string>
+    <string name="model_transfer_queued">正在等待 Android 启动下载</string>
+    <string name="model_transfer_waiting_wifi">正在等待 Wi-Fi 或 Android 启动下载</string>
+    <string name="model_transfer_waiting_network">没有网络连接，正在等待重试。</string>
+    <string name="model_transfer_verified">模型文件已下载并通过验证。</string>
+    <string name="model_transfer_retry_connection">网络连接或文件传输中断，正在等待重试。</string>
+    <string name="model_transfer_retry_unknown">下载已暂停。Android 未说明原因，正在等待重试。</string>
+    <string name="model_transfer_profile_changed">当前使用的配置已切换，下载已停止。</string>
+    <string name="model_transfer_metadata">模型文件信息无效，下载已停止。</string>
+    <string name="model_transfer_storage">可用存储空间不足，下载已停止。</string>
+    <string name="model_transfer_verification">文件未通过验证或服务器拒绝下载，下载已停止。</string>
+    <string name="model_transfer_connection">网络连接或文件传输出错多次，下载已停止。</string>
+    <string name="model_transfer_foreground">Android 无法启动后台下载，下载已停止。</string>
+    <string name="model_transfer_access">Android 无法访问文件或网络，下载已停止。</string>
+    <string name="model_transfer_user_cancelled">你已取消下载。</string>
+    <string name="model_transfer_app_cancelled">Orbit 已取消下载。</string>
+    <string name="model_transfer_system_network">网络不再满足要求，Android 已中止下载。</string>
+    <string name="model_transfer_system_storage">存储空间不再满足要求，Android 已中止下载。</string>
+    <string name="model_transfer_system_limit">达到后台运行时间或用量限制，Android 已中止下载。</string>
+    <string name="model_transfer_system_stop">Android 已中止后台下载。</string>
+    <string name="model_transfer_unknown">下载已停止，系统未提供具体原因。</string>
 </resources>
