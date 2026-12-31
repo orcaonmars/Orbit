@@ -6,6 +6,7 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.ondevice.NanoDiagnosticsConsent
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
 import com.hydrogen.ai.ondevice.PhoneAnswer
 import com.hydrogen.ai.ondevice.PhoneModel
@@ -30,7 +31,7 @@ internal class NanoChatBackend(
         if (!foreground.value || !consent()) return absent
         return coroutineScope {
             val job = async {
-                if (!foreground.value) absent else open().use { use(it) }
+                if (!foreground.value || !consent()) absent else open().use { use(it) }
             }
             val guard = launch { foreground.first { !it }; job.cancel() }
             try { job.await() } finally { guard.cancel() }
@@ -67,9 +68,9 @@ internal class NanoChatBackend(
     }
 
     companion object {
+        // Keep the route's existing read compatible with the preference written by Settings.
         private const val CONSENT = "nano_diagnostics_consent_v1"
-        fun allow(context: Context): Boolean =
-            context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).edit().putBoolean(CONSENT, true).commit()
+        fun allow(context: Context): Boolean = NanoDiagnosticsConsent.allow(context)
         fun create(context: Context, foreground: StateFlow<Boolean>): ChatBackend? {
             val ctx = context.applicationContext
             if (!MlKitPhoneModel.mayBeSupported(ctx)) return null

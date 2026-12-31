@@ -80,16 +80,25 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         ensureAlive()
         val id = ++nextId
         var done = false
+        var hasOutput = false
         try {
             send(what, id, data)
             while (true) {
-                val reply = withTimeoutOrNull(120_000) { replies.receive() } ?: throw PhoneFailure(PhoneIssue.DIED)
+                val reply = awaitEngineReply(what, hasOutput) {
+                    val next = replies.receive()
+                    if (next.arg1 == id) next else {
+                        next.recycle()
+                        ensureAlive()
+                        null
+                    }
+                } ?: throw PhoneFailure(PhoneIssue.DIED)
                 try {
                     ensureAlive()
-                    if (reply.arg1 != id) continue
                     when (reply.what) {
                         EngineWire.CHUNK -> {
-                            bytes(reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT))
+                            val chunk = reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT)
+                            if (chunk.isNotEmpty()) hasOutput = true
+                            bytes(chunk)
                             ensureAlive()
                         }
                         EngineWire.OK -> { done = true; return reply.data }
