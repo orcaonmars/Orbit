@@ -162,8 +162,8 @@ fun AboutSheet(
 }
 
 /**
- * Open source licenses: who made each library Orbit ships, and the full Apache License 2.0 and SIL Open Font
- * License texts, reflowed so they read like a page instead of a fixed-width file. Back returns to About.
+ * Open source licenses: who made each library Orbit ships, and the full texts of Orbit's own license, the Apache
+ * License 2.0 and the SIL Open Font License, reflowed so they read like a page instead of a fixed-width file. Back returns to About.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -248,6 +248,10 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
+            LicenseText(uiResources.getString(R.string.about_read_orbit_license)) {
+                AboutOrbit.reflow(uiResources.openRawResource(R.raw.agpl_3_0).bufferedReader().use { it.readText() })
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
             LicenseText(uiResources.getString(R.string.about_read_font_license)) {
                 AboutOrbit.fontLicense(AboutOrbit.FONT_LICENSES.map { name -> assets.open(name).bufferedReader().use { it.readText() } })
             }

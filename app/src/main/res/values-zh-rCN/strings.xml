@@ -2166,9 +2166,10 @@
     <string name="about_whats_new">更新内容</string>
     <string name="about_open_source_licenses">开源许可证</string>
     <string name="about_backup_reminder">记得定期备份对话。</string>
-    <string name="about_app_license">Orbit 是采用 MIT 许可证发布的自由软件。</string>
+    <string name="about_app_license">Orbit 是采用 GNU Affero 通用公共许可证 3.0 版（AGPL-3.0）发布的自由软件。</string>
     <string name="about_licenses_intro">Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。</string>
     <string name="about_typefaces">字体</string>
+    <string name="about_read_orbit_license">查看 Orbit 的许可证 AGPL-3.0</string>
     <string name="about_read_font_license">查看 SIL 开放字体许可证 1.1</string>
     <string name="about_read_apache_license">查看 Apache 许可证 2.0</string>
     <string name="fleet_spend_cap_label">花费上限（美元，选填）</string>

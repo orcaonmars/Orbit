@@ -63,4 +63,4 @@ Orbit 是一款聊天应用，模型由你选择。你可以使用自己的 API 
 
 ## 许可证
 
-[MIT 许可证](LICENSE)。由 [Orcaonmars](https://github.com/orcaonmars) 制作。
+[AGPL-3.0](LICENSE)。由 [Orcaonmars](https://github.com/orcaonmars) 制作。
