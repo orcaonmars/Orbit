@@ -43,12 +43,30 @@ internal class OnDeviceBackend(
         }, userMessage = explain(issue), sourceLayer = "phone_model"
     )
 
+    private data class GgufLoad(val digest: String, val file: File, val context: Int)
+
+    // Shared by health and send; checking a model must never start the service or write its load marker.
+    private fun checkGguf(config: RelayConfig): GgufLoad {
+        val digest = config.modelId.removePrefix("gguf:")
+        if (!config.modelId.startsWith("gguf:") || !digest.matches(ID)) throw PhoneFailure(PhoneIssue.NOT_INSTALLED)
+        val file = resolve(digest) ?: throw PhoneFailure(PhoneIssue.NOT_INSTALLED)
+        val context = minOf(contextLimit(), config.maxContextTokensBudget).coerceIn(512, 4096)
+        if (marker.blocked(digest, context)) throw PhoneFailure(PhoneIssue.RESTART)
+        if (!fit.accepts(file, context)) throw PhoneFailure(PhoneIssue.NO_MEMORY)
+        return GgufLoad(digest, file, context)
+    }
+
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult = withContext(Dispatchers.IO) {
         if (config.modelId == "nano" && nano != null) return@withContext nano.checkHealth(config, null)
-        val digest = config.modelId.removePrefix("gguf:")
-        if (config.modelId.startsWith("gguf:") && digest.matches(ID) && resolve(digest) != null)
+        if (!lock.tryLock()) return@withContext RelayHealthResult.Failure(error(PhoneIssue.BUSY))
+        try {
+            checkGguf(config)
             RelayHealthResult.Reachable(false, config.modelId)
-        else RelayHealthResult.Failure(error(PhoneIssue.NOT_INSTALLED))
+        } catch (failure: PhoneFailure) {
+            RelayHealthResult.Failure(error(failure.issue))
+        } catch (_: IOException) {
+            RelayHealthResult.Failure(error(PhoneIssue.IO))
+        } finally { lock.unlock() }
     }
     override suspend fun listModels(config: RelayConfig, bearerToken: String?) = withContext(Dispatchers.IO) {
         ModelListResult.Success((if (nano != null) listOf("nano") else emptyList()) + ids().filter(ID::matches).map { "gguf:$it" })
@@ -62,15 +80,10 @@ internal class OnDeviceBackend(
             return@withContext ChatDispatchResult.Failure(error(PhoneIssue.TEXT_ONLY))
         if (id == "nano") return@withContext nano?.sendChat(request, config, null, onStreamDelta)
             ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
-        val digest = id.removePrefix("gguf:")
-        if (!id.startsWith("gguf:") || !digest.matches(ID)) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
         try {
-            val file = resolve(digest) ?: throw PhoneFailure(PhoneIssue.NOT_INSTALLED)
-            val context = minOf(contextLimit(), config.maxContextTokensBudget).coerceIn(512, 4096)
-            if (marker.blocked(digest, context)) throw PhoneFailure(PhoneIssue.RESTART)
-            if (!fit.accepts(file, context)) throw PhoneFailure(PhoneIssue.NO_MEMORY)
+            val (digest, file, context) = checkGguf(config)
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
                 // Synchronous before crossing process boundaries. Uncertain load results keep the marker.

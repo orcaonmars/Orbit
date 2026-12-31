@@ -2,6 +2,7 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.*
 import java.io.File
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -84,6 +85,53 @@ class OfflineBackendTest {
         assertTrue(session.closed)
         assertFalse(config.capabilities().supportsVision)
         assertEquals(config.modelId, ChatConnectionPreference.capture(config)?.applyTo(RelayConfig())?.modelId)
+    }
+    @Test fun routedHealthUsesTheSameContextAndCrashMarkerAsSendWithoutLoading() = runBlocking {
+        val session = Session()
+        val marker = Marker().also { it.begin(digest, 2048) }
+        val local = backend(session, marker)
+        val other = object : ChatBackend by local {
+            override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
+                error("unexpected network health check")
+        }
+        val router = RoutingChatBackend(other, other, other, localBackend = local)
+        val blocked = router.checkHealth(config, null) as RelayHealthResult.Failure
+        assertEquals("RESTART", blocked.error.userMessage)
+        assertTrue(router.checkHealth(config.copy(maxContextTokensBudget = 1024), null) is RelayHealthResult.Reachable)
+        assertEquals(mapOf(digest to 2048), marker.values)
+        assertEquals(0, session.loaded)
+    }
+
+    @Test fun healthReportsInsufficientMemoryOrMissingFileWithoutOpeningEngine() = runBlocking {
+        val marker = Marker()
+        var resolutions = 0
+        val local = OnDeviceBackend(null, { id -> resolutions++; if (id == digest) File("/example") else null },
+            { listOf(digest) }, PhoneFit { _, _ -> false }, { 2048 }, marker,
+            { error("health must not bind the service") }, { it.name })
+        suspend fun reason(id: String) = (local.checkHealth(config.copy(modelId = id), null) as RelayHealthResult.Failure).error.userMessage
+        assertEquals("NO_MEMORY", reason(config.modelId))
+        assertEquals("NOT_INSTALLED", reason("gguf:" + "a".repeat(64)))
+        assertEquals("NOT_INSTALLED", reason("gguf:../../example"))
+        assertEquals(2, resolutions)
+        assertTrue(marker.values.isEmpty())
+    }
+
+    @Test fun healthWhileLoadIsInFlightReportsBusyNotAnOldCrash() = runBlocking {
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val session = object : EngineSession by Session() {
+            override suspend fun load(path: String, context: Int) { entered.complete(Unit); release.await() }
+        }
+        val marker = Marker()
+        val local = OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, _ -> true },
+            { 2048 }, marker, { session }, { it.name })
+        val send = async { local.sendChat(request, config, null) {} }
+        try {
+            kotlinx.coroutines.withTimeout(10_000) { entered.await() }
+            assertEquals("BUSY", (local.checkHealth(config, null) as RelayHealthResult.Failure).error.userMessage)
+        } finally { release.complete(Unit) }
+        assertTrue(send.await() is ChatDispatchResult.Success)
+        assertTrue(local.checkHealth(config, null) is RelayHealthResult.Reachable)
     }
     @Test fun oldTurnsRemovedButNewestQuestionAndSystemInstructionsNeverCut() = runBlocking {
         val session = Session()
