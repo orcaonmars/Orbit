@@ -63,4 +63,4 @@ Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshoo
 
 ## License
 
-[AGPL-3.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).
+[AGPL-3.0](LICENSE), with an added permission to include Google's on-device AI libraries (ML Kit, Gemini Nano), which are not open source. Made by [Orcaonmars](https://github.com/orcaonmars).

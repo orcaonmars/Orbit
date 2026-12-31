@@ -42,7 +42,8 @@ For a screen change, show before and after with demo data. Keep each pull
 request small and let Android verification finish. No signing or release step
 is needed.
 
-Contributions are accepted under [AGPL-3.0](LICENSE), the same license as Orbit.
+Contributions are accepted under [AGPL-3.0](LICENSE) with the additional permission at
+the top of that file, the same license as Orbit.
 
 A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
 The forms already label their reports. Unmarked titles are left for a maintainer.

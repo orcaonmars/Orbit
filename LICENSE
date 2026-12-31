@@ -1,5 +1,14 @@
 Copyright (c) 2026 Orcaonmars
 
+Additional permission under section 7 of the GNU Affero General Public License
+
+You may link or combine Orbit, or a work based on it, with Google's ML Kit and
+Gemini Nano on-device libraries (com.google.mlkit) and the Google Play services
+libraries they need (com.google.android.gms), and convey the result. Those
+libraries are not open source. They stay under their own terms and are not
+covered by this License, and the Corresponding Source need not include their
+source code. Everything else in the result stays under this License.
+
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 
