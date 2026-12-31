@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 internal data class PublicRepo(val id: String, val downloads: Long)
 internal data class CatalogFile(val ref: ModelFileRef, val quant: String?, val projector: Boolean) {
@@ -69,8 +70,8 @@ internal class HuggingFaceCatalog(
                 Regex("-[0-9]{5}-of-[0-9]{5}\\.gguf$", RegexOption.IGNORE_CASE).containsMatchIn(path)) return@mapNotNull null
             val hash = lfs["sha256"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val ref = try { ModelFileRef(repo, revision, path, bytes, hash) } catch (_: IllegalArgumentException) { return@mapNotNull null }
-            val name = path.substringAfterLast('/').uppercase()
-            val quant = Regex("(?:^|[-.])((?:I?Q[0-9]+(?:_[A-Z0-9]+)*)|BF16|F16|F32)\\.GGUF$").find(name)?.groupValues?.get(1)
+            val name = path.substringAfterLast('/').uppercase(Locale.ROOT)
+            val quant = knownQuant.find(name)?.groupValues?.get(1)
             CatalogFile(ref, quant, name.startsWith("MMPROJ") || name.startsWith("MMPROJECTOR"))
         }.distinctBy { it.ref.path }.sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
         return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices)
@@ -78,6 +79,12 @@ internal class HuggingFaceCatalog(
 
     companion object {
         private const val HOUR = 60 * 60 * 1000L
+        // Only recognized, exact precision suffixes. The file name is advisory until its header is read.
+        // Keep this list in sync with the phone model rating rule.
+        private val knownQuant = Regex("(?:^|[-.])(" +
+            "Q1_0|IQ1_[SM]|Q2_0|Q2_K|Q2_K_S|IQ2_(?:XXS|XS|S|M)|TQ[12]_0|" +
+            "Q3_K_[SML]|IQ3_(?:XXS|XS|S|M)|Q4_[01]|Q4_K_[SM]|IQ4_(?:NL|XS)|" +
+            "Q5_[01]|Q5_K_[SM]|Q6_K|Q8_0|FP?16|BF16|FP?32)\\.GGUF$")
         private fun validRepo(id: String) = id.length <= 257 && id.split('/').let {
             it.size == 2 && it.all { s -> s.matches(Regex("[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}")) && ".." !in s }
         }
