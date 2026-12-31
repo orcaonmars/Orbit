@@ -343,6 +343,10 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
         { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
         { file, line, note -> controller.commentLead(leadReview, file, line, note) },
         { task, note, output -> controller.sendBackLead(leadReview, task, note, output) })
+    controller.goalForm?.let { form ->
+        DeskGoalPanel(form, session, ready, hasRun = leadRun != null, dismiss = controller::closeGoal, openRun = controller::openLeadRun,
+            retry = { controller.rereadGoal(form) }) { start -> if (session === controller.draftSession) controller.startGoal(form, start) }
+    }
     val request = asking
     val requested = request?.step
     if (request != null && requested != null) DeskStepPanel(
@@ -358,6 +362,8 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
             if (creating) controller.useTextFleet()
             creating = !creating
         }
+        if (controller.canStartGoal && !creating) OrbitButton(uiResources.getString(R.string.fleet_goal_new), controller::openGoal,
+            Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary, enabled = ready)
     }
     val leadCard: @Composable (DeskLeadRun) -> Unit = { run ->
         DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
@@ -467,7 +473,7 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
         DeskPanes(list = {
             LazyColumn(state = list, contentPadding = PaddingValues(space.m), verticalArrangement = Arrangement.spacedBy(space.s)) {
                 item(key = "navigation") { DeskNavigation(controller) }
-                item(key = "overview") { overview() }
+                item(key = "overview") { Column(verticalArrangement = Arrangement.spacedBy(space.m)) { overview() } }
                 if (leadRun != null) item(key = "lead") {
                     DeskPaneRow(!creating && shown == null, ready, { creating = false; picked = leadRun.id }) {
                         Text(uiResources.getString(R.string.fleet_lead_title), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
@@ -500,7 +506,7 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
     }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
-        item(key = "overview") { overview() }
+        item(key = "overview") { Column(verticalArrangement = Arrangement.spacedBy(space.m)) { overview() } }
         item(key = "task-alerts") { DesktopAlertControls() }
         if (leadRun != null) item(key = "lead") { leadCard(leadRun) }
         if (creating) item(key = "new-task") { newTask() }

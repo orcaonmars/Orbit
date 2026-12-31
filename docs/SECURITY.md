@@ -15,6 +15,11 @@ or file change needs a complete, unchanged preview. Risky commands require a sec
 Fleet guidance and replies do not approve actions. When an agent program on the PC asks for permission,
 the phone can approve only a request it shows in full, and only that one. Every command needs a second yes. You can revoke a phone from the PC.
 
+A Fleet goal started on the phone names the project, models and cap that were on screen. The PC refuses it when any of
+them changed. Deleting the copies of a finished run needs its own yes for that exact list. The new plan waits for approval,
+and Orbit never sends a goal twice on its own. Speech for a goal becomes text through the phone’s own recognizer; the
+audio doesn’t go to the PC.
+
 ## Chat sync with your PC
 
 Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats go straight to the paired PC over the same encrypted
