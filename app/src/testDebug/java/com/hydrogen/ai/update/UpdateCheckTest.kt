@@ -225,6 +225,8 @@ class UpdateCheckTest {
         assertEquals(
             setOf(
                 "ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC",
+                // Android 14+ requires this normal install-time permission for the user-started, visible lecture recorder.
+                "FOREGROUND_SERVICE_MICROPHONE",
                 "POST_NOTIFICATIONS", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "RECORD_AUDIO",
                 // WorkManager, for scheduled prompts: finish a run, and keep the times after a restart.
                 "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED",

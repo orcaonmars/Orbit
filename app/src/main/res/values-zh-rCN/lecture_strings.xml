@@ -29,7 +29,7 @@
     <string name="lecture_history_count">已保存的录音（%1$d）</string>
     <string name="lecture_empty_title">暂无录音</string>
     <string name="lecture_empty_body">课堂录音将显示在这里。</string>
-    <string name="lecture_saved_status">%1$s · %2$s</string>
+    <string name="lecture_saved_status">%1$s，%2$s</string>
     <string name="lecture_status_recording">正在录音</string>
     <string name="lecture_status_ready">等待转写</string>
     <string name="lecture_status_interrupted">已中断</string>

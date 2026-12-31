@@ -29,7 +29,7 @@
     <string name="lecture_history_count">Saved recordings (%1$d)</string>
     <string name="lecture_empty_title">No recordings yet</string>
     <string name="lecture_empty_body">Your class recordings will appear here.</string>
-    <string name="lecture_saved_status">%1$s · %2$s</string>
+    <string name="lecture_saved_status">%1$s, %2$s</string>
     <string name="lecture_status_recording">Recording</string>
     <string name="lecture_status_ready">Ready to transcribe</string>
     <string name="lecture_status_interrupted">Interrupted</string>

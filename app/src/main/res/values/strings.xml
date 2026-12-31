@@ -2134,8 +2134,12 @@
     <string name="privacy_card_profile_local">Your personal profile, saved only on this phone.</string>
     <string name="privacy_card_drafts">Unsent drafts in normal chats are saved on this phone. Temporary drafts are not. Exports leave drafts out.</string>
     <string name="privacy_card_keys">API keys are encrypted with the Android Keystore and are never shown again after you save them.</string>
-    <string name="privacy_card_mic_visible">Dictation and voice chat use the microphone only while the recording bar or voice chat is on screen. A lecture recording you start can continue in the background with a recording notification and Stop action.</string>
-    <string name="privacy_card_mic_recognizer">Your phone\'s speech recognizer turns what you say into text, on the phone when it can. Orbit never saves the audio from dictation. Lecture audio, transcripts and study notes stay on this phone, are processed offline, and can be deleted in Lectures. The speech model downloads only when you ask.</string>
+    <string name="privacy_card_mic_visible">Dictation and voice chat use the microphone only while the recording bar or voice chat is on screen.</string>
+    <string name="privacy_card_mic_recognizer">Your phone\'s speech recognizer turns what you say into text, on the phone when it can.</string>
+    <string name="privacy_card_mic_dictation_audio">Orbit never saves the audio from dictation.</string>
+    <string name="privacy_card_mic_lecture_visible">A lecture you start can continue in the background with a recording notification and Stop action.</string>
+    <string name="privacy_card_mic_lecture_local">Lecture audio, transcripts and study notes stay on this phone, are processed offline and can be deleted in Lectures.</string>
+    <string name="privacy_card_mic_lecture_model">The speech model downloads only when you ask.</string>
     <string name="privacy_card_mic_draft">Dictated words stay in the message box until you send them.</string>
     <string name="privacy_card_pc_none">No PC is paired, so Orbit doesn\'t talk to any computer.</string>
     <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.</string>

@@ -168,7 +168,7 @@ class BrandMarkTest {
         assertEquals(mapOf(
             "UpdateNotification.kt" to 1, "ReplyKeepAliveService.kt" to 1, "PromptWorker.kt" to 1,
             "DesktopAlertNotifications.kt" to 2, "DesktopAlertService.kt" to 1, "DesktopFollowService.kt" to 1,
-            "PhoneDownloadWorker.kt" to 1
+            "PhoneDownloadWorker.kt" to 1, "LectureRecording.kt" to 1
         ), sources.groupingBy { it.first }.eachCount())
         for ((file, line) in sources) assertTrue("$file: $line", "R.drawable.ic_orbit_glyph" in line)
     }

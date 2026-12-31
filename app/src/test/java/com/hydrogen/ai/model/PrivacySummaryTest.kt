@@ -179,7 +179,11 @@ class PrivacySummaryTest {
         assertTrue(mic.any { it.contains("only while the recording bar or voice chat is on screen") })
         assertTrue(mic.any { it.contains("never saves the audio") })
         assertTrue(mic.any { it.contains("recording notification and Stop action") })
-        assertTrue(mic.any { it.contains("never saves the audio from dictation") && it.contains("processed offline") && it.contains("can be deleted") })
+        assertTrue(mic.any { it.contains("never saves the audio from dictation") })
+        assertTrue(mic.any { it.contains("Lecture audio, transcripts and study notes stay on this phone") &&
+            it.contains("processed offline") && it.contains("can be deleted in Lectures") })
+        assertTrue(mic.any { it == "The speech model downloads only when you ask." })
+        assertTrue(mic.all { it.length <= 120 })
     }
 
     @Test

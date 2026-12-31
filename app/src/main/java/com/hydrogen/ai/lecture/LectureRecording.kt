@@ -239,7 +239,7 @@ class LectureRecorderService : Service() {
         val open = PendingIntent.getActivity(this, 2, Intent(this, LectureActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, LectureRecording.CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
             .setContentTitle(getString(R.string.lecture_recording_notification_title))
             .setContentText(getString(R.string.lecture_recording_notification_body))
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
