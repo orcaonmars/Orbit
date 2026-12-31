@@ -12,7 +12,10 @@ internal object TinyPhoneWeights {
         fun float(f: Float) = int(f.toRawBits())
         fun string(s: String) { val bytes = s.toByteArray(); long(bytes.size.toLong()); out.write(bytes) }
     }
-    fun write(file: File) {
+    fun write(file: File) = write(file, finite = false)
+    fun writeFirstAnswer(file: File) = write(file, finite = true)
+
+    private fun write(file: File, finite: Boolean) {
         val kv = ByteArrayOutputStream()
         val keys = LE(kv)
         var keyCount = 0
@@ -52,6 +55,10 @@ internal object TinyPhoneWeights {
             repeat(dims.fold(1, Int::times)) { i ->
                 data.float(when {
                     dims.size == 1 -> 1f
+                    // Only this second fixture changes the "a" embedding to axis 1; that axis selects EOS.
+                    // The existing interruption fixture always remains on axis 0 and keeps emitting "a".
+                    finite && name == "token_embd.weight" && i / 8 == 3 -> if (i % 8 == 1) 1f else 0f
+                    finite && name == "output.weight" && i == 2 * 8 + 1 -> 32f
                     name == "token_embd.weight" && i % 8 == 0 -> 1f
                     name == "output.weight" && i == 24 -> 32f
                     else -> 0f

@@ -407,7 +407,7 @@ internal class DeskController(
         try {
             fleetItems = fleet()
             fleetAnswered = true
-            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
+            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true, info?.fleetLeadProgramReview == true) else null
             if (lead?.canReview != true || lead?.id != leadReview?.run) leadReview = null
             settleGoal()
         } catch (refusal: DeskRefusal) {

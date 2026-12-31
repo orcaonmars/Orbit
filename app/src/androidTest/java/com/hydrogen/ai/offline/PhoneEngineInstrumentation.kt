@@ -115,6 +115,9 @@ class PhoneEngineInstrumentation : Instrumentation() {
                 val six = StringBuilder()
                 session.generate("hello", 6) { six.append(it) }
                 check(six.toString().trim() == "aaaaaa")
+                val measured = StringBuilder()
+                val elapsed = session.generateWithTiming("hello", 6) { measured.append(it) }
+                check(measured.toString().trim() == "aaaaaa" && elapsed != null && elapsed > 0L)
                 var cancelled = false
                 var sawChunk = false
                 try {
@@ -139,6 +142,10 @@ class PhoneEngineInstrumentation : Instrumentation() {
         check(installed.createNewFile())
         try {
             file.copyTo(installed, overwrite = true)
+            com.hydrogen.ai.model.offline.ModelStore(ctx.filesDir).put(
+                com.hydrogen.ai.model.offline.InstalledModel("", "tiny-engine.gguf", hash,
+                    installed.length(), "Test fixture", "F32", 5_000)
+            )
             val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$hash")
             val question = ChatMessage("q", "c", MessageRole.USER, "Hello", 1)
             val request = ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(), completionTokenBudget = 4)

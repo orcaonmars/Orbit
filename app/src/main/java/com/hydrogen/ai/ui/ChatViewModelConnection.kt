@@ -77,7 +77,7 @@ fun ChatViewModel.saveRelaySettings(
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> HydrogenDefaults.PRIMARY_MODEL_ID
         ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_DEFAULT_MODEL
         ProviderRoute.ANTHROPIC_MESSAGES -> "claude-opus-5-5"
-        ProviderRoute.LOCAL_OFFLINE -> HydrogenDefaults.PRIMARY_MODEL_ID
+        ProviderRoute.LOCAL_OFFLINE -> ""
     }
     val previous = _uiState.value.relayConfig
     // Keys are looked up by service/origin; switching retains each provider's own key.
@@ -360,7 +360,7 @@ internal fun isLocalRelay(config: RelayConfig): Boolean =
 
 /** True when a token is set, or the route is a local relay that does not need one. Never true for remote hosts without a token. */
 internal fun credentialReady(config: RelayConfig, hasToken: Boolean): Boolean =
-    hasToken || isLocalRelay(config)
+    hasToken || isLocalRelay(config) || (config.route == ProviderRoute.LOCAL_OFFLINE && config.isConfigured)
 
 internal fun buildBaselineReadiness(
     config: RelayConfig,
@@ -370,7 +370,7 @@ internal fun buildBaselineReadiness(
     val configured = config.isConfigured && credentialReady(config, hasToken)
     val detail = when (config.route) {
         ProviderRoute.LOCAL_OFFLINE ->
-            "The on-device model isn't installed yet. Pick another way to run your AI."
+            if (configured) "" else "The on-device model isn't installed yet. Pick another way to run your AI."
         ProviderRoute.ANTHROPIC_MESSAGES -> when {
             !hasToken -> "Add your Anthropic-compatible API key to start chatting."
             else -> "Set to ${config.modelId} with the Anthropic format. Not tested yet."

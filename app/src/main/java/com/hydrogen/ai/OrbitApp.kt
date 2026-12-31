@@ -26,6 +26,13 @@ class OrbitApp : Application(), Configuration.Provider {
     /** Shared by the settings page and the background run, so both see the same list. */
     internal val scheduledPrompts: ScheduledPrompts by lazy { openSchedule(this) }
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
+
+    internal val chatVisible = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private var chatWindows = 0
+    internal fun chatWindow(started: Boolean) {
+        chatWindows = (chatWindows + if (started) 1 else -1).coerceAtLeast(0)
+        chatVisible.value = chatWindows > 0
+    }
 }
 
 /** For an activity or service: the same profile as the running application, even if another one was chosen since. */

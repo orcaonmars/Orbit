@@ -8,4 +8,12 @@
     <string name="offline_no_memory">可用内存不足。请关闭其他应用或选择较小的模型文件。</string>
     <string name="offline_busy">手机模型正在回复。请等待回复结束，或先将其停止。</string>
     <string name="offline_storage">无法保存模型加载状态。请检查可用存储空间后再试。</string>
+    <string name="offline_picker_file">在此手机上运行 · %1$s</string>
+    <string name="offline_picker_privacy">此聊天在手机上运行。Orbit 不会将这些消息发送给在线服务。</string>
+    <string name="offline_picker_model">在此手机上运行</string>
+    <string name="offline_remove_title">从手机移除 %1$s？</string>
+    <string name="offline_remove_confirm">移除模型</string>
+    <string name="offline_remove_notice">这会删除手机上的模型副本，保留聊天记录和导入时的原始文件。Orbit 不会切换到在线服务。</string>
+    <string name="offline_remove_changed">已安装的模型发生了变化。请重新选择要移除的模型。</string>
+    <string name="offline_remove_failed">无法移除模型。请检查存储空间后重试。</string>
 </resources>

@@ -203,6 +203,7 @@ internal fun ChatScaffold(
     onOpenChat: ((String) -> Unit)? = null,
     onTryPhotos: () -> Unit,
     onOpenDesktop: () -> Unit,
+    onOpenPrivacy: (() -> Unit)? = null,
     onHidePairing: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onSwitchModel: () -> Unit,
@@ -327,7 +328,9 @@ internal fun ChatScaffold(
                     ) {
                         TopBarModel(
                             // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
-                            name = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
+                            name = if (state.readiness.configured && state.relayConfig.route == com.hydrogen.ai.model.ProviderRoute.LOCAL_OFFLINE)
+                                offlinePickerName(state.relayConfig.modelId)
+                            else if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
                             else uiResources.getString(R.string.top_bar_choose_model),
                             readiness = state.readiness,
                             modifier = Modifier.weight(1f, fill = false)
@@ -489,6 +492,7 @@ internal fun ChatScaffold(
             onSetupProvider = onSetupProvider,
             onTryPhotos = onTryPhotos,
             onOpenDesktop = onOpenDesktop,
+            onOpenPrivacy = onOpenPrivacy,
             onHidePairing = onHidePairing,
             onRetryMessage = onRetryMessage,
             onContinueMessage = onContinueMessage,
@@ -537,6 +541,7 @@ internal fun ChatBodyContent(
     onSetupProvider: (ProviderPreset) -> Unit,
     onTryPhotos: () -> Unit = {},
     onOpenDesktop: () -> Unit,
+    onOpenPrivacy: (() -> Unit)? = null,
     onHidePairing: (() -> Unit)? = null,
     onRetryMessage: (String) -> Unit,
     onContinueMessage: (String) -> Unit,
@@ -994,6 +999,7 @@ internal fun ChatBodyContent(
                         onSetupProvider = onSetupProvider,
                         onTryPhotos = onTryPhotos,
                         onOpenDesktop = onOpenDesktop,
+                        onOpenPrivacy = onOpenPrivacy,
                         onUsePrompt = { onDraftChange(PromptLibrary.insertIntoDraft(state.draftText, it)) },
                         systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
                         temporary = state.isTemporaryChat,

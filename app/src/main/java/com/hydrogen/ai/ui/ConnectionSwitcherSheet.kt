@@ -99,7 +99,9 @@ fun ConnectionSwitcherSheet(
     onPin: (SavedConnection) -> Unit,
     onHide: (SavedConnection) -> Unit,
     onOpenSettings: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    phoneMatches: (String) -> Int = { 0 },
+    phoneModels: @Composable (String) -> Unit = {}
 ) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
@@ -161,8 +163,9 @@ fun ConnectionSwitcherSheet(
                     )
                 }
             }
-            SwitcherStatus(loading, problem, connections.isEmpty(), onRetry)
-            if (searchable.size > 5 || query.isNotEmpty()) {
+            if (chosen == null) phoneModels(query)
+            SwitcherStatus(loading, problem, connections.isEmpty() && phoneMatches("") == 0, onRetry)
+            if (searchable.size + (if (chosen == null) phoneMatches("") else 0) > 5 || query.isNotEmpty()) {
                 Spacer(Modifier.height(space.s))
                 OrbitSearchField(
                     value = query,
@@ -171,7 +174,8 @@ fun ConnectionSwitcherSheet(
                     clearDescription = stringResource(R.string.switcher_clear_search)
                 )
             }
-            if (searchable.isNotEmpty() && matches.isEmpty()) {
+            if ((searchable.isNotEmpty() || (chosen == null && phoneMatches("") > 0)) && matches.isEmpty() &&
+                (chosen != null || phoneMatches(query) == 0)) {
                 Text(
                     stringResource(R.string.switcher_no_matches),
                     style = MaterialTheme.typography.bodyMedium,

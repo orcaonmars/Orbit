@@ -343,7 +343,10 @@ internal class DeskClient(
     }
 
     /** The Fleet lead's current run, or null when there is none this phone may see. */
-    suspend fun leadRun(picks: Boolean) = request("fleet.lead.get") { if (picks) put("picks", true) }.leadRun()
+    suspend fun leadRun(picks: Boolean, programs: Boolean = false) = request("fleet.lead.get") {
+        if (picks) put("picks", true)
+        if (picks && programs) put("programReview", true)
+    }.leadRun(programs && picks)
 
     /** The shared projects a goal can start in. Only for a PC that says it takes one. */
     suspend fun goalOffer() = request("fleet.lead.projects").goalOffer()
@@ -370,6 +373,7 @@ internal class DeskClient(
         leadRequest(run) {
             put("action", action.wire)
             if (action.decides) put("revision", checkNotNull(run.revision))
+            if (action.decides && run.programs) put("programReview", true)
             // Says this approval was given with every task’s model on screen.
             if (action == DeskLeadAction.Approve && run.models.isNotEmpty()) put("picks", true)
             if (note.isNotBlank()) put("note", note.trim())

@@ -47,6 +47,7 @@ internal class DeskTestPeer : AutoCloseable {
         cutReply: Boolean = false,
         /** Optional unknown availability field for authenticated hello compatibility tests. */
         fixtureLeadTimelineAvailability: JsonElement? = null,
+        programReview: Boolean = false,
         scenario: DeskEndpoint.() -> Unit = {}
     ) {
         server.soTimeout = 20_000
@@ -105,7 +106,8 @@ internal class DeskTestPeer : AutoCloseable {
                     val decide = if (fleetDecide) ""","fleetDecide":true""" else ""
                     val chats = if (chatSync) ""","chatSync":true""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
-                    val result = """{"protocol":1$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
+                    val programs = if (programReview) ""","fleetLeadProgramReview":true""" else ""
+                    val result = """{"protocol":1$programs$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
                     if (fixtureLeadTimelineAvailability == null) endpoint.reply(result)
                     else endpoint.reply(JsonObject(Json.parseToJsonElement(result).jsonObject +
                         ("fleetLeadTimeline" to fixtureLeadTimelineAvailability)))

@@ -24,7 +24,8 @@ data class PrivacyFacts(
     /** A folder for online backups is set up. */
     val onlineBackup: Boolean = false,
     /** At least one scheduled prompt is on. */
-    val scheduledPrompts: Boolean = false
+    val scheduledPrompts: Boolean = false,
+    val onDeviceModelChosen: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -76,6 +77,7 @@ object PrivacySummary {
         }
 
     private fun messageLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
+        if (facts.route == ProviderRoute.LOCAL_OFFLINE && facts.onDeviceModelChosen) return listOf(text(ON_DEVICE_CHAT))
         val host = hostOf(facts.endpointUrl)
         val destination = destinationOf(facts.route, facts.endpointUrl)
         val first = when (destination) {

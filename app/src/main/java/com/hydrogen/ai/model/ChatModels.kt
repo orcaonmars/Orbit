@@ -22,7 +22,7 @@ object HydrogenDefaults {
 enum class ProviderRoute(val displayName: String) {
     GEMINI_HYDROGEN_RELAY("OpenAI-compatible server"),
     GOOGLE_AI_STUDIO_DIRECT("Google AI Studio (BYOK)"),
-    LOCAL_OFFLINE("Local Offline Model (Not Installed)"),
+    LOCAL_OFFLINE("On this phone"),
     /** Anthropic's Messages API format: Anthropic itself, or another service that speaks the same format. */
     ANTHROPIC_MESSAGES("Anthropic Messages API")
 }

@@ -16,6 +16,40 @@ import org.junit.Test
 class DeskLeadHelloCompatibilityTest {
     private class Done : Exception()
 
+    @Test fun newPhoneOffersOnlyPlanApprovalForASeparatelyBilledProgram() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true, programReview = true) {
+                        val get = read("fleet.lead.get")
+                        assertEquals(setOf("id", "type", "picks", "programReview"), get.keys)
+                        assertEquals(JsonPrimitive(true), get["programReview"])
+                        reply(PROGRAM_PLAN_REPLY)
+                        val approve = read("fleet.lead.act")
+                        assertEquals(setOf("id", "type", "run", "action", "revision", "picks", "programReview"), approve.keys)
+                        assertEquals("approve", approve.string("action"))
+                        assertEquals("plan-1", approve.string("revision"))
+                        assertEquals(JsonPrimitive(true), approve["programReview"])
+                        reply()
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    val client = DeskClient()
+                    try {
+                        client.run(peer.target, identity, peer.offer, { error("Unexpected event") }) { info ->
+                            val run = checkNotNull(client.leadRun(info.fleetLeadPicks, info.fleetLeadProgramReview))
+                            assertEquals("Local tool", run.tasks.first().program)
+                            client.actOnLead(run, DeskLeadAction.Approve)
+                            throw Done()
+                        }
+                    } catch (_: Done) { }
+                }
+                host.await()
+            }
+        }
+    }
+
     @Test fun ignoresUnknownLeadAvailabilityInTheAuthenticatedHello() = runBlocking {
         val variants = listOf(null, JsonNull, JsonPrimitive(true), buildJsonObject { put("version", 2) })
         for (availability in variants) withTimeout(12_000) {
