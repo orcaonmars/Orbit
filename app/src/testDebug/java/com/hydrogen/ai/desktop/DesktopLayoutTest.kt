@@ -572,6 +572,22 @@ class DesktopLayoutTest {
         fits("无费用")
     }
 
+    @Test fun programPlanSeparatesPlanApprovalFromTheChargeOnThePc() {
+        val run = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(
+            PROGRAM_PLAN_REPLY.replace("\"capUsd\":2,\"spentUsd\":0.01,", "")
+        ).leadRun(programReview = true))
+        val actions = mutableListOf<DeskLeadAction>()
+        show { DeskLeadCard(run, "session", true) { action, _, _ -> actions.add(action) } }
+        fits("Installed program: Local tool")
+        fits("Done when: Column exists")
+        compose.onNodeWithText("No cost").assertDoesNotExist()
+        compose.onNodeWithText("Approve and start").assertDoesNotExist()
+        compose.onNodeWithText("each start still needs confirmation on the PC.", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        press("Approve plan")
+        compose.runOnIdle { assertEquals(listOf(DeskLeadAction.Approve), actions) }
+    }
+
     @Test fun leadPlanShowsAndChangesEachTasksModel() {
         fun picks(change: (String) -> String = { it }) =
             checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
