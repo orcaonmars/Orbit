@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,9 +125,17 @@ internal fun HuggingFaceBrowser(
                     stringResource(R.string.hub_browser_search), stringResource(R.string.ui_clear_search))
                 if (link != null) {
                     // Sharing or pasting a link is not consent to contact a server.
-                    Text(link.repo, style = OrbitTheme.type.titleSmall)
-                    link.file?.let { Text(it, style = OrbitTheme.type.bodySmall) }
-                    OrbitButton(stringResource(R.string.hub_browser_review), { review(link.repo) }, Modifier.fillMaxWidth())
+                    key(link) {
+                        Column(
+                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(space.m)
+                        ) {
+                            Text(link.repo, style = OrbitTheme.type.titleSmall)
+                            link.file?.let { Text(it, style = OrbitTheme.type.bodySmall) }
+                        }
+                    }
+                    OrbitButton(stringResource(R.string.hub_browser_review), { review(link.repo) },
+                        Modifier.fillMaxWidth().padding(bottom = space.s))
                 } else if (looksLikeLink(query)) {
                     OrbitProblem(stringResource(R.string.hub_browser_link_error))
                 } else if (query.length > 120) {

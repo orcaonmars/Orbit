@@ -1,13 +1,23 @@
 package com.hydrogen.ai.ui
 
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.hydrogen.ai.model.offline.FitVerdict
 import com.hydrogen.ai.model.offline.HubModelLink
 import com.hydrogen.ai.model.offline.PhoneModelRating
@@ -61,6 +71,30 @@ class HubLinkReviewTest {
         compose.onNodeWithText("Review files on Hugging Face").performClick()
         waitFor("Usual pick")
         assertEquals(HubModelLink.parse(link), opened.get())
+        assertEquals(0, queries.get())
+        assertNull(samples.download)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h400dp-xhdpi")
+    fun aLongSharedPathCanBeReviewedOnAShortScreen() {
+        val file = "snapshots/portable-multilingual-checkpoints/".repeat(22) + samples.usual.filename
+        val url = "https://hf.co/${samples.repo}/blob/main/$file"
+        show(url)
+        val review = compose.onNodeWithText("Review files on Hugging Face")
+        review.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val bounds = review.getUnclippedBoundsInRoot()
+        assertEquals(bounds.height, review.getBoundsInRoot().height)
+        val details = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(file)))
+        val vertical = details.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue(vertical.maxValue() > 0f)
+        details.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, vertical.maxValue()) }
+        assertTrue(compose.onNodeWithText(file).getUnclippedBoundsInRoot().bottom <= bounds.top)
+        assertEquals(bounds, review.getUnclippedBoundsInRoot())
+        assertNull(opened.get())
+        review.performClick()
+        waitFor("Usual pick")
+        assertEquals(HubModelLink.parse(url), opened.get())
         assertEquals(0, queries.get())
         assertNull(samples.download)
     }
