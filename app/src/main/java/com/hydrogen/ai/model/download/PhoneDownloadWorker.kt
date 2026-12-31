@@ -106,9 +106,9 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
         val digest = inputData.getString("sha256")?.takeIf { it.matches(Regex("[a-f0-9]{64}")) } ?: return
         if (inputData.getString("profile") != applicationContext.profile) return
         val osReason = if (Build.VERSION.SDK_INT >= 31) stopReason else WorkInfo.STOP_REASON_UNKNOWN
-        // WorkManager may call this on its main thread. Use its worker executor for receipt I/O.
+        // WorkManager may call this on its main thread. Use its configured worker pool for receipt I/O.
         try {
-            backgroundExecutor.execute {
+            WorkManager.getInstance(applicationContext).configuration.executor.execute {
                 synchronized(noticeLock) {
                     val previous = receipts.reason(digest, id)
                     val reason = PhoneDownloadStatus.interruption(osReason, previous)
@@ -119,6 +119,8 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             }
         } catch (_: RejectedExecutionException) {
             // WorkManager still retains the state and reported OS stop reason.
+        } catch (_: IllegalStateException) {
+            // The process may be shutting down; the durable WorkInfo is authoritative on reopen.
         }
     }
 
@@ -127,8 +129,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
         val manager = ctx.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.model_transfer_channel),
             NotificationManager.IMPORTANCE_LOW))
-        val notice = Notification.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_orbit_glyph).setContentTitle(ctx.getString(R.string.model_transfer_notice))
+        val notice = noticeBuilder(ctx).setContentTitle(ctx.getString(R.string.model_transfer_notice))
             .setContentText(ref.path.substringAfterLast('/')).setOnlyAlertOnce(true).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).build()
         val noticeId = (id.hashCode() and 0x3fffffff) + 1
@@ -150,6 +151,8 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
         private const val DIGEST_TAG = "orbit-model-digest:"
         private const val PROFILE_TAG = "orbit-model-profile:"
         private fun noticeTag(id: UUID) = "orbit-model-download-status-$id"
+        private fun noticeBuilder(context: Context) = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
         private fun safeName(path: String?) = path?.substringAfterLast('/')
             ?.takeIf { it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,127}")) && it.endsWith(".gguf", true) }
 
@@ -170,8 +173,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
                 manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.model_transfer_channel),
                     NotificationManager.IMPORTANCE_LOW))
                 if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
-                manager.notify(noticeTag(id), 1, Notification.Builder(context, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_orbit_glyph).setContentTitle(context.getString(R.string.model_transfer_channel))
+                manager.notify(noticeTag(id), 1, noticeBuilder(context).setContentTitle(context.getString(R.string.model_transfer_channel))
                     .setContentText(context.getString(reason.message)).setSubText(name)
                     .setStyle(Notification.BigTextStyle().bigText(context.getString(reason.message)))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setOngoing(false).build())

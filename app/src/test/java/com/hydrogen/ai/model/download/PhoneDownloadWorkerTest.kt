@@ -8,10 +8,13 @@ import android.net.ConnectivityManager
 import com.hydrogen.ai.R
 import androidx.work.WorkInfo
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
 import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
+import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
 import java.security.MessageDigest
@@ -45,6 +48,11 @@ class PhoneDownloadWorkerTest {
             it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
                 context.getString(R.string.model_transfer_metadata) && it.flags and Notification.FLAG_ONGOING_EVENT == 0
         })
+        val notice = shadowOf(manager).allNotifications.first {
+            it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
+                context.getString(R.string.model_transfer_metadata)
+        }
+        assertEquals(R.drawable.ic_orbit_glyph, notice.smallIcon.resId)
     }
 
     @Test fun deniedNotificationsDoNotLoseTheDurableFailureReason() {
@@ -83,6 +91,8 @@ class PhoneDownloadWorkerTest {
     @Test fun constraintStopLeavesPartialAndLateEntryCannotEraseTheReason() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder()
+            .setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build())
         val request = PhoneDownloadWorker.request(ref, "main")
         val worker = TestWorkerBuilder<PhoneDownloadWorker>(context, Executor { it.run() },
             inputData = request.workSpec.input).build()
