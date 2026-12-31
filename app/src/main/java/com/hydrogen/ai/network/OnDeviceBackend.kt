@@ -5,6 +5,7 @@ import android.content.Context
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.RelayConfig
 import java.io.File
 import java.io.IOException
@@ -106,6 +107,7 @@ internal class OnDeviceBackend(
             return@withContext ChatDispatchResult.Failure(error(PhoneIssue.TEXT_ONLY))
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
+        var fileUse: java.io.Closeable? = null
         try {
             if (id == "nano") {
                 // The system model times its actual generation, just as the first-run answer does.
@@ -119,6 +121,7 @@ internal class OnDeviceBackend(
                 return@withContext result
             }
             val (digest, file, context) = checkGguf(config)
+            fileUse = PhoneModelFileUse.claim(digest) ?: throw PhoneFailure(PhoneIssue.BUSY)
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
                 // Synchronous before crossing process boundaries. Uncertain load results keep the marker.
@@ -142,8 +145,7 @@ internal class OnDeviceBackend(
                 marker.clear(digest)
                 val prompt = OfflinePrompt.prepare(engine, request.messages, context, limit)
                 val full = StringBuilder()
-                val started = now()
-                engine.generate(prompt, limit) { part ->
+                val elapsed = engine.generateWithTiming(prompt, limit) { part ->
                     if (full.length.toLong() + part.length > 1_000_000L) throw PhoneFailure(PhoneIssue.TOO_LONG)
                     if (part.isNotEmpty()) {
                         full.append(part)
@@ -153,7 +155,7 @@ internal class OnDeviceBackend(
                 }
                 if (full.isEmpty()) throw PhoneFailure(PhoneIssue.FORMAT)
                 val text = full.toString()
-                saveSpeed(id, text, now() - started, onSaved)
+                elapsed?.let { saveSpeed(id, text, it, onSaved) }
                 ChatDispatchResult.Success(text, id, wasStreamed = true)
             }
         } catch (stopped: CancellationException) {
@@ -167,7 +169,7 @@ internal class OnDeviceBackend(
             ChatDispatchResult.Failure(error(failure.issue), unsafeToRepeat = emitted)
         } catch (_: IOException) {
             ChatDispatchResult.Failure(error(PhoneIssue.IO), unsafeToRepeat = emitted)
-        } finally { lock.unlock() }
+        } finally { fileUse?.close(); lock.unlock() }
     }
 
     private suspend fun saveSpeed(id: String, text: String, elapsed: Long, onSaved: (Double) -> Unit) {

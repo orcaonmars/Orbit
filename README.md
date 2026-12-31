@@ -21,30 +21,26 @@
   <a href="docs/screenshots/readme/hero-4-models.png"><img width="24%" alt="Choose a provider: Google Gemini, Anthropic, OpenAI, OpenRouter, Groq and Mistral" src="docs/screenshots/readme/hero-4-models.png"></a>
 </p>
 
-Orbit is a chat app for the AI models you choose. Use your own API key, a free Gemini key, or a model running on your PC. There is no Orbit account and no telemetry: chats are saved on your phone, and go only to the services you choose.
+Orbit is a chat app for the models you choose. Start with a free [Google Gemini key](https://aistudio.google.com/apikey), a free model on OpenRouter, or [LM Studio or Ollama on your PC](docs/OLLAMA.md). [Many other providers](docs/PROVIDERS.md) and your own server work too, and a made-up example runs before you set anything up. There is no Orbit account and no telemetry: chats stay on your phone and go only to the services you pick.
 
 ## Download
 
 On a phone with Android 8.0 or later, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest), then download and open the `.apk` file. To hear about updates, add Orbit to [Obtainium](docs/INSTALL.md#with-obtainium) instead. The [install guide](docs/INSTALL.md) helps if Android stops you.
 
-To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/Orbit` with the [GitHub CLI](https://cli.github.com). [Other checks](SECURITY.md#verify-a-download)
+To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/Orbit` with the [GitHub CLI](https://cli.github.com). Other checks are in [Security](SECURITY.md#verify-a-download).
 
 ## What it does
 
 - **Reads 200 screenshots in one message.** Tap **photo 37** in the answer to open that exact photo and check it.
 - **Compares answers.** Ask up to four models in the same chat.
 - **Turns receipts into a table.** Check it against your photos, then save it as CSV.
-- **Steers your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start Fleet tasks, approve plans and review finished work.
+- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start tasks, approve plans and review finished work.
 - **Draws formulas and diagrams** on the phone, without internet.
 - **Brings your chats along** from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
 
 *The real app with fictional fares and a simulated reply. Waits are shortened.*
-
-## Start free
-
-Look at a made-up example first, without setting anything up. Then get a [Google Gemini key](https://aistudio.google.com/apikey) without a card, choose a free model on OpenRouter, or connect [LM Studio or Ollama on your PC](docs/OLLAMA.md). [Many other providers](docs/PROVIDERS.md) and your own server work too. Hosted services may charge for each request.
 
 ## Screenshots
 

@@ -40,6 +40,17 @@ class NanoChatBackendTest {
         assertTrue(fake.closed)
     }
 
+    @Test fun checksConsentAgainImmediatelyBeforeOpeningClient() = runBlocking {
+        var reads = 0
+        var opens = 0
+        val backend = NanoChatBackend(MutableStateFlow(true), { ++reads == 1 }, { opens++; Fake() }, Int::toString)
+        assertTrue(backend.checkHealth(config, null) is RelayHealthResult.Failure)
+        assertEquals(0, opens)
+        reads = 0
+        assertTrue(backend.sendChat(request, config, null) {} is ChatDispatchResult.Failure)
+        assertEquals(0, opens)
+    }
+
     @Test fun leavingTheForegroundCancelsGenerationAndClosesClient() = runBlocking {
         val visible = MutableStateFlow(true)
         val entered = CompletableDeferred<Unit>()

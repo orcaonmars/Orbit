@@ -85,6 +85,33 @@ class SendQueueTest {
         assertTrue(vm.uiState.value.isSending)
     }
 
+    @Test fun sendNowForARemovedMessageDoesNotStopTheCurrentReply() = runTest(dispatcher) {
+        val vm = started()
+        val removed = vm.queue("obsolete")
+        vm.removeQueued(removed)
+        vm.sendQueuedNow(removed)
+        advanceUntilIdle()
+        assertTrue("The active reply must still be running", vm.uiState.value.isSending)
+        assertTrue(vm.waiting().isEmpty())
+        answer()
+        assertEquals(listOf("first"), vm.asked())
+        assertEquals(MessageStatus.COMPLETED, vm.uiState.value.activeConversation!!.messages.last().status)
+    }
+
+    @Test fun sendNowForAnotherChatsRowCannotInterruptTheActiveReply() = runTest(dispatcher) {
+        val vm = started()
+        val queuedInA = vm.queue("wait in A")
+        vm.selectConversation("b")
+        advanceUntilIdle()
+        vm.sendQueuedNow(queuedInA)
+        advanceUntilIdle()
+        assertTrue("Changing chats must not grant a stale action control of the reply", vm.uiState.value.isSending)
+        assertEquals(listOf("wait in A"), vm.waiting())
+        answer()
+        assertEquals(listOf("first"), vm.asked())
+        assertEquals(listOf("wait in A"), vm.waiting())
+    }
+
     @Test fun editPutsItBackBeforeWhatIsWrittenAndRemoveDropsIt() = runTest(dispatcher) {
         val vm = started()
         val second = vm.queue("second"); val third = vm.queue("third")

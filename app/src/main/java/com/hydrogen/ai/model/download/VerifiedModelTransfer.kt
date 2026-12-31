@@ -1,0 +1,147 @@
+package com.hydrogen.ai.model.download
+
+import java.io.EOFException
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.security.MessageDigest
+
+/** The reference is pinned to the revision that supplied the LFS SHA-256 and file length. */
+internal data class ModelFileRef(val repo: String, val revision: String, val path: String, val size: Long, val sha256: String) {
+    init {
+        require(repo.split('/').let { it.size == 2 && it.all(::segment) })
+        require(path.length <= 512 && path.split('/').all(::segment) && path.endsWith(".gguf", true))
+        require(revision.matches(Regex("[a-f0-9]{40}")) && sha256.matches(Regex("[a-f0-9]{64}")))
+        require(size in 1..(Long.MAX_VALUE - DISK_MARGIN))
+    }
+    val url: URL get() = URL("https://huggingface.co/$repo/resolve/$revision/$path")
+
+    companion object {
+        private fun segment(s: String) = s.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,127}")) && !s.contains("..")
+    }
+}
+
+internal const val DISK_MARGIN = 1_000_000_000L
+internal class InvalidTransfer(message: String) : IOException(message)
+internal class NotEnoughDisk : IOException("Insufficient disk space")
+
+/** Caller owns a private directory. This class never indexes partial or unverified bytes. */
+internal class VerifiedModelTransfer(
+    private val directory: File,
+    private val space: (File) -> Long = File::getUsableSpace,
+    private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+) {
+    fun download(ref: ModelFileRef, active: () -> Unit = {}): File = synchronized(locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]) {
+        active()
+        Files.createDirectories(directory.toPath())
+        require(!Files.isSymbolicLink(directory.toPath()))
+        val part = File(directory, "${ref.sha256}.part")
+        val result = File(directory, "${ref.sha256}.gguf")
+        for (f in listOf(part, result)) if (Files.exists(f.toPath(), NOFOLLOW_LINKS) &&
+            !Files.isRegularFile(f.toPath(), NOFOLLOW_LINKS)) throw InvalidTransfer("Invalid transfer destination")
+        if (result.exists() && result.length() == ref.size && digest(result, active) == ref.sha256) return@synchronized result
+        if (result.exists()) Files.delete(result.toPath())
+        if (part.length() > ref.size) Files.delete(part.toPath())
+        fun checkSpace(written: Long) {
+            // Usable space already excludes the bytes held in the partial file.
+            if (space(directory) < (ref.size - written) + DISK_MARGIN) throw NotEnoughDisk()
+        }
+        if (part.length() < ref.size) {
+            val offset = part.length()
+            checkSpace(offset)
+            active()
+            val response = open(ref.url, offset)
+            try {
+                val append = when (val code = response.responseCode) {
+                    200 -> false // Origin ignored Range. Restart from byte zero.
+                    206 -> {
+                        val expected = "bytes $offset-${ref.size - 1}/${ref.size}"
+                        if (response.getHeaderField("Content-Range") != expected) throw InvalidTransfer("Unexpected byte range")
+                        true
+                    }
+                    408, 429, in 500..599 -> throw IOException("Temporary download failure")
+                    else -> throw InvalidTransfer("Download rejected: $code")
+                }
+                if (response.contentEncoding?.equals("identity", true) == false) throw InvalidTransfer("Unexpected encoding")
+                val start = if (append) offset else 0L
+                val length = response.getHeaderFieldLong("Content-Length", -1)
+                if (length != -1L && length != ref.size - start) throw InvalidTransfer("Unexpected transfer length")
+                response.inputStream.use { input ->
+                    java.io.FileOutputStream(part, append).use { output ->
+                        val buf = ByteArray(64 * 1024)
+                        var written = start
+                        var nextSpace = start
+                        while (true) {
+                            active()
+                            if (written >= nextSpace) { checkSpace(written); nextSpace = written + 1024 * 1024 }
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            if (n > ref.size - written) throw InvalidTransfer("Excess data")
+                            output.write(buf, 0, n); written += n
+                        }
+                        if (written != ref.size) throw EOFException("Incomplete transfer")
+                        output.fd.sync()
+                    }
+                }
+            } catch (bad: InvalidTransfer) {
+                Files.deleteIfExists(part.toPath())
+                throw bad
+            } finally { response.disconnect() }
+        }
+        if (digest(part, active) != ref.sha256) {
+            Files.delete(part.toPath())
+            throw InvalidTransfer("Downloaded file failed verification")
+        }
+        active()
+        Files.move(part.toPath(), result.toPath(), ATOMIC_MOVE)
+        result
+    }
+
+    /** Explicit discard only removes a resumable partial, never a finished model. */
+    fun discardPartial(ref: ModelFileRef) = synchronized(locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]) {
+        require(!Files.isSymbolicLink(directory.toPath()))
+        Files.deleteIfExists(File(directory, "${ref.sha256}.part").toPath())
+    }
+
+    private fun open(start: URL, offset: Long): HttpURLConnection {
+        var url = start
+        repeat(6) {
+            if (url.protocol != "https" || url.port !in listOf(-1, 443) || url.userInfo != null ||
+                !(url.host == "huggingface.co" || url.host.endsWith(".huggingface.co") || url.host.endsWith(".hf.co"))) {
+                throw InvalidTransfer("Untrusted download redirect")
+            }
+            val c = connect(url)
+            try {
+                c.instanceFollowRedirects = false
+                c.connectTimeout = 15_000; c.readTimeout = 30_000
+                c.setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
+                if (c.responseCode !in listOf(301, 302, 303, 307, 308)) return c
+                url = URL(url, c.getHeaderField("Location") ?: throw InvalidTransfer("Missing redirect"))
+            } catch (e: Exception) { c.disconnect(); throw e }
+            c.disconnect()
+        }
+        throw InvalidTransfer("Too many download redirects")
+    }
+
+    companion object {
+        private val locks = Array(32) { Any() }
+        internal fun digest(file: File, active: () -> Unit = {}): String {
+            val hash = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    active()
+                    val n = input.read(buf)
+                    if (n == -1) break
+                    hash.update(buf, 0, n)
+                }
+            }
+            return hash.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
+}

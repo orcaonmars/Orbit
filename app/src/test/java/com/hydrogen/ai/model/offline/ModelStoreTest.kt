@@ -13,6 +13,24 @@ class ModelStoreTest {
     private val sha = "49".repeat(32)
     private val entry = InstalledModel("demo/files", "q/tiny.gguf", sha, 3, "MIT", "Q4", 100, "vision.gguf", 6.5)
 
+    @Test fun confirmedRemovalClearsOnlyItsLoadReceipt() {
+        val store = ModelStore(tmp.root)
+        val other = "a5".repeat(32)
+        val receipts = mutableSetOf(sha, other, "nano_diagnostics_consent_v1")
+        store.put(entry)
+        val bytes = File(File(tmp.root, ModelStore.FOLDER), "$sha.gguf").also { it.writeText("abc") }
+        assertFalse(store.remove(entry.copy(repo = "another/model")) { receipts.remove(it) })
+        assertTrue(receipts.contains(sha))
+        requireNotNull(PhoneModelFileUse.claim(sha)).use {
+            assertThrows(IOException::class.java) { store.remove(entry) { receipts.remove(it) } }
+            assertTrue(bytes.exists())
+            assertTrue(receipts.contains(sha))
+        }
+        assertTrue(store.remove(entry) { receipts.remove(it) })
+        assertFalse(bytes.exists())
+        assertEquals(setOf(other, "nano_diagnostics_consent_v1"), receipts)
+    }
+
     @Test fun removingAnInstalledFileKeepsOtherModelsAndOriginalImports() {
         val store = ModelStore(tmp.root)
         val folder = File(tmp.root, ModelStore.FOLDER).also { it.mkdirs() }
