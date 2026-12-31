@@ -260,7 +260,7 @@ private fun PrivacyPage(
                             val attempts = DeletionAttempts()
                             attempts.run { DesktopEntry.forget(context) }
                             attempts.run {
-                                LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, saved::deleteFile)
+                                LocalDataCleanup.deleteScreenFiles(context, saved::deleteFile)
                             }
                             attempts.run { crashGuard?.clear() }
                             attempts.run { crashReports?.allow(false) }

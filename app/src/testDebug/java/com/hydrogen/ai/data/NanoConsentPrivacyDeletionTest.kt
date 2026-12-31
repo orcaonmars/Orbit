@@ -24,6 +24,7 @@ import com.hydrogen.ai.ondevice.PhoneModel
 import com.hydrogen.ai.ondevice.PhoneModelStatus
 import com.hydrogen.ai.ui.ChatViewModel
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,7 +79,7 @@ class NanoConsentPrivacyDeletionTest {
         writeText("test fixture, not a model")
     }
 
-    private suspend fun TestScope.deleteAll(ctx: Context): Pair<Boolean, String?> {
+    private suspend fun TestScope.deleteAll(ctx: Context, deleteModels: (() -> Unit)? = null): Pair<Boolean, String?> {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm = ChatViewModel(
             object : ConversationStore {
@@ -97,7 +98,8 @@ class NanoConsentPrivacyDeletionTest {
             val done = CompletableDeferred<Boolean>()
             vm.deleteAllLocalData(onDeleteScreenData = {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    LocalDataCleanup.deleteScreenFiles(ctx.filesDir, ctx.cacheDir)
+                    if (deleteModels == null) LocalDataCleanup.deleteScreenFiles(ctx)
+                    else LocalDataCleanup.deleteScreenFiles(ctx, deleteModels = deleteModels)
                 }
             }, onFinished = { done.complete(it) })
             return done.await() to vm.uiState.value.notice
@@ -165,36 +167,70 @@ class NanoConsentPrivacyDeletionTest {
         seed(context)
         val configs = SharedPrefsRelayConfigStore(context)
         configs.saveConfig(nanoConfig)
-        var commitFailures = 0
-        val wrapped = object : ContextWrapper(context) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
-                val real = super.getSharedPreferences(name, mode)
-                if (name != "orbit_phone_load") return real
-                return object : SharedPreferences by real {
-                    override fun edit(): SharedPreferences.Editor {
-                        val editor = real.edit()
-                        return object : SharedPreferences.Editor by editor {
-                            override fun remove(key: String?): SharedPreferences.Editor {
-                                editor.remove(key)
-                                return this
-                            }
-                            override fun commit(): Boolean {
-                                assertTrue(editor.commit())
-                                commitFailures++
-                                return false
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        val wrapped = FailingPhoneRemovals(context) { it == consentKey }
 
         val (success, notice) = deleteAll(wrapped)
-        assertEquals(1, commitFailures)
+        assertEquals(1, wrapped.failures)
         assertFalse(success)
         assertTrue(notice.orEmpty().contains("model settings"))
         assertNotEquals(ProviderRoute.LOCAL_OFFLINE, configs.loadConfig().route)
         assertFalse(NanoDiagnosticsConsent.granted(context))
         assertMarkers(context, retained = false)
     }
+
+    @Test fun modelDeletionFailureKeepsTheLoadReceiptsUntilARepeatSucceeds() = runTest {
+        seed(context)
+        val file = modelFile(context)
+        val (success, notice) = deleteAll(context) { throw IOException("Synthetic model deletion failure") }
+        assertFalse(success)
+        assertTrue(notice.orEmpty().contains("saved models"))
+        assertFalse(NanoDiagnosticsConsent.granted(context))
+        assertTrue(file.exists())
+        assertMarkers(context, retained = true)
+
+        assertTrue(deleteAll(context).first)
+        assertFalse(file.exists())
+        assertMarkers(context, retained = false)
+    }
+
+    @Test fun loadReceiptWriteFailureAlsoReportsIncompleteDeletion() = runTest {
+        seed(context)
+        val file = modelFile(context)
+        val wrapped = FailingPhoneRemovals(context) { it == marker || it == secondMarker }
+        val (success, notice) = deleteAll(wrapped)
+        assertEquals(1, wrapped.failures)
+        assertFalse(success)
+        assertTrue(notice.orEmpty().contains("saved models"))
+        assertFalse(NanoDiagnosticsConsent.granted(context))
+        assertFalse(file.exists())
+        assertMarkers(context, retained = false)
+    }
+
+    private class FailingPhoneRemovals(base: Context, private val failKey: (String?) -> Boolean) : ContextWrapper(base) {
+        var failures = 0
+            private set
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+            val real = super.getSharedPreferences(name, mode)
+            if (name != "orbit_phone_load") return real
+            return object : SharedPreferences by real {
+                override fun edit(): SharedPreferences.Editor {
+                    val editor = real.edit()
+                    var fail = false
+                    return object : SharedPreferences.Editor by editor {
+                        override fun remove(key: String?): SharedPreferences.Editor {
+                            editor.remove(key)
+                            if (failKey(key)) fail = true
+                            return this
+                        }
+                        override fun commit(): Boolean {
+                            assertTrue(editor.commit())
+                            if (fail) failures++
+                            return !fail
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
