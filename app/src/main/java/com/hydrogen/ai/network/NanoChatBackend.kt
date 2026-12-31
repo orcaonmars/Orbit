@@ -65,12 +65,14 @@ internal class NanoChatBackend(
     }
 
     companion object {
+        // Keep the route's existing read compatible with the preference written by Settings.
+        private const val CONSENT = "nano_diagnostics_consent_v1"
         fun allow(context: Context): Boolean = NanoDiagnosticsConsent.allow(context)
         fun create(context: Context, foreground: StateFlow<Boolean>): ChatBackend? {
             val ctx = context.applicationContext
             if (!MlKitPhoneModel.mayBeSupported(ctx)) return null
             return NanoChatBackend(foreground, {
-                NanoDiagnosticsConsent.granted(ctx)
+                ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).getBoolean(CONSENT, false)
             }, { MlKitPhoneModel(ctx) { foreground.value } }, { ctx.getString(it) })
         }
     }
