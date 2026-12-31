@@ -21,4 +21,5 @@
     <string name="model_transfer_system_limit">达到后台运行时间或用量限制，Android 已中止下载。</string>
     <string name="model_transfer_system_stop">Android 已中止后台下载。</string>
     <string name="model_transfer_unknown">下载已停止，系统未提供具体原因。</string>
+    <string name="model_transfer_retry_foreground">Android 暂时无法启动后台下载，正在等待重试。</string>
 </resources>

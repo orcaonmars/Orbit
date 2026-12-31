@@ -47,6 +47,10 @@ class PhoneDownloadStatusTest {
             remembered = PhoneDownloadReason.WAITING_NETWORK, attempts = 1))
         assertEquals(PhoneDownloadReason.RETRY_CONNECTION, reason(WorkInfo.State.ENQUEUED,
             remembered = PhoneDownloadReason.RETRY_CONNECTION, attempts = 2))
+        assertEquals(PhoneDownloadReason.RETRY_FOREGROUND, reason(WorkInfo.State.ENQUEUED,
+            remembered = PhoneDownloadReason.RETRY_FOREGROUND, attempts = 1))
+        assertEquals(PhoneDownloadReason.RETRY_FOREGROUND,
+            PhoneDownloadStatus.interruption(WorkInfo.STOP_REASON_UNKNOWN, PhoneDownloadReason.RETRY_FOREGROUND))
         assertEquals(PhoneDownloadReason.RETRY_UNKNOWN, reason(WorkInfo.State.ENQUEUED, attempts = 2))
         assertEquals(PhoneDownloadReason.SYSTEM_NETWORK, reason(WorkInfo.State.ENQUEUED,
             remembered = PhoneDownloadReason.RETRY_CONNECTION, stop = WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY))

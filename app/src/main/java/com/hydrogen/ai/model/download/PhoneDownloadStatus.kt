@@ -17,6 +17,7 @@ internal enum class PhoneDownloadReason(val code: String, val message: Int) {
     RUNNING("running", R.string.model_transfer_notice),
     VERIFIED("verified", R.string.model_transfer_verified),
     RETRY_CONNECTION("retry_connection", R.string.model_transfer_retry_connection),
+    RETRY_FOREGROUND("retry_foreground", R.string.model_transfer_retry_foreground),
     RETRY_UNKNOWN("retry_unknown", R.string.model_transfer_retry_unknown),
     PROFILE_CHANGED("profile_changed", R.string.model_transfer_profile_changed),
     METADATA("metadata", R.string.model_transfer_metadata),
@@ -39,7 +40,7 @@ internal enum class PhoneDownloadReason(val code: String, val message: Int) {
 }
 
 private val retryReasons = setOf(PhoneDownloadReason.WAITING_WIFI, PhoneDownloadReason.WAITING_NETWORK,
-    PhoneDownloadReason.RETRY_CONNECTION, PhoneDownloadReason.RETRY_UNKNOWN)
+    PhoneDownloadReason.RETRY_CONNECTION, PhoneDownloadReason.RETRY_FOREGROUND, PhoneDownloadReason.RETRY_UNKNOWN)
 private val systemReasons = setOf(PhoneDownloadReason.SYSTEM_NETWORK, PhoneDownloadReason.SYSTEM_STORAGE,
     PhoneDownloadReason.SYSTEM_LIMIT, PhoneDownloadReason.SYSTEM_STOP)
 

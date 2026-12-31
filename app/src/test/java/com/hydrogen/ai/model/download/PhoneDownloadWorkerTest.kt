@@ -12,9 +12,14 @@ import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.testing.TestWorkerBuilder
+import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executor
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.TimeUnit
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.*
 import org.junit.Test
@@ -93,6 +98,87 @@ class PhoneDownloadWorkerTest {
             it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
                 context.getString(R.string.model_transfer_system_network)
         })
+    }
+
+    /** The platform Future itself refuses or times out; no HTTP connection is opened. */
+    private class ForegroundResult(private val failure: Exception?) : ListenableFuture<Void> {
+        override fun addListener(listener: Runnable, executor: Executor) { if (failure !is TimeoutException) executor.execute(listener) }
+        override fun cancel(mayInterruptIfRunning: Boolean) = false
+        override fun isCancelled() = false
+        override fun isDone() = failure !is TimeoutException
+        override fun get(): Void? {
+            check(failure !is TimeoutException) { "Foreground startup must use a bounded wait" }
+            failure?.let { throw it }
+            return null
+        }
+        override fun get(timeout: Long, unit: TimeUnit): Void? {
+            assertEquals(20L, unit.toSeconds(timeout))
+            failure?.let { throw it }
+            return null
+        }
+    }
+
+    private fun foregroundRetry(failure: Exception) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertNotNull("Fixture needs an active network to reach foreground startup",
+            context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        val bytes = byteArrayOf(71, 72, 73, 74, 75)
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val model = ref.copy(sha256 = digest, size = bytes.size.toLong())
+        val request = PhoneDownloadWorker.request(model, "main", wifiOnly = false)
+        val folder = File(context.filesDir, "orbit_models").apply { mkdirs() }
+        val partial = File(folder, "$digest.part").apply { writeBytes(bytes) }
+        val complete = File(folder, "$digest.gguf")
+        var started = 0
+        val worker = TestWorkerBuilder<PhoneDownloadWorker>(context, Executor { it.run() }, inputData = request.workSpec.input)
+            .setId(request.id).setForegroundUpdater { _, _, _ -> started++; ForegroundResult(failure) }.build()
+        val result = worker.doWork()
+        assertEquals("The worker must reach the foreground refusal", 1, started)
+        assertArrayEquals(bytes, partial.readBytes())
+        assertFalse(complete.exists())
+        assertTrue("Android's foreground refusal must retry, not fail the download", result is ListenableWorker.Result.Retry)
+        val pending = WorkInfo(request.id, WorkInfo.State.ENQUEUED, request.tags, runAttemptCount = 1)
+        assertEquals(PhoneDownloadReason.RETRY_FOREGROUND, PhoneDownloadWorker.status(context, pending))
+        assertEquals(PhoneDownloadReason.RETRY_FOREGROUND, PhoneDownloadReceipts(folder).reason(digest, request.id))
+        assertTrue(shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.any {
+            it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
+                context.getString(R.string.model_transfer_retry_foreground) && it.flags and Notification.FLAG_ONGOING_EVENT == 0
+        })
+        // A process can have downloaded every byte but died before validation. Reopening the exact job
+        // must finish that partial without accessing Hugging Face or discarding any verified bytes.
+        val next = TestWorkerBuilder<PhoneDownloadWorker>(context, Executor { it.run() }, inputData = request.workSpec.input)
+            .setId(request.id).setRunAttemptCount(1)
+            .setForegroundUpdater { _, _, _ -> started++; ForegroundResult(null) }.build()
+        val resumed = next.doWork()
+        assertEquals(2, started)
+        assertTrue(resumed is ListenableWorker.Result.Success)
+        assertArrayEquals(bytes, complete.readBytes())
+        assertFalse(partial.exists())
+        assertEquals(PhoneDownloadReason.VERIFIED, PhoneDownloadWorker.status(context,
+            WorkInfo(request.id, WorkInfo.State.SUCCEEDED, request.tags)))
+    }
+
+    @Test fun foregroundExecutionFailureRetriesAndResumesTheSameFile() =
+        foregroundRetry(ExecutionException(IllegalStateException("Android refused foreground startup")))
+
+    @Test fun foregroundTimeoutRetriesAndResumesTheSameFile() = foregroundRetry(TimeoutException("Synthetic timeout"))
+
+    @Test fun cancelledForegroundFutureDoesNotBecomeAForegroundFailureOrRetry() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        assertNotNull(context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        val request = PhoneDownloadWorker.request(ref.copy(size = 3), "main", wifiOnly = false)
+        val folder = File(context.filesDir, "orbit_models").apply { mkdirs() }
+        val partial = File(folder, "${ref.sha256}.part").apply { writeBytes(byteArrayOf(1, 2)) }
+        var started = 0
+        val worker = TestWorkerBuilder<PhoneDownloadWorker>(context, Executor { it.run() }, inputData = request.workSpec.input)
+            .setId(request.id).setForegroundUpdater { _, _, _ ->
+                started++; ForegroundResult(CancellationException("The foreground request was cancelled"))
+            }.build()
+        assertThrows(CancellationException::class.java) { worker.doWork() }
+        assertEquals(1, started)
+        assertArrayEquals(byteArrayOf(1, 2), partial.readBytes())
+        assertFalse(File(folder, "${ref.sha256}.gguf").exists())
     }
 
     @Test fun largeFileDefaultsToUnmeteredAndRequiresWifiOnTransfer() {

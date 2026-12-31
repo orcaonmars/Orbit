@@ -59,11 +59,13 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             }
             try {
                 setForegroundAsync(foreground(ref)).get(20, TimeUnit.SECONDS)
-            } catch (_: TimeoutException) { return failed(PhoneDownloadReason.FOREGROUND) }
-            catch (_: ExecutionException) {
+            } catch (_: TimeoutException) {
+                return retry(ref, PhoneDownloadReason.RETRY_FOREGROUND)
+            } catch (_: ExecutionException) {
                 if (isStopped) throw CancellationException()
-                return failed(PhoneDownloadReason.FOREGROUND)
-            } catch (_: IllegalStateException) { return failed(PhoneDownloadReason.FOREGROUND) }
+                return retry(ref, PhoneDownloadReason.RETRY_FOREGROUND)
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: IllegalStateException) { return failed(PhoneDownloadReason.FOREGROUND) }
             catch (_: SecurityException) { return failed(PhoneDownloadReason.FOREGROUND) }
             // Binding to the checked network prevents a large transfer silently switching to mobile data.
             VerifiedModelTransfer(directory, connect = { network.openConnection(it) as HttpURLConnection }).download(ref) {

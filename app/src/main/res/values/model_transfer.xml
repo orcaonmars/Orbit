@@ -21,4 +21,5 @@
     <string name="model_transfer_system_limit">Android stopped the download because a background time or usage limit was reached.</string>
     <string name="model_transfer_system_stop">Android stopped the background download.</string>
     <string name="model_transfer_unknown">Download stopped. No further reason was reported.</string>
+    <string name="model_transfer_retry_foreground">Android could not start the background download. Waiting to retry.</string>
 </resources>
