@@ -28,6 +28,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ondevice.NanoDiagnosticsConsent
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
 import com.hydrogen.ai.ondevice.PhoneAnswer
 import com.hydrogen.ai.ondevice.PhoneDownload
@@ -41,6 +42,8 @@ import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,7 +65,7 @@ internal fun PhoneFirstRunEntry(onHosted: (String) -> Unit, gemini: @Composable 
     val model = remember(context, life, factory) {
         factory(context) { life.currentState.isAtLeast(Lifecycle.State.STARTED) }
     }
-    if (model == null) { gemini(false); return }
+    if (model == null) { PhoneModelRecommendation(); gemini(false); return }
     DisposableEffect(model) { onDispose { model.close() } }
     FirstPhoneAnswer(model, onHosted, gemini)
 }
@@ -74,6 +77,7 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
     val context = LocalContext.current
     val save = LocalFirstPhoneSave.current
     val space = OrbitTheme.space
+    var consentFailure by remember(model) { mutableStateOf(false) }
     var consent by remember(model) { mutableStateOf(false) }
     var panel by remember(model) { mutableStateOf(false) }
     var status by remember(model) { mutableStateOf<PhoneModelStatus?>(null) }
@@ -101,11 +105,27 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
     if (status != PhoneModelStatus.UNAVAILABLE) {
         OrbitButton(
             text = stringResource(if (consent) R.string.first_phone_title else R.string.first_phone_check),
-            onClick = { consent = true; panel = true },
+            onClick = {
+                if (consent) panel = true
+                else if (work == null && life.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    work = scope.launch(start = CoroutineStart.LAZY) {
+                        try {
+                            consentFailure = !withContext(Dispatchers.IO) {
+                                NanoDiagnosticsConsent.allow(context)
+                            }
+                            if (!consentFailure && life.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                                consent = true; panel = true
+                            }
+                        } finally { if (work === currentCoroutineContext().job) work = null }
+                    }
+                    work?.start()
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             style = if (available) OrbitButtonStyle.Primary else OrbitButtonStyle.Secondary,
             size = OrbitButtonSize.L, loading = consent && status == null
         )
+        if (consentFailure) OrbitProblem(stringResource(R.string.phone_model_consent_save_failed))
         Text(stringResource(if (consent) R.string.first_phone_small else R.string.first_phone_notice),
             Modifier.fillMaxWidth().padding(top = space.s, bottom = space.l),
             style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
@@ -113,6 +133,9 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
         Text(stringResource(R.string.first_phone_unavailable), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
         Spacer(Modifier.height(space.s))
     }
+    if (status == PhoneModelStatus.AVAILABLE) Text(stringResource(R.string.phone_model_ready),
+        style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+    PhoneModelRecommendation(stronger = status == PhoneModelStatus.AVAILABLE)
     gemini(available)
     if (!panel || !available) return
     OrbitPanel(onDismiss = ::dismiss, strayTaps = false) {

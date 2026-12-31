@@ -8,3 +8,8 @@ internal val LEAD_PICKS_REPLY = LEAD_REPLY
     .replace(""""tasks":[""", """"models":[{"provider":"LM Studio","model":"local/reader-7b","free":true},{"provider":"OpenAI","model":"gpt-5.5","effort":"high"}],"tasks":[""")
     .replace(""""number":1,""", """"number":1,"role":"build","model":1,"why":"Changes the export","estimateUsd":[0.16,3.6],""")
     .replace(""""number":2,""", """"number":2,"role":"test","model":0,"estimateUsd":[0,0],""")
+
+/** A paired PC proposes a separately billed program for the first task. */
+internal val PROGRAM_PLAN_REPLY = LEAD_PICKS_REPLY.replace("\"revision\":", "\"programCosts\":\"outside-cap\",\"revision\":")
+        .replace("\"model\":1,\"why\"", "\"agent\":{\"name\":\"Local tool\"},\"done\":[\"Column exists\"],\"why\"")
+        .replace(",\"estimateUsd\":[0.16,3.6]", "")

@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.Profile
 import com.hydrogen.ai.data.ProfileContext
@@ -211,7 +213,7 @@ private fun ProfileRow(profile: Profile, switcher: ProfileSwitcher, rename: () -
     val name = profileName(profile)
     val open = profile.id == switcher.current
     Row(Modifier.fillMaxWidth().padding(end = OrbitTheme.space.s), verticalAlignment = Alignment.CenterVertically) {
-        OrbitListRow(name, { switcher.open(profile) }, Modifier.weight(1f),
+        OrbitListRow(name, { switcher.open(profile) }, Modifier.weight(1f).semantics { selected = open },
             subtitle = stringResource(if (open) R.string.profile_open_now else R.string.profile_tap),
             leadingIcon = if (open) OrbitIcons.Check else OrbitIcons.Person, enabled = !switcher.working, selected = open)
         if (profile.id != Profiles.MAIN) {

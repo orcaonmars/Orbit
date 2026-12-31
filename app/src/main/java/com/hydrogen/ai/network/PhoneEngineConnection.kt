@@ -80,16 +80,25 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         ensureAlive()
         val id = ++nextId
         var done = false
+        var hasOutput = false
         try {
             send(what, id, data)
             while (true) {
-                val reply = withTimeoutOrNull(120_000) { replies.receive() } ?: throw PhoneFailure(PhoneIssue.DIED)
+                val reply = awaitEngineReply(what, hasOutput) {
+                    val next = replies.receive()
+                    if (next.arg1 == id) next else {
+                        next.recycle()
+                        ensureAlive()
+                        null
+                    }
+                } ?: throw PhoneFailure(PhoneIssue.DIED)
                 try {
                     ensureAlive()
-                    if (reply.arg1 != id) continue
                     when (reply.what) {
                         EngineWire.CHUNK -> {
-                            bytes(reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT))
+                            val chunk = reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT)
+                            if (chunk.isNotEmpty()) hasOutput = true
+                            bytes(chunk)
                             ensureAlive()
                         }
                         EngineWire.OK -> { done = true; return reply.data }
@@ -133,6 +142,10 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
     }).getInt("tokens", -1)
 
     override suspend fun generate(prompt: String, limit: Int, emit: suspend (String) -> Unit) {
+        generateWithTiming(prompt, limit, emit)
+    }
+
+    override suspend fun generateWithTiming(prompt: String, limit: Int, emit: suspend (String) -> Unit): Long? {
         val utf8 = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE)
         var tail = ByteArray(0)
         suspend fun decode(piece: ByteArray, end: Boolean) {
@@ -144,8 +157,13 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
             if (out.hasRemaining()) emit(out.toString())
             tail = ByteArray(input.remaining()).also { input.get(it) }
         }
-        call(EngineWire.GENERATE, Bundle().apply { putString("prompt", prompt); putInt("maxTokens", limit) }) { decode(it, false) }
+        val started = System.nanoTime()
+        val result = call(EngineWire.GENERATE, Bundle().apply {
+            putString("prompt", prompt); putInt("maxTokens", limit)
+        }) { decode(it, false) }
         decode(ByteArray(0), true)
+        // The optional engine receipt cannot exceed the full request's wall-clock interval.
+        return PhoneWordSpeed.validReceipt(result.getLong(EngineWire.GENERATION_NANOS, -1L), System.nanoTime() - started)
     }
 
     override fun close() {

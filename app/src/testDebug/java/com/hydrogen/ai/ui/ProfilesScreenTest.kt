@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -149,6 +150,8 @@ class ProfilesScreenTest {
         compose.onNodeWithText("Add profile").performScrollTo().performClick()
         until { shown("Work") && !shown("Open now, Work") && Profiles(app).list().size == 2 }
         until { compose.onAllNodes(hasText("Tap to open")).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Tap to open").assertIsNotSelected()
+        compose.onNodeWithText("Open now").assertIsSelected()
         keep("window")
 
         compose.onNodeWithText("New profile").performScrollTo().performTextInput("work")

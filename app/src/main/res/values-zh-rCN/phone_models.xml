@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_model_title">在此手机上运行</string>
+    <string name="phone_model_stronger">更强的离线模型</string>
+    <string name="phone_model_recommended">推荐的离线模型</string>
+    <string name="phone_model_ready">已就绪，无需下载</string>
+    <string name="phone_model_metadata">%1$s · %2$s · %3$s</string>
+    <string name="phone_model_speed">预计速度：每秒 %1$s 个词元</string>
+    <string name="phone_model_reference_speed">CPU 参考速度：每秒 %1$s 个词元（未经本机实测）。</string>
+    <string name="phone_model_wifi">仅通过 Wi-Fi 下载</string>
+    <string name="phone_model_unavailable">当前版本暂不支持。</string>
+    <string name="phone_model_confirm">下载到此手机？</string>
+    <string name="phone_model_confirm_detail">%1$s 文本模型需要 %2$s 存储空间，许可证：%3$s。文件从 Hugging Face 下载。</string>
+    <string name="phone_model_installed">已安装的模型</string>
+    <string name="phone_model_no_files">尚未安装模型</string>
+    <string name="phone_model_import">导入 GGUF 文件</string>
+    <string name="phone_model_paste">粘贴 Hugging Face 链接</string>
+    <string name="phone_model_browse">浏览 Hugging Face</string>
+    <string name="phone_model_consent_save_failed">没能保存你的选择。请点按检查重试。</string>
+    <string name="phone_model_inventory_error">无法读取已安装的模型。请重新打开设置再试一次。</string>
+</resources>
