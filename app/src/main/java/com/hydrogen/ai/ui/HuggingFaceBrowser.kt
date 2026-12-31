@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.offline.HubModelLink
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitIconButton
@@ -58,16 +59,23 @@ internal interface BrowserCatalog {
     fun search(query: String, maxParameters: Long): List<BrowserModel>
     fun webSearch(query: String, maxParameters: Long): URI
     fun files(repo: String): BrowserFiles
+    fun files(link: HubModelLink): BrowserFiles = files(link.repo)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HuggingFaceBrowser(catalog: BrowserCatalog, maxParameters: Long, onDismiss: () -> Unit) {
+internal fun HuggingFaceBrowser(
+    catalog: BrowserCatalog,
+    maxParameters: Long,
+    initialLink: String = "",
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val space = OrbitTheme.space
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable(initialLink) { mutableStateOf(initialLink) }
     val query = input.trim()
-    var repo by rememberSaveable(maxParameters) { mutableStateOf<String?>(null) }
+    val link = remember(query) { HubModelLink.parse(query) }
+    var repo by rememberSaveable(initialLink, maxParameters) { mutableStateOf<String?>(null) }
     var linkError by remember(repo, query) { mutableStateOf(false) }
     fun open(uri: URI?) {
         linkError = uri?.scheme != "https" || uri.rawAuthority != "huggingface.co" ||
@@ -94,21 +102,36 @@ internal fun HuggingFaceBrowser(catalog: BrowserCatalog, maxParameters: Long, on
                 OrbitProblem(stringResource(R.string.hub_browser_unknown_limit))
             } else if (current != null) {
                 key(current, catalog, maxParameters) {
-                    val page = readPage { catalog.files(current) }
+                    val page = readPage {
+                        if (link?.repo == current) catalog.files(link) else catalog.files(current)
+                    }
                     val files = page.result?.getOrNull()
                     if (files == null) PageStatus(page)
                     else ModelFilePicker(current, files, ::open) { repo = null }
                 }
             } else {
-                OrbitSearchField(input, { input = it.take(120).dropLastWhile(Char::isHighSurrogate) },
-                    stringResource(R.string.switcher_search), stringResource(R.string.ui_clear_search))
-                key(query, maxParameters, catalog) {
+                OrbitSearchField(input, { input = it.take(4097).dropLastWhile(Char::isHighSurrogate) },
+                    stringResource(R.string.hub_browser_search), stringResource(R.string.ui_clear_search))
+                if (link != null) {
+                    // Sharing or pasting a link is not consent to contact a server.
+                    Text(link.repo, style = OrbitTheme.type.titleSmall)
+                    link.file?.let { Text(it, style = OrbitTheme.type.bodySmall) }
+                    OrbitButton(stringResource(R.string.hub_browser_review), { repo = link.repo }, Modifier.fillMaxWidth())
+                } else if (looksLikeLink(query)) {
+                    OrbitProblem(stringResource(R.string.hub_browser_link_error))
+                } else if (query.length > 120) {
+                    OrbitProblem(stringResource(R.string.hub_browser_long))
+                } else key(query, maxParameters, catalog) {
                     ModelResults(catalog, query, maxParameters, scroll, ::open) { repo = it }
                 }
             }
         }
     }
 }
+
+internal fun looksLikeLink(query: String) = "://" in query || '/' in query && (
+    query.startsWith("hf.co", true) || query.startsWith("huggingface.co", true)) ||
+    query.startsWith("https:", true) || query.startsWith("http:", true) || query.startsWith("www.", true)
 
 @Composable
 private fun ModelResults(

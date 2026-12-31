@@ -19,9 +19,11 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.profile
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
+import com.hydrogen.ai.network.catalog.hubServices
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
+import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -33,23 +35,34 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             ModelFileRef(inputData.getString("repo").orEmpty(), inputData.getString("revision").orEmpty(),
                 inputData.getString("path").orEmpty(), inputData.getLong("size", 0), inputData.getString("sha256").orEmpty())
         } catch (_: IllegalArgumentException) { return failed("metadata") }
-        val wifi = inputData.getBoolean("wifi", preferWifi(ref.size))
+        val install = try {
+            if (inputData.getBoolean("install", false)) selection(inputData, ref) else null
+        } catch (_: IllegalArgumentException) { return failed("metadata") }
+        val wifi = inputData.getBoolean("wifi", preferWifi(install?.bytes ?: ref.size))
         val connectivity = applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = connectivity?.activeNetwork ?: return Result.retry()
         if (wifi && connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
             return Result.retry()
         }
-        val directory = File(applicationContext.filesDir, "orbit_models")
         return try {
+            val directory = install?.staging(applicationContext.filesDir) ?: File(applicationContext.filesDir, "orbit_models")
             setForegroundAsync(foreground(ref)).get(20, TimeUnit.SECONDS)
             // Binding to the checked network prevents a large transfer silently switching to mobile data.
-            VerifiedModelTransfer(directory, connect = { network.openConnection(it) as HttpURLConnection }).download(ref) {
+            val transfer = VerifiedModelTransfer(directory, connect = { hubServices.connect(network, it) })
+            fun active() {
                 if (isStopped || Thread.currentThread().isInterrupted) throw CancellationException()
+            }
+            if (install == null) transfer.download(ref, ::active)
+            else install.install(applicationContext.filesDir, id.toString(), transfer, ::active) {
+                PhoneModelFileUse.clearReceipt(applicationContext, it)
             }
             Result.success(Data.Builder().putString("sha256", ref.sha256).build())
         } catch (_: NotEnoughDisk) { failed("storage") }
         catch (_: InvalidTransfer) { failed("verification") }
         catch (_: IOException) { if (runAttemptCount < 4) Result.retry() else failed("network") }
+        catch (_: IllegalArgumentException) { failed("metadata") }
+        catch (_: java.util.concurrent.ExecutionException) { failed("foreground") }
+        catch (_: java.util.concurrent.TimeoutException) { failed("foreground") }
         catch (e: InterruptedException) { Thread.currentThread().interrupt(); throw CancellationException() }
     }
 
@@ -72,12 +85,47 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
     companion object {
         private const val CHANNEL = "orbit_private_model_downloads"
         internal fun preferWifi(size: Long) = size > 500_000_000L
-        internal fun request(ref: ModelFileRef, profile: String, wifiOnly: Boolean = preferWifi(ref.size)): OneTimeWorkRequest =
-            OneTimeWorkRequest.Builder(PhoneDownloadWorker::class.java).setInputData(Data.Builder()
-                .putString("profile", profile).putString("repo", ref.repo).putString("revision", ref.revision).putString("path", ref.path)
-                .putLong("size", ref.size).putString("sha256", ref.sha256).putBoolean("wifi", wifiOnly).build())
+        internal fun request(ref: ModelFileRef, profile: String, wifiOnly: Boolean = preferWifi(ref.size),
+                             install: ModelDownload? = null): OneTimeWorkRequest {
+            val data = Data.Builder().putString("profile", profile).putString("repo", ref.repo)
+                .putString("revision", ref.revision).putString("path", ref.path)
+                .putLong("size", ref.size).putString("sha256", ref.sha256).putBoolean("wifi", wifiOnly)
+            if (install != null) {
+                require(install.model == ref)
+                data.putBoolean("install", true).putString("licence", install.licence)
+                install.vision?.let {
+                    data.putString("vision", it.path).putLong("visionSize", it.size).putString("visionDigest", it.sha256)
+                }
+            }
+            return OneTimeWorkRequest.Builder(PhoneDownloadWorker::class.java).setInputData(data.build())
+                .addTag(tag(profile)).addTag("file:${ref.path.substringAfterLast('/')}")
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(
                     if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()).build()
+        }
+
+        internal fun selection(data: Data, ref: ModelFileRef) = ModelDownload(ref, data.getString("licence"),
+            data.getString("vision")?.let {
+                ModelFileRef(ref.repo, ref.revision, it, data.getLong("visionSize", 0), data.getString("visionDigest").orEmpty())
+            })
+
+        internal fun tag(profile: String) = "model-install-$profile"
+
+        /** The marker lets a profile wipe invalidate pending transfers even across process restarts. */
+        internal fun enqueue(context: Context, selection: ModelDownload): UUID {
+            val ctx = context.applicationContext
+            val manager = WorkManager.getInstance(ctx)
+            val name = "${tag(ctx.profile)}-${selection.key}"
+            val request = request(selection.model, ctx.profile, preferWifi(selection.bytes), selection)
+            selection.approve(ctx.filesDir, request.id.toString())
+            val marker = File(selection.staging(ctx.filesDir), request.id.toString())
+            manager.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request).result.get(20, TimeUnit.SECONDS)
+            val current = manager.getWorkInfosForUniqueWork(name).get(20, TimeUnit.SECONDS)
+            val id = current.firstOrNull { it.id == request.id }?.id
+                ?: current.firstOrNull { !it.state.isFinished }?.id
+            if (id != request.id) marker.delete()
+            return id ?: throw IOException("Download unavailable")
+        }
+
         /** Invoke off the UI thread after a person explicitly chooses Cancel. */
         internal fun cancel(context: Context, ref: ModelFileRef) {
             val profile = context.applicationContext.profile

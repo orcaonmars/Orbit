@@ -37,6 +37,7 @@ internal fun PhoneModelComparison(selected: String, busy: Boolean, choose: (Stri
             OrbitPanelTitle(title, stringResource(R.string.ui_close), close)
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
                 .padding(OrbitTheme.space.l), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                PhoneBrowserEntry(enabled = !busy)
                 InstalledPhoneChoices(inventory, "", selected, allowRemoval = !busy, onRemoved = { revision++ }) { id ->
                     if (!busy) { close(); choose(id) }
                 }

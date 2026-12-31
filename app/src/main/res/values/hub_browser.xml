@@ -27,4 +27,24 @@
     <string name="hub_browser_licence_check">Check licence on Hugging Face</string>
     <string name="hub_browser_download">Download %1$s</string>
     <string name="privacy_card_model_browser">When you browse Hugging Face models in Orbit, the app contacts only huggingface.co.</string>
+    <string name="hub_browser_browse">Browse Hugging Face</string>
+    <string name="hub_browser_browse_hint">Find GGUF models to use on this phone.</string>
+    <string name="hub_browser_search">Search or paste a model link</string>
+    <string name="hub_browser_review">Review files on Hugging Face</string>
+    <string name="hub_browser_link_error">Use an HTTPS model link from huggingface.co or hf.co.</string>
+    <string name="hub_browser_long">Try a name with up to 120 characters.</string>
+    <string name="hub_browser_unavailable">This model or file isn’t available. Check the link or choose another model.</string>
+    <string name="hub_browser_installed">On this phone</string>
+    <string name="hub_browser_storage">Not enough storage</string>
+    <string name="hub_browser_optional">Optional</string>
+    <string name="hub_browser_preview">This reads part of the file from Hugging Face or its file servers to check memory use.</string>
+    <string name="hub_browser_check">Check fit</string>
+    <string name="hub_browser_disk_error">There isn’t enough storage. Free up space for the files and 1 GB more, then try again.</string>
+    <string name="hub_browser_download_invalid">The file didn’t pass verification. Choose another file.</string>
+    <string name="hub_browser_download_error">The download stopped. Check your connection and try again.</string>
+    <string name="hub_browser_ready">Verified and saved. Choose this file in Models to use it offline.</string>
+    <string name="hub_browser_paused">Download paused. Continue to pick up where you left off.</string>
+    <string name="hub_browser_wifi">Waiting for unmetered Wi-Fi.</string>
+    <string name="hub_browser_transfer">Downloading and verifying the files. You can close this sheet.</string>
+    <string name="hub_browser_pause">Pause download</string>
 </resources>

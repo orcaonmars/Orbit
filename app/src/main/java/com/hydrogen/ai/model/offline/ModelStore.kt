@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.*
 
 internal data class InstalledModel(
@@ -54,8 +55,16 @@ internal class ModelStore(filesDir: File) {
         }
         // If space or permissions prevent cleanup, leave the row intact for a retry.
         Files.deleteIfExists(weight)
-        write(records.filterNot { it.sha256 == expected.sha256 })
+        val remaining = records.filterNot { it.sha256 == expected.sha256 }
+        write(remaining)
+        discardUnusedVision(current.visionFile, remaining)
         true
+    }
+
+    private fun discardUnusedVision(name: String?, rows: List<InstalledModel>) {
+        if (name != null && visionName.matches(name) && rows.none { it.visionFile == name }) {
+            File(folder, name).delete()
+        }
     }
 
     private fun write(all: List<InstalledModel>) {
@@ -66,6 +75,7 @@ internal class ModelStore(filesDir: File) {
         }.toString()
         if (json.toByteArray().size > MAX_BYTES) throw IOException("Model index is full")
         SafeFileReplace.writeText(index, json)
+        changes.value++
     }
 
     /** Update the current row under the same lock as removal/import. A late answer cannot revive a removed file. */
@@ -154,9 +164,45 @@ internal class ModelStore(filesDir: File) {
         private const val MAX_MODELS = 512
         private val digest = Regex("[a-f0-9]{64}")
         private val lock = Any()
+        private val visionName = Regex("vision-[a-f0-9]{64}[.]gguf")
+        val changes = MutableStateFlow(0L)
         fun deleteAll(filesDir: File) = synchronized(lock) {
             com.hydrogen.ai.data.LocalDataCleanup.deleteTree(File(filesDir, FOLDER))
+            changes.value++
         }
+    }
+
+    /** Publish only the reviewed, verified pair. Never derive a disk path from a repository file name. */
+    fun installDownload(weights: File, vision: File?, model: InstalledModel, approved: () -> Unit) = synchronized(lock) {
+        approved()
+        val dir = weights.parentFile
+        require(dir != null && dir.parentFile == folder && dir.name.startsWith("download-") &&
+            !Files.isSymbolicLink(dir.toPath()) && !Files.isSymbolicLink(folder.toPath()))
+        require(valid(model) && weights.name == "${model.sha256}.gguf" &&
+            Files.isRegularFile(weights.toPath(), NOFOLLOW_LINKS) && weights.length() == model.size)
+        require((vision == null) == (model.visionFile == null))
+        val previous = read()
+        val old = previous.firstOrNull { it.sha256 == model.sha256 }
+        val extra = vision?.let {
+            val name = requireNotNull(model.visionFile)
+            require(visionName.matches(name) && name == "vision-${it.name}" && it.parentFile == dir &&
+                Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS))
+            File(folder, name).also { target -> Files.move(it.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+        }
+        val dest = File(folder, weights.name)
+        try {
+            Files.move(weights.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            val updated = model.copy(visionFile = model.visionFile ?: old?.visionFile,
+                measuredSpeed = old?.measuredSpeed, activeParameters = old?.activeParameters?.takeIf { it <= model.parameters })
+            put(updated)
+        } catch (failure: Exception) {
+            if (old == null) dest.delete()
+            discardUnusedVision(extra?.name, previous)
+            throw failure
+        }
+        if (extra != null) discardUnusedVision(old?.visionFile, previous.filterNot { it == old } + model)
     }
 
     /** Verified staging file and registry entry are published under the same mutation lock. */

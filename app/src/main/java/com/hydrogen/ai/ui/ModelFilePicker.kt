@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.offline.FitVerdict
+import com.hydrogen.ai.model.offline.PhoneModelRating
+import com.hydrogen.ai.ui.components.PhoneModelRatingLines
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDivider
@@ -33,6 +38,9 @@ import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.net.URI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The file identifier belongs to the reviewed revision. Estimates are localized by the caller. */
 internal data class BrowserFile(
@@ -41,19 +49,22 @@ internal data class BrowserFile(
     val bytes: Long,
     val fit: String,
     val speed: String,
-    val allowed: Boolean
+    val allowed: Boolean,
+    val rating: PhoneModelRating? = null
 ) {
     val selectable get() = allowed && bytes > 0 && filename.isNotBlank()
 }
 
 internal sealed interface BrowserFiles {
     data object Gated : BrowserFiles
+    data object Unavailable : BrowserFiles
     data class Available(
         val revision: String,
         val licence: String?,
         val licencePage: URI,
         val variants: List<BrowserFile>,
         val projectors: List<BrowserFile>,
+        val checkFit: ((BrowserFile, BrowserFile?) -> FitVerdict?)? = null,
         val onDownload: (variant: BrowserFile, projector: BrowserFile?) -> Unit
     ) : BrowserFiles
 }
@@ -66,7 +77,8 @@ internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) 
     if (files !is BrowserFiles.Available) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.m)) {
             ModelHeading(repo)
-            OrbitProblem(stringResource(R.string.hub_browser_gated), warning = true)
+            val message = if (files == BrowserFiles.Gated) R.string.hub_browser_gated else R.string.hub_browser_unavailable
+            OrbitProblem(stringResource(message), warning = true)
             BrowseOtherModels(onBack)
         }
         return
@@ -85,7 +97,8 @@ internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) 
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On short screens, keep the actions in the list so they cannot cover the file choices.
-        val pin = maxHeight >= space.row * 7 && LocalDensity.current.fontScale <= 1.5f
+        val rows = if (files.checkFit != null) 10 else 7
+        val pin = maxHeight >= space.row * rows && LocalDensity.current.fontScale <= 1.5f
         Column {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -143,7 +156,9 @@ private fun DownloadReview(
     openPage: (URI) -> Unit
 ) {
     val licence = files.licence?.takeIf { it.isNotBlank() }
-    val total = selected.bytes + (projector?.bytes ?: 0)
+    val extra = projector?.bytes ?: 0
+    if (selected.bytes > Long.MAX_VALUE - extra) return
+    val total = selected.bytes + extra
     Column(Modifier.fillMaxWidth().padding(bottom = OrbitTheme.space.m),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         OrbitDivider()
@@ -153,11 +168,34 @@ private fun DownloadReview(
             onClick = { openPage(files.licencePage) },
             modifier = Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost
         )
-        OrbitButton(
-            text = stringResource(R.string.hub_browser_download, Formatter.formatFileSize(LocalContext.current, total)),
-            onClick = { files.onDownload(selected, projector) },
-            modifier = Modifier.fillMaxWidth()
-        )
+        key(files, selected, projector) {
+            val check = files.checkFit
+            var checked by remember { mutableStateOf(false) }
+            var checking by remember { mutableStateOf(false) }
+            var verdict by remember { mutableStateOf<FitVerdict?>(null) }
+            val scope = rememberCoroutineScope()
+            if (check != null && !checked) {
+                Text(stringResource(R.string.hub_browser_preview), style = OrbitTheme.type.bodySmall,
+                    color = OrbitTheme.colors.muted)
+                OrbitButton(stringResource(R.string.hub_browser_check), {
+                    checking = true
+                    scope.launch {
+                        verdict = withContext(Dispatchers.IO) { check(selected, projector) }
+                        checking = false
+                        checked = true
+                    }
+                }, Modifier.fillMaxWidth(), loading = checking)
+            } else {
+                if (checked) Text(stringResource(fitCopy(verdict)), style = OrbitTheme.type.bodyMedium)
+                if (verdict != FitVerdict.WONT_FIT) {
+                    OrbitButton(
+                        text = stringResource(R.string.hub_browser_download, Formatter.formatFileSize(LocalContext.current, total)),
+                        onClick = { files.onDownload(selected, projector) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -179,8 +217,20 @@ private fun FileRow(
     OrbitListRow(
         title = label,
         subtitle = stringResource(R.string.hub_browser_size, size, file.fit),
-        trailingText = if (showName) stringResource(R.string.hub_browser_file_detail, file.speed, file.filename) else file.speed,
+        trailingText = when {
+            showName && file.speed.isNotEmpty() -> stringResource(R.string.hub_browser_file_detail, file.speed, file.filename)
+            showName -> file.filename
+            else -> file.speed.ifBlank { null }
+        },
         leadingIcon = if (selected) OrbitIcons.Check else null,
         enabled = file.selectable, selected = selected, onClick = onClick
     )
+    file.rating?.let { PhoneModelRatingLines(it, Modifier.padding(horizontal = OrbitTheme.space.m)) }
+}
+
+internal fun fitCopy(verdict: FitVerdict?) = when (verdict) {
+    FitVerdict.RUNS_WELL -> R.string.phone_model_fit_runs_well
+    FitVerdict.TIGHT -> R.string.phone_model_fit_tight
+    FitVerdict.WONT_FIT -> R.string.phone_model_fit_wont_fit
+    null -> R.string.phone_rating_fit_unknown
 }

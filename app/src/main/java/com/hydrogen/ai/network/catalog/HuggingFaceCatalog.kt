@@ -14,7 +14,7 @@ internal data class CatalogFile(val ref: ModelFileRef, val quant: String?, val p
     val usualPick get() = quant == "Q4_K_M" && !projector
 }
 internal data class CatalogChoices(val repo: String, val licence: String?, val licenceUrl: URI,
-    val parameters: Long?, val files: List<CatalogFile>)
+    val parameters: Long?, val files: List<CatalogFile>, val revision: String)
 
 internal class HuggingFaceCatalog(
     private val fetch: (URI) -> String = ::readPublicCatalog,
@@ -52,12 +52,20 @@ internal class HuggingFaceCatalog(
         return URI("https://huggingface.co/models?library=gguf&sort=downloads&num_parameters=max:$maxParameters&search=" + encode(query))
     }
 
-    fun files(repo: String, maxBytes: Long): CatalogChoices? {
+    fun files(repo: String, maxBytes: Long, ref: String? = null, onGated: () -> Unit = {}): CatalogChoices? {
         require(validRepo(repo) && maxBytes >= 0)
-        val o = Json.parseToJsonElement(page(URI("https://huggingface.co/api/models/$repo?blobs=true"))).jsonObject
+        require(ref == null || (ref.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,95}")) && ".." !in ref))
+        val suffix = if (ref == null) "" else "/revision/$ref"
+        val o = Json.parseToJsonElement(page(URI("https://huggingface.co/api/models/$repo$suffix?blobs=true"))).jsonObject
+        if (o["id"] == JsonPrimitive(repo) && o["private"] == JsonPrimitive(false) &&
+            (o["gated"] == JsonPrimitive(true) || o["gated"] == JsonPrimitive("auto") || o["gated"] == JsonPrimitive("manual"))) {
+            onGated()
+            return null
+        }
         if (!publicModel(o) || o["id"]?.jsonPrimitive?.content != repo) return null
         val revision = o["sha"]?.jsonPrimitive?.content ?: return null
         if (!revision.matches(Regex("[a-f0-9]{40}"))) return null
+        if (ref != null && ref.matches(Regex("[a-fA-F0-9]{40}")) && !revision.equals(ref, true)) return null
         val card = o["cardData"] as? JsonObject
         val licence = (card?.get("license") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it.length <= 128 }
         val parameters = (o["gguf"] as? JsonObject)?.get("total")?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }
@@ -73,8 +81,9 @@ internal class HuggingFaceCatalog(
             val name = path.substringAfterLast('/').uppercase(Locale.ROOT)
             val quant = knownQuant.find(name)?.groupValues?.get(1)
             CatalogFile(ref, quant, name.startsWith("MMPROJ") || name.startsWith("MMPROJECTOR"))
-        }.distinctBy { it.ref.path }.sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
-        return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices)
+        }.groupBy { it.ref.path }.values.mapNotNull { it.singleOrNull() }
+            .sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
+        return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices, revision)
     }
 
     companion object {
