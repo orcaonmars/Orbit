@@ -142,8 +142,7 @@ internal class OnDeviceBackend(
                 marker.clear(digest)
                 val prompt = OfflinePrompt.prepare(engine, request.messages, context, limit)
                 val full = StringBuilder()
-                val started = now()
-                engine.generate(prompt, limit) { part ->
+                val elapsed = engine.generateWithTiming(prompt, limit) { part ->
                     if (full.length.toLong() + part.length > 1_000_000L) throw PhoneFailure(PhoneIssue.TOO_LONG)
                     if (part.isNotEmpty()) {
                         full.append(part)
@@ -153,7 +152,7 @@ internal class OnDeviceBackend(
                 }
                 if (full.isEmpty()) throw PhoneFailure(PhoneIssue.FORMAT)
                 val text = full.toString()
-                saveSpeed(id, text, now() - started, onSaved)
+                elapsed?.let { saveSpeed(id, text, it, onSaved) }
                 ChatDispatchResult.Success(text, id, wasStreamed = true)
             }
         } catch (stopped: CancellationException) {
