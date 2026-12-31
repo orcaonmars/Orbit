@@ -1,0 +1,5 @@
+<resources>
+    <string name="phone_model_fit_runs_well">可以流畅运行</string>
+    <string name="phone_model_fit_tight">内存紧张</string>
+    <string name="phone_model_fit_wont_fit">内存不足</string>
+</resources>

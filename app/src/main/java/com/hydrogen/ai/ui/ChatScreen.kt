@@ -435,6 +435,7 @@ fun ChatScreen(
             onUpdateAnswer = rememberUpdateQuestion(updates.takeUnless { openedForATask }, state.readiness.configured, state.conversations),
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = pages::openSettings,
+            onOpenPrivacy = { pages.privacyFromAbout = false; pages.open(ChatPage.PRIVACY) },
             onOpenProject = { projects.sheet = it },
             onOpenChat = { id -> viewModel.selectConversation(id) },
             onOpenDesktop = { showDesktop = true },
@@ -606,7 +607,7 @@ fun ChatScreen(
             )
         }
     }
-    if (showSettings || desktopModelDraft != null) {
+    if (showSettings || desktopModelDraft != null) WithInstalledPhoneSettings(!state.isSending && !state.isDeletingLocalData) {
         RelaySettingsSheet(
             relayConfig = state.relayConfig,
             hasToken = state.hasToken,

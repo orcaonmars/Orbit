@@ -1,0 +1,27 @@
+<resources>
+    <string name="debug_menu_title">调试：最近的进程退出记录</string>
+    <string name="debug_history_loading">正在读取退出记录…</string>
+    <string name="debug_history_empty">Android 暂未提供进程退出记录。</string>
+    <string name="debug_history_unsupported">查看进程退出记录需要 Android 11 或更高版本。</string>
+    <string name="debug_exit_row">%1$s：%2$s</string>
+    <string name="debug_other_reason">其他原因（%1$d）</string>
+    <string-array name="debug_exit_reasons">
+        <item>原因未知</item>
+        <item>正常退出</item>
+        <item>收到信号</item>
+        <item>内存不足</item>
+        <item>应用崩溃</item>
+        <item>原生代码崩溃</item>
+        <item>未响应</item>
+        <item>启动失败</item>
+        <item>权限变更</item>
+        <item>资源使用超限</item>
+        <item>用户请求退出</item>
+        <item>用户已停止应用</item>
+        <item>依赖进程已停止</item>
+        <item>其他原因</item>
+        <item>冻结的进程已停止</item>
+        <item>应用状态已变更</item>
+        <item>应用已更新</item>
+    </string-array>
+</resources>

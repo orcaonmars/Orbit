@@ -108,4 +108,20 @@ class FollowUpTest {
         assertEquals("No transcript scan when displaying suggestions", 2, reads)
         assertNull(pick.draftFor(state.copy(conversations = listOf(current))))
     }
+
+    @Test fun aRetainedSuggestionIsInvalidAsSoonAsTheNextQuestionExists() {
+        val held = FollowUp.forAnswer(chat, 1).first()
+        val next = user.copy(id = "next-question", content = "Something else")
+        val unanswered = chat.copy(messages = chat.messages + next)
+        assertNull(held.draftFor(state.copy(conversations = listOf(unanswered))))
+    }
+
+    @Test fun anUnsuccessfulNewerTurnDoesNotRestoreAnOldSuggestion() {
+        val held = FollowUp.forAnswer(chat, 1).first()
+        val next = user.copy(id = "next-question", content = "Something else")
+        for (status in listOf(MessageStatus.CANCELLED, MessageStatus.FAILED)) {
+            val newer = chat.copy(messages = chat.messages + listOf(next, answer.copy(id = "next-answer", status = status)))
+            assertNull(status.name, held.draftFor(state.copy(conversations = listOf(newer))))
+        }
+    }
 }

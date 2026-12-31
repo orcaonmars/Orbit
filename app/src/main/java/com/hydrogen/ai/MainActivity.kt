@@ -71,11 +71,15 @@ class MainActivity : ComponentActivity() {
         var firstFrameReady = false
         val deadline = android.os.SystemClock.uptimeMillis() + 1_600L
         splash.setKeepOnScreenCondition { !firstFrameReady && android.os.SystemClock.uptimeMillis() < deadline }
-        splash.setOnExitAnimationListener { screen ->
-            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) screen.remove()
-            else screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
-                .withEndAction { screen.remove() }.start()
-        }
+        configureSplashExit<androidx.core.splashscreen.SplashScreenViewProvider>(
+            motionEnabled = android.animation.ValueAnimator::areAnimatorsEnabled,
+            onExit = { listener -> splash.setOnExitAnimationListener { listener(it) } },
+            remove = { it.remove() },
+            fade = { screen ->
+                screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
+                    .withEndAction { screen.remove() }.start()
+            },
+        )
         enableEdgeToEdge()
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         val crashReports = com.hydrogen.ai.data.CrashReports.install(
@@ -114,7 +118,8 @@ class MainActivity : ComponentActivity() {
             relayBackend = HttpGeminiHydrogenRelayBackend(imageLoader = imageLoader),
             googleAiStudioBackend = HttpGoogleAiStudioBackend(imageLoader = imageLoader),
             anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader),
-            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext)
+            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext,
+                com.hydrogen.ai.network.NanoChatBackend.create(applicationContext, (application as OrbitApp).chatVisible))
         )
         val companionClient = HttpCompanionClient()
         val companionSessionStore = AndroidKeystoreCompanionSessionStore(applicationContext)
@@ -125,6 +130,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) updates.opened()
 
         setContent {
+            com.hydrogen.ai.ui.KeepKeyboardSpace()
             val dark = appearance.isDark(isSystemInDarkTheme())
             // A forced Light/Dark theme must also flip the status and navigation bar icons, or they
             // turn invisible (e.g. light icons on the light theme while the phone itself is dark).
@@ -206,6 +212,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() { super.onStart(); (application as OrbitApp).chatWindow(true) }
+    override fun onStop() { (application as OrbitApp).chatWindow(false); super.onStop() }
 
     override fun onDestroy() {
         // A finished activity takes its ViewModel (and any reply) with it.

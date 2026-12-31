@@ -21,6 +21,7 @@ internal enum class DeskDraft(val label: String, val spokenLabel: String, val li
     Goal("Goal", "goal", FLEET_GOAL_LIMIT),
     Answer("Your answer", "answer", FLEET_ANSWER_LIMIT),
     Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT),
+    LeadGoal("Goal", "goal", GOAL_DRAFT_LIMIT, R.string.fleet_goal_label),
     LeadNote("What should change? (optional)", "plan changes", LEAD_NOTE_LIMIT, R.string.fleet_lead_note_label),
     LeadBack("What should change?", "change request", LEAD_NOTE_LIMIT, R.string.fleet_lead_back_note),
     LeadComment("What should change here?", "comment", LEAD_NOTE_LIMIT, R.string.fleet_lead_comment_note)
@@ -34,7 +35,8 @@ internal fun DeskDraftField(
 ) {
     val uiResources = LocalResources.current
     val label = field.labelRes?.let { uiResources.getString(it) } ?: field.label
-    val change: (String) -> Unit = { if (enabled && it.length <= field.limit) onValueChange(it) }
+    // Text that is already too long can still be made shorter.
+    val change: (String) -> Unit = { if (enabled && (it.length <= field.limit || it.length < value.length)) onValueChange(it) }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         // Keep the label outside the input so it never competes with the mic at large type.
         Text(label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelMedium)

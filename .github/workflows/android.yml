@@ -33,6 +33,11 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/model_input_test.cpp -o "$RUNNER_TEMP/model-input-test"
           "$RUNNER_TEMP/model-input-test"
 
+      - name: Check native output timing
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/generation_timing_test.cpp -o "$RUNNER_TEMP/generation-timing-test"
+          "$RUNNER_TEMP/generation-timing-test"
+
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
 

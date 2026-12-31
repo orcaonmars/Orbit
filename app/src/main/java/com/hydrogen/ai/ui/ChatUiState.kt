@@ -12,6 +12,7 @@ import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.ProviderCapabilities
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.RelayConfig
 
@@ -187,6 +188,7 @@ data class ChatUiState(
     internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean, toolServers: Int = 0, chatSync: Boolean = false,
         onlineBackup: Boolean = false, scheduled: Boolean = false) = PrivacyFacts(
         scheduledPrompts = scheduled,
+        onDeviceModelChosen = relayConfig.route == ProviderRoute.LOCAL_OFFLINE && relayConfig.isConfigured,
         onlineBackup = onlineBackup,
         chatSync = chatSync,
         route = relayConfig.route,
