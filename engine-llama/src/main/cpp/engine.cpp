@@ -2,6 +2,7 @@
 #include <llama.h>
 #include "metadata_text.h"
 #include "model_input.h"
+#include "generation_timing.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -92,7 +93,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL JNI_FN(render)(JNIEnv* e,jclass,jobjectA
         need(size>=0,"unsupported_template");need(size<=maxText,"too_large");return bytes(e,std::string(out.data(),size));
     }TRAP(nullptr)
 }
-extern "C" JNIEXPORT void JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray prompt,jint limit,jobject sink){
+extern "C" JNIEXPORT jlong JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray prompt,jint limit,jobject sink){
     try{need(ctx!=nullptr,"not_loaded");need(limit>0 && limit<=4096,"invalid");
         auto t=tokenize(read(e,prompt));int space=static_cast<int>(llama_n_ctx(ctx.get()))-static_cast<int>(t.size());need(space>0,"context_full");
         llama_memory_clear(llama_get_memory(ctx.get()),true);
@@ -100,16 +101,27 @@ extern "C" JNIEXPORT void JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray p
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
         need(sampler!=nullptr,"memory");auto cls=e->GetObjectClass(sink);auto emit=e->GetMethodID(cls,"chunk","([B)V");need(emit!=nullptr,"invalid");
         const auto *v=llama_model_get_vocab(model.get());
+        // Finish any queued prompt computation before starting the output interval.
+        llama_synchronize(ctx.get());
+        check();
+        // Measure only output production, including terminal decode.
+        orbit::GenerationTiming<> timing;
         for(int i=0;i<std::min<int>(limit,space);i++){
             check();auto token=llama_sampler_sample(sampler.get(),ctx.get(),-1);if(llama_vocab_is_eog(v,token))break;
             char small[256];int n=llama_token_to_piece(v,token,small,sizeof(small),0,false);
             std::string piece;if(n<0){need(n>=-maxText,"too_large");piece.resize(-n);
                 n=llama_token_to_piece(v,token,piece.data(),piece.size(),0,false);need(n>=0,"decode_failed");piece.resize(n);
             }else{piece.assign(small,n);}
-            if(!piece.empty()){auto a=bytes(e,piece);e->CallVoidMethod(sink,emit,a);e->DeleteLocalRef(a);if(e->ExceptionCheck())return;}
+            if(!piece.empty()){
+                timing.beforeChunk();
+                auto a=bytes(e,piece);e->CallVoidMethod(sink,emit,a);e->DeleteLocalRef(a);
+                if(e->ExceptionCheck())return 0;
+                timing.afterChunk();
+            }
             if(i+1<std::min<int>(limit,space))decode(&token,1);
         }
-    }TRAP()
+        return timing.finishNanos();
+    }TRAP(0)
 }
 extern "C" JNIEXPORT jlongArray JNICALL JNI_FN(bench)(JNIEnv* e,jclass){
     try{need(ctx!=nullptr,"not_loaded");auto t=tokenize("Hello");auto token=t.back();

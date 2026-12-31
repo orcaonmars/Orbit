@@ -28,6 +28,10 @@ class PhoneWordSpeedTest {
         override val bindingAlive = true
         var blockLoad: (suspend () -> Unit)? = null
         var clock = 0L
+        var prefillNanos = 0L
+        var generationNanos = 2_000_000_000L
+        var terminalNanos = 0L
+        var omitReceipt = false
         var stop = false
         var prompt = ""
         var emitted = listOf("ca", "fé, ", "日", "本", "! 4")
@@ -37,9 +41,15 @@ class PhoneWordSpeedTest {
         override suspend fun count(prompt: String) = 4
         override suspend fun generate(prompt: String, limit: Int, emit: suspend (String) -> Unit) {
             this.prompt = prompt
-            clock += 2_000_000_000L
+            clock += prefillNanos
+            clock += generationNanos
             emitted.forEach { emit(it) }
+            clock += terminalNanos
             if (stop) throw CancellationException("stop")
+        }
+        override suspend fun generateWithTiming(prompt: String, limit: Int, emit: suspend (String) -> Unit): Long? {
+            generate(prompt, limit, emit)
+            return generationNanos.takeUnless { omitReceipt }
         }
         override fun close() {}
     }
@@ -74,6 +84,41 @@ class PhoneWordSpeedTest {
         assertEquals(48, basic.completionTokenBudget)
         assertTrue(basic.attachments.isEmpty() && basic.tools.isEmpty())
         assertEquals(listOf(id to 1.0, id to 1.0), samples)
+    }
+
+    @Test fun excludesPrefillAndSlowConsumerFromMeasuredOutputRate() = runBlocking {
+        val engine = Engine().apply {
+            emitted = listOf("One two three four five ", "six seven eight nine ten")
+            prefillNanos = 20_000_000_000L
+            generationNanos = 1_000_000_000L
+            terminalNanos = 5_000_000_000L
+        }
+        val rates = mutableListOf<Double>()
+        val local = backend(engine) { _, rate -> rates.add(rate) }
+        val result = local.sendChat(PhoneModelSpeedTest.request(id)!!, config, null) {
+            engine.clock += 15_000_000_000L
+        }
+        assertTrue(result is ChatDispatchResult.Success)
+        assertEquals(listOf(10.0), rates)
+        assertEquals(10.0, local.testSpeed(id)!!, 0.0)
+    }
+
+    @Test fun invalidOrMissingTimingDoesNotReplaceAnExistingMeasurement() = runBlocking {
+        assertEquals(10L, PhoneWordSpeed.validReceipt(10, 20))
+        assertNull(PhoneWordSpeed.validReceipt(0, 20))
+        assertNull(PhoneWordSpeed.validReceipt(-1, 20))
+        assertNull(PhoneWordSpeed.validReceipt(Long.MAX_VALUE, 20))
+        val engine = Engine().apply { emitted = listOf("two words") }
+        val rates = mutableListOf<Double>()
+        val local = backend(engine) { _, rate -> rates.add(rate) }
+        assertEquals(1.0, local.testSpeed(id)!!, 0.0)
+        engine.omitReceipt = true
+        assertNull(local.testSpeed(id))
+        assertTrue(local.sendChat(PhoneModelSpeedTest.request(id)!!, config, null) {} is ChatDispatchResult.Success)
+        engine.omitReceipt = false
+        engine.generationNanos = 900_000L
+        assertNull(local.testSpeed(id))
+        assertEquals(listOf(1.0), rates)
     }
 
     @Test fun stoppingTheBenchmarkDuringLoadStillAllowsANormalReply() = runBlocking {

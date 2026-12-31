@@ -9,9 +9,12 @@ import java.util.Locale
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A visible word is a Unicode word-boundary segment containing a letter or digit. Count the
- * assembled output, not callback chunks or tokens. Timing includes generation, not GGUF loading.
+ * assembled output, not callback chunks or tokens. GGUF timing is the native output generation
+ * interval, excluding prompt prefill and callback delays. The system model supplies its own interval.
  * Nothing from the answer is stored. Tiny sub-millisecond intervals are too noisy to label. */
 internal object PhoneWordSpeed {
+    fun validReceipt(nanos: Long, wallNanos: Long): Long? = nanos.takeIf { it > 0 && it <= wallNanos }
+
     fun rate(text: String, elapsedNanos: Long): Double? {
         if (elapsedNanos < 1_000_000L || text.isEmpty()) return null
         val words = BreakIterator.getWordInstance(Locale.ROOT).also { it.setText(text) }

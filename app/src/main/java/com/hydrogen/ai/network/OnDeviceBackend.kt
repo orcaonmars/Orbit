@@ -111,7 +111,7 @@ internal class OnDeviceBackend(
                 val started = now()
                 val result = nano?.sendChat(request, config, null, onStreamDelta)
                     ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
-                if (result is ChatDispatchResult.Success) saveSpeed(id, result.assistantText, started, onSaved)
+                if (result is ChatDispatchResult.Success) saveSpeed(id, result.assistantText, now() - started, onSaved)
                 return@withContext result
             }
             val (digest, file, context) = checkGguf(config)
@@ -138,8 +138,7 @@ internal class OnDeviceBackend(
                 marker.clear(digest)
                 val prompt = OfflinePrompt.prepare(engine, request.messages, context, limit)
                 val full = StringBuilder()
-                val started = now()
-                engine.generate(prompt, limit) { part ->
+                val elapsed = engine.generateWithTiming(prompt, limit) { part ->
                     if (full.length.toLong() + part.length > 1_000_000L) throw PhoneFailure(PhoneIssue.TOO_LONG)
                     if (part.isNotEmpty()) {
                         full.append(part)
@@ -149,7 +148,7 @@ internal class OnDeviceBackend(
                 }
                 if (full.isEmpty()) throw PhoneFailure(PhoneIssue.FORMAT)
                 val text = full.toString()
-                saveSpeed(id, text, started, onSaved)
+                elapsed?.let { saveSpeed(id, text, it, onSaved) }
                 ChatDispatchResult.Success(text, id, wasStreamed = true)
             }
         } catch (stopped: CancellationException) {
@@ -166,8 +165,7 @@ internal class OnDeviceBackend(
         } finally { lock.unlock() }
     }
 
-    private suspend fun saveSpeed(id: String, text: String, started: Long, onSaved: (Double) -> Unit) {
-        val elapsed = now() - started
+    private suspend fun saveSpeed(id: String, text: String, elapsed: Long, onSaved: (Double) -> Unit) {
         currentCoroutineContext().ensureActive()
         val rate = PhoneWordSpeed.rate(text, elapsed) ?: return
         // A missed optional sample must never turn a completed reply into a failure.

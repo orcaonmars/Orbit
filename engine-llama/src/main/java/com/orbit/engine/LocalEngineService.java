@@ -75,11 +75,13 @@ public final class LocalEngineService extends Service {
                         NativeEngine.load(input.getFd(),args.getInt("context",4096));break;
                     case EngineWire.UNLOAD: NativeEngine.unload();break;
                     case EngineWire.GENERATE:
-                        NativeEngine.generate(utf8(args.getString("prompt")),args.getInt("maxTokens",512),bytes->{
+                        long generated=NativeEngine.generate(utf8(args.getString("prompt")),args.getInt("maxTokens",512),bytes->{
                             Bundle b=new Bundle();b.putByteArray("bytes",bytes);
                             if(!lifetime.canReply(job) || !reply(peer,id,EngineWire.CHUNK,b))
                                 throw new IllegalStateException("disconnected");
-                        }); break;
+                        });
+                        if(generated>0) result.putLong(EngineWire.GENERATION_NANOS,generated);
+                        break;
                     case EngineWire.BENCH: result=benchResult(NativeEngine.bench());break;
                     case EngineWire.METADATA:
                         result.putString("name",text(NativeEngine.metadata(false)));
