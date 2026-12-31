@@ -1,0 +1,4 @@
+<resources>
+    <string name="phone_speed_test_saved">已保存测速结果</string>
+    <string name="phone_speed_test_empty">未能测出速度。请等模型就绪后再试。</string>
+</resources>

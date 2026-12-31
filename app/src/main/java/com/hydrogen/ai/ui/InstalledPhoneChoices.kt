@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
@@ -9,6 +10,7 @@ import androidx.compose.ui.Modifier
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -21,6 +23,13 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.model.offline.InstalledModel
 import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.offline.ModelStore
+import com.hydrogen.ai.model.offline.FitVerdict
+import com.hydrogen.ai.model.offline.PhoneModelCandidate
+import com.hydrogen.ai.model.offline.PhoneModelRatings
+import com.hydrogen.ai.network.PhoneModelSpeedTest
+import com.hydrogen.ai.ui.components.PhoneModelPriorityChooser
+import com.hydrogen.ai.ui.components.PhoneModelRatingLines
+import com.hydrogen.ai.ui.components.PhoneModelRecommendation as RankedPhoneRecommendation
 import com.hydrogen.ai.network.NanoChatBackend
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
 import com.hydrogen.ai.ondevice.PhoneModelStatus
@@ -37,7 +46,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 internal data class PhoneInventory(val files: List<InstalledModel> = emptyList(), val nanoPossible: Boolean = false,
-    val readError: Boolean = false) {
+    val readError: Boolean = false,
+    val candidates: List<PhoneModelCandidate> = emptyList(), val nanoMeasuredSpeed: Double? = null,
+    val loaded: Boolean = true) {
     fun matches(file: InstalledModel, query: String) =
         file.file.contains(query, ignoreCase = true) || file.repo.contains(query, ignoreCase = true)
     fun matchCount(query: String) = files.count { matches(it, query) } +
@@ -48,17 +59,34 @@ internal data class PhoneInventory(val files: List<InstalledModel> = emptyList()
 internal fun rememberPhoneInventory(revision: Int = 0): PhoneInventory {
     val ctx = LocalContext.current.applicationContext
     val life = LocalLifecycleOwner.current.lifecycle
-    val inventory by produceState(PhoneInventory(), ctx, life, revision) {
+    val inventory by produceState(PhoneInventory(loaded = false), ctx, life, revision) {
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = withContext(Dispatchers.IO) {
                 val possible = MlKitPhoneModel.mayBeSupported(ctx)
-                try { PhoneInventory(ModelStore(ctx.filesDir).available(), possible) }
+                try {
+                    val installed = ModelStore(ctx.filesDir).availableFiles()
+                    PhoneInventory(installed.map { it.first }, possible,
+                        candidates = installedPhoneCandidates(ctx, installed),
+                        nanoMeasuredSpeed = if (possible) PhoneModelSpeedTest.measuredNano(ctx) else null)
+                }
                 catch (_: IOException) { PhoneInventory(nanoPossible = possible, readError = true) }
             }
             awaitCancellation()
         }
     }
     return inventory
+}
+
+/** Visible even on an empty install: picking a preference does not require selecting or downloading a model. */
+@Composable
+internal fun PhonePrioritySummary(inventory: PhoneInventory, soc: String? = phoneRatingSoc()) {
+    val (priority, changePriority) = rememberPhoneModelPriority()
+    if (inventory.loaded && !inventory.readError) {
+        val recommended = remember(inventory.candidates, priority, soc) { PhoneModelRatings.recommend(inventory.candidates, priority, soc) }
+        val name = recommended?.id?.let { id -> inventory.files.firstOrNull { "gguf:${it.sha256}" == id }?.file }
+        RankedPhoneRecommendation(name, priority, tight = recommended?.fit == FitVerdict.TIGHT)
+    }
+    PhoneModelPriorityChooser(priority, changePriority)
 }
 
 @Composable
@@ -69,9 +97,21 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
     val scope = rememberCoroutineScope()
     var check by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    val speedChecks = rememberPickerSpeedChecks()
+    val soc = phoneRatingSoc()
+    if (query.isBlank()) {
+        PhonePrioritySummary(inventory, soc)
+    }
     if (inventory.nanoPossible && "Gemini Nano".contains(query, ignoreCase = true)) {
         OrbitListRow("Gemini Nano", subtitle = stringResource(R.string.first_phone_notice),
-            selected = selected == "nano", enabled = !checking, onClick = { check = true })
+            selected = selected == "nano", enabled = allowRemoval && !checking && !removing && speedChecks.running == null, onClick = { check = true })
+        // The system model does not publish its weight size, quantization or parameter count.
+        val nano = PhoneModelCandidate("nano", null, null, null, null, inventory.nanoMeasuredSpeed)
+        PhoneModelRatingLines(PhoneModelRatings.rate(nano, soc))
+        if (selected == "nano" || inventory.nanoMeasuredSpeed != null) {
+            TestInstalledPhoneSpeed("nano", "Gemini Nano", speedChecks, allowRemoval && !checking && !removing, onRemoved)
+        }
     }
     if (check) OrbitDialog(title = "Gemini Nano", onDismiss = { check = false },
         confirm = OrbitDialogAction(stringResource(R.string.first_phone_check)) {
@@ -90,7 +130,6 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
         }, dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { check = false }
     ) { Text(stringResource(R.string.first_phone_notice)) }
     var pending by remember { mutableStateOf<InstalledModel?>(null) }
-    var removing by remember { mutableStateOf(false) }
     pending?.let { model ->
         OrbitDialog(title = stringResource(R.string.offline_remove_title, model.file),
             onDismiss = { if (!removing) pending = null },
@@ -111,14 +150,26 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
             dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel), enabled = !removing) { pending = null }
         ) { Text(stringResource(R.string.offline_remove_notice)) }
     }
+    val candidatesById = remember(inventory.candidates) { inventory.candidates.associateBy { it.id } }
     inventory.files.filter { inventory.matches(it, query) }
         .forEach { file ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OrbitListRow(file.file, selected = selected == "gguf:${file.sha256}", modifier = Modifier.weight(1f),
-                    enabled = !removing, subtitle = stringResource(R.string.offline_picker_file,
-                        android.text.format.Formatter.formatShortFileSize(ctx, file.size)), onClick = { choose("gguf:${file.sha256}") })
-                IconButton(enabled = allowRemoval && !removing, onClick = { pending = file }) {
-                    Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
+            val id = "gguf:${file.sha256}"
+            key(id) {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OrbitListRow(file.file, selected = selected == id, modifier = Modifier.weight(1f),
+                            enabled = allowRemoval && !removing && !checking && speedChecks.running == null, subtitle = stringResource(
+                                R.string.offline_picker_file, android.text.format.Formatter.formatShortFileSize(ctx, file.size)
+                            ), onClick = { choose(id) })
+                        IconButton(enabled = allowRemoval && !removing && !checking && speedChecks.running == null, onClick = { pending = file }) {
+                            Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
+                        }
+                    }
+                    val candidate = candidatesById[id] ?: PhoneModelCandidate(id, null, file.size, file.parameters,
+                        file.quant, file.measuredWordsPerSecond, file.activeParameters)
+                    PhoneModelRatingLines(PhoneModelRatings.rate(candidate, soc))
+                    val canTry = candidate.fit == FitVerdict.RUNS_WELL || candidate.fit == FitVerdict.TIGHT
+                    TestInstalledPhoneSpeed(id, file.file, speedChecks, allowRemoval && !removing && !checking && canTry, onRemoved)
                 }
             }
         }
