@@ -821,7 +821,7 @@
     <string name="ui_checking_your_pc">Checking your PC…</string>
     <string name="ui_choose_a_project_in_phone_on_your_pc_then">Choose a project in Phone on your PC, then refresh this list.</string>
     <string name="ui_choose_again">Choose again</string>
-    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">From ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop. Choose the export or backup file. Text only.</string>
+    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop. Choose the export or backup file. Text only.</string>
     <string name="ui_choose_one_folder_you_ll_see_its_name_again">Choose one folder. You’ll see its name again before starting.</string>
     <string name="ui_choose_qr_image">Choose QR image</string>
     <string name="ui_choose_share_once_in_orbit_desktop_then_check_here">Choose Share once in Orbit Desktop, then check here. The request lasts one minute.</string>
