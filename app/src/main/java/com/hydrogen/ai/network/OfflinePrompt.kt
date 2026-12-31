@@ -17,6 +17,12 @@ internal interface EngineSession : AutoCloseable {
     suspend fun render(turns: List<PhoneTurn>): String
     suspend fun count(prompt: String): Int
     suspend fun generate(prompt: String, limit: Int, emit: suspend (String) -> Unit)
+
+    /** Optional monotonic output generation receipt, in nanoseconds; absent if not measured. */
+    suspend fun generateWithTiming(prompt: String, limit: Int, emit: suspend (String) -> Unit): Long? {
+        generate(prompt, limit, emit)
+        return null
+    }
 }
 
 /** Keep the instructions and latest question. Drop whole older turns, never half a pair. */

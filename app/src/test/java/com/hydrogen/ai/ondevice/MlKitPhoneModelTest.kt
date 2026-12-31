@@ -47,6 +47,20 @@ class MlKitPhoneModelTest {
         assertEquals(1, creations)
     }
 
+    @Test fun firstRunSamplesOnlyAnAvailableCompletedLocalAnswer() = runBlocking {
+        val calls = Fake(FeatureStatus.DOWNLOADABLE)
+        val samples = mutableListOf<Pair<String, Long>>()
+        var clock = 0L
+        val model = MlKitPhoneModel({ true }, { answer, elapsed -> samples += answer to elapsed }, { clock }) { calls }
+        assertEquals(PhoneAnswer.Unavailable, model.answer("Hello"))
+        calls.feature = FeatureStatus.AVAILABLE
+        calls.response = { clock += 400_000_000L; "One word." }
+        assertEquals(PhoneAnswer.Text("One word."), model.answer("Hello"))
+        calls.response = { " " }
+        assertEquals(PhoneAnswer.Failed, model.answer("Hello"))
+        assertEquals(listOf("One word." to 400_000_000L), samples)
+    }
+
     @Test fun checkingOrAskingNeverDownloadsEvenWithUnknownStatus() = runBlocking {
         val calls = Fake(FeatureStatus.DOWNLOADABLE)
         val model = MlKitPhoneModel({ true }) { calls }
