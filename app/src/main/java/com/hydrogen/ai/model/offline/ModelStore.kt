@@ -33,7 +33,7 @@ internal class ModelStore(filesDir: File) {
     }
 
     /** Removes only this registered digest, never the original file selected for import. */
-    fun remove(expected: InstalledModel): Boolean = synchronized(lock) {
+    fun remove(expected: InstalledModel, clearLoadMarker: (String) -> Unit = {}): Boolean = synchronized(lock) {
         require(digest.matches(expected.sha256))
         val records = read()
         if (expected !in records) return false
@@ -42,8 +42,12 @@ internal class ModelStore(filesDir: File) {
             throw IOException("Invalid installed file")
         }
         // If space or permissions prevent cleanup, leave the row intact for a retry.
-        Files.deleteIfExists(weight)
-        write(records.filterNot { it.sha256 == expected.sha256 })
+        val use = PhoneModelFileUse.claim(expected.sha256) ?: throw IOException("Model in use")
+        use.use {
+            Files.deleteIfExists(weight)
+            write(records.filterNot { it.sha256 == expected.sha256 })
+            clearLoadMarker(expected.sha256)
+        }
         true
     }
 

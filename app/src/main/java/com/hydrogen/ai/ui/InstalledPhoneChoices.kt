@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.offline.InstalledModel
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.network.NanoChatBackend
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
@@ -98,7 +99,9 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
                 removing = true
                 scope.launch {
                     try {
-                        val removed = withContext(Dispatchers.IO) { ModelStore(ctx.filesDir).remove(model) }
+                        val removed = withContext(Dispatchers.IO) {
+                            ModelStore(ctx.filesDir).remove(model) { PhoneModelFileUse.clearReceipt(ctx, it) }
+                        }
                         if (!removed) problem = R.string.offline_remove_changed
                         onRemoved()
                     } catch (_: IOException) { problem = R.string.offline_remove_failed }
