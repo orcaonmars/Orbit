@@ -138,6 +138,7 @@ class NanoConsentPrivacyDeletionTest {
         seed(context)
         val configs = SharedPrefsRelayConfigStore(context)
         configs.saveConfig(nanoConfig)
+        var commitFailures = 0
         val wrapped = object : ContextWrapper(context) {
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
                 val real = super.getSharedPreferences(name, mode)
@@ -146,8 +147,13 @@ class NanoConsentPrivacyDeletionTest {
                     override fun edit(): SharedPreferences.Editor {
                         val editor = real.edit()
                         return object : SharedPreferences.Editor by editor {
+                            override fun remove(key: String?): SharedPreferences.Editor {
+                                editor.remove(key)
+                                return this
+                            }
                             override fun commit(): Boolean {
-                                editor.commit()
+                                assertTrue(editor.commit())
+                                commitFailures++
                                 return false
                             }
                         }
@@ -157,6 +163,7 @@ class NanoConsentPrivacyDeletionTest {
         }
 
         val (success, notice) = deleteAll(wrapped)
+        assertEquals(1, commitFailures)
         assertFalse(success)
         assertTrue(notice.orEmpty().contains("model settings"))
         assertNotEquals(ProviderRoute.LOCAL_OFFLINE, configs.loadConfig().route)
