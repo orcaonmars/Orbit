@@ -176,3 +176,22 @@ jobs:
           name: android-device-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
           path: device-results/
+
+      - name: Measure five cold launches on the disposable emulator
+        if: ${{ !cancelled() }}
+        timeout-minutes: 7
+        shell: bash
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_cold_launch.py'
+          mapfile -t apks < <(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          python3 scripts/check_cold_launch.py "$ANDROID_HOME/platform-tools/adb" "${apks[0]}" device-results/cold-launch.json
+
+      - name: Retain the cold launch report
+        if: ${{ always() && !cancelled() && hashFiles('device-results/cold-launch.json') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cold-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: error
+          path: device-results/cold-launch.json
