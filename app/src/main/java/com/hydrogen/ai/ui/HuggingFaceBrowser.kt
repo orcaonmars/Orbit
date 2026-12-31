@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -86,6 +88,13 @@ internal fun HuggingFaceBrowser(
 
     OrbitSheet(onDismiss = onDismiss) {
         val current = repo
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val review: (String) -> Unit = {
+            keyboard?.hide()
+            focus.clearFocus()
+            repo = it
+        }
         BackHandler(enabled = current != null) { repo = null }
         Column(Modifier.widthIn(max = OrbitTheme.width.page).fillMaxSize().imePadding().padding(horizontal = space.l),
             verticalArrangement = Arrangement.spacedBy(space.m)) {
@@ -116,13 +125,13 @@ internal fun HuggingFaceBrowser(
                     // Sharing or pasting a link is not consent to contact a server.
                     Text(link.repo, style = OrbitTheme.type.titleSmall)
                     link.file?.let { Text(it, style = OrbitTheme.type.bodySmall) }
-                    OrbitButton(stringResource(R.string.hub_browser_review), { repo = link.repo }, Modifier.fillMaxWidth())
+                    OrbitButton(stringResource(R.string.hub_browser_review), { review(link.repo) }, Modifier.fillMaxWidth())
                 } else if (looksLikeLink(query)) {
                     OrbitProblem(stringResource(R.string.hub_browser_link_error))
                 } else if (query.length > 120) {
                     OrbitProblem(stringResource(R.string.hub_browser_long))
                 } else key(query, maxParameters, catalog) {
-                    ModelResults(catalog, query, maxParameters, scroll, ::open) { repo = it }
+                    ModelResults(catalog, query, maxParameters, scroll, ::open, review)
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -89,6 +90,8 @@ class HubLinkReviewTest {
         waitFor("Check fit")
         compose.onNodeWithText("Check fit").performClick()
         waitFor("Won’t fit")
+        compose.onNode(hasText("Q3_K_S") and hasText("Fits this phone", substring = true)).assertExists()
+        compose.onNodeWithText("· Won’t fit", substring = true).assertExists()
         compose.onNodeWithText("Download ", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Q3_K_S").performClick()
         compose.onNodeWithText("Check fit").performClick()

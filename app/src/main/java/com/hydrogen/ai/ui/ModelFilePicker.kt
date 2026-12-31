@@ -70,6 +70,7 @@ internal sealed interface BrowserFiles {
 }
 
 private const val USUAL = "Q4_K_M"
+private data class FitReview(val verdict: FitVerdict?)
 
 @Composable
 internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) -> Unit, onBack: () -> Unit) {
@@ -94,6 +95,7 @@ internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) 
     var extra by rememberSaveable(repo, files.revision) { mutableStateOf<String?>(null) }
     val selected = variants.singleOrNull { it.selectable && it.filename == choice }
     val projector = projectors.singleOrNull { it.selectable && it.filename == extra }
+    var reviewed by remember(files, selected, projector) { mutableStateOf<FitReview?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On short screens, keep the actions in the list so they cannot cover the file choices.
@@ -111,7 +113,10 @@ internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) 
                         color = OrbitTheme.colors.muted)
                 }
                 items(variants, key = { it.filename }) { file ->
-                    FileRow(file, file == selected, labels[file.label] != 1, usual = file.label == USUAL) {
+                    val row = if (file == selected && reviewed != null) {
+                        file.copy(fit = stringResource(fitCopy(reviewed?.verdict)))
+                    } else file
+                    FileRow(row, file == selected, labels[file.label] != 1, usual = file.label == USUAL) {
                         choice = file.filename
                     }
                 }
@@ -136,9 +141,9 @@ internal fun ModelFilePicker(repo: String, files: BrowserFiles, openPage: (URI) 
                         }
                     }
                 }
-                if (!pin) item { DownloadReview(files, selected, projector, openPage) }
+                if (!pin) item { DownloadReview(files, selected, projector, openPage, reviewed) { reviewed = it } }
             }
-            if (pin && selected != null) DownloadReview(files, selected, projector, openPage)
+            if (pin && selected != null) DownloadReview(files, selected, projector, openPage, reviewed) { reviewed = it }
         }
     }
 }
@@ -153,7 +158,9 @@ private fun DownloadReview(
     files: BrowserFiles.Available,
     selected: BrowserFile,
     projector: BrowserFile?,
-    openPage: (URI) -> Unit
+    openPage: (URI) -> Unit,
+    reviewed: FitReview?,
+    onReview: (FitReview) -> Unit
 ) {
     val licence = files.licence?.takeIf { it.isNotBlank() }
     val extra = projector?.bytes ?: 0
@@ -170,24 +177,22 @@ private fun DownloadReview(
         )
         key(files, selected, projector) {
             val check = files.checkFit
-            var checked by remember { mutableStateOf(false) }
             var checking by remember { mutableStateOf(false) }
-            var verdict by remember { mutableStateOf<FitVerdict?>(null) }
             val scope = rememberCoroutineScope()
-            if (check != null && !checked) {
+            if (check != null && reviewed == null) {
                 Text(stringResource(R.string.hub_browser_preview), style = OrbitTheme.type.bodySmall,
                     color = OrbitTheme.colors.muted)
                 OrbitButton(stringResource(R.string.hub_browser_check), {
                     checking = true
                     scope.launch {
-                        verdict = withContext(Dispatchers.IO) { check(selected, projector) }
+                        val verdict = withContext(Dispatchers.IO) { check(selected, projector) }
+                        onReview(FitReview(verdict))
                         checking = false
-                        checked = true
                     }
                 }, Modifier.fillMaxWidth(), loading = checking)
             } else {
-                if (checked) Text(stringResource(fitCopy(verdict)), style = OrbitTheme.type.bodyMedium)
-                if (verdict != FitVerdict.WONT_FIT) {
+                if (reviewed != null) Text(stringResource(fitCopy(reviewed.verdict)), style = OrbitTheme.type.bodyMedium)
+                if (reviewed?.verdict != FitVerdict.WONT_FIT) {
                     OrbitButton(
                         text = stringResource(R.string.hub_browser_download, Formatter.formatFileSize(LocalContext.current, total)),
                         onClick = { files.onDownload(selected, projector) },
