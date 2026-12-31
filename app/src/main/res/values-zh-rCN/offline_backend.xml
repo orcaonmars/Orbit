@@ -1,0 +1,11 @@
+<resources>
+    <string name="offline_missing">此模型尚未安装。请选择已安装的模型。</string>
+    <string name="offline_load_stopped">上次加载此模型时意外中断。请改用较小的模型文件或缩短上下文后再试。</string>
+    <string name="offline_reply_stopped">手机模型已停止。已显示的内容会保留；如回复不完整，可点按“继续”。</string>
+    <string name="offline_format">不支持此模型文件或其对话格式。请选择其他模型。</string>
+    <string name="offline_too_long">消息和指令超出了手机模型的上下文长度。请缩短消息。</string>
+    <string name="offline_text_only">此手机模型仅支持文本。请移除附件并关闭工具后再发送。</string>
+    <string name="offline_no_memory">可用内存不足。请关闭其他应用或选择较小的模型文件。</string>
+    <string name="offline_busy">手机模型正在回复。请等待回复结束，或先将其停止。</string>
+    <string name="offline_storage">无法保存模型加载状态。请检查可用存储空间后再试。</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="offline_missing">This phone model is not installed. Choose an installed model.</string>
+    <string name="offline_load_stopped">This model stopped while loading. Choose a smaller file or a shorter context before trying again.</string>
+    <string name="offline_reply_stopped">The phone model stopped. Any text already shown is saved. Use Continue for a partial reply.</string>
+    <string name="offline_format">This file or its chat format is not supported. Choose another model.</string>
+    <string name="offline_too_long">This message and its instructions are too long for the phone model. Shorten the message.</string>
+    <string name="offline_text_only">This phone model accepts text only. Remove attachments and tools before sending.</string>
+    <string name="offline_no_memory">There is not enough free memory for this model. Close other apps or choose a smaller file.</string>
+    <string name="offline_busy">The phone model is already answering. Wait for the reply or stop it first.</string>
+    <string name="offline_storage">Orbit could not save the model load state. Check available storage and try again.</string>
+</resources>
