@@ -41,7 +41,7 @@ internal class LocalFileImport(private val filesDir: File, private val clearLoad
             if (header.weightFileCount != 1 || header.architecture !in ARCHITECTURES)
                 throw IOException("Unsupported architecture or split file")
             val record = InstalledModel("", name, hash.digest().joinToString("") { "%02x".format(it) }, count,
-                "unknown", "unknown", parameters, experts = header.experts)
+                "unknown", header.quant ?: "unknown", parameters, experts = header.experts)
             active()
             val use = PhoneModelFileUse.claim(record.sha256) ?: throw IOException("Model in use")
             use.use {

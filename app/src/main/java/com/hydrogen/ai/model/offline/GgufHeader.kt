@@ -16,7 +16,9 @@ internal data class MoeExperts(val count: Long, val usedCount: Long) {
 internal data class GgufHeader(
     val architecture: String, val layers: Long?, val embedding: Long?,
     val heads: Long?, val kvHeads: Long?, val keyLength: Long?, val valueLength: Long?,
-    val trainingContext: Long?, val experts: MoeExperts? = null, val weightFileCount: Int = 1
+    val trainingContext: Long?, val experts: MoeExperts? = null, val weightFileCount: Int = 1,
+    /** The file's declared predominant weight format; native loading still checks tensor layout. */
+    val quant: String? = null
 ) {
     companion object {
         /** Count tensor dimensions for a local file without guessing from its size or file name. */
