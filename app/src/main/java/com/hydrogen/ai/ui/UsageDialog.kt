@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitDivider
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.OrbitListRow
@@ -12,9 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,7 +119,7 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
                         if (report.grouping == Usage.Grouping.SUMMARY && report.models.isNotEmpty()) {
                             breakdown(report.summary, "all")
                             item { Heading(R.string.usage_by_chat) }
-                            items(report.chats, key = { "chat " + it.id }) { PartRow(it) }
+                            itemsIndexed(report.chats, key = { _, part -> "chat " + part.id }) { index, part -> PartRow(part, index > 0) }
                         } else if (report.periods.isNotEmpty()) {
                             item { Text(stringResource(R.string.usage_period_hint), style = type.bodySmall, color = colors.muted) }
                             val format = if (report.grouping == Usage.Grouping.MONTH) month else day
@@ -148,9 +148,9 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
 
 private fun LazyListScope.breakdown(part: Usage.Breakdown, period: String) {
     item { Heading(R.string.usage_by_provider) }
-    items(part.providers, key = { "$period provider " + it.id }) { PartRow(it) }
+    itemsIndexed(part.providers, key = { _, row -> "$period provider " + row.id }) { index, row -> PartRow(row, index > 0) }
     item { Heading(R.string.usage_by_model) }
-    items(part.models, key = { "$period model " + it.id }) { PartRow(it) }
+    itemsIndexed(part.models, key = { _, row -> "$period model " + row.id }) { index, row -> PartRow(row, index > 0) }
 }
 
 @Composable
@@ -178,13 +178,16 @@ private fun amounts(spend: ChatSpend): List<String> = listOfNotNull(
     spend.reported?.let { stringResource(R.string.ui_openrouter_reported_credits, it.shown()) }
 ).ifEmpty { listOf(stringResource(R.string.ui_no_cost_available)) }
 
+/** Figures to read, so rows with a line between them and no card. */
 @Composable
-private fun PartRow(part: Usage.Part) {
+private fun PartRow(part: Usage.Part, divided: Boolean) {
     val type = OrbitTheme.type
+    val space = OrbitTheme.space
     val muted = OrbitTheme.colors.muted
-    Surface(color = OrbitTheme.colors.surface2, contentColor = OrbitTheme.colors.text, shape = OrbitTheme.shapes.m) {
-        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(OrbitTheme.space.m),
-            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
+    Column {
+        if (divided) OrbitDivider(Modifier.padding(bottom = space.s))
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(vertical = space.xs),
+            verticalArrangement = Arrangement.spacedBy(space.xs)) {
             Text(part.service?.let { stringResource(R.string.ui_, part.name, it) } ?: part.name, Modifier.fillMaxWidth(), style = type.titleSmall)
             amounts(part.spend).forEach { Text(it, Modifier.fillMaxWidth(), style = type.bodyMedium) }
             Text(tokens(part.spend), Modifier.fillMaxWidth(), style = type.bodyMedium)
