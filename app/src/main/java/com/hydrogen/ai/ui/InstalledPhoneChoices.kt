@@ -36,6 +36,8 @@ import com.hydrogen.ai.ondevice.PhoneModelStatus
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitListRow
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,7 +50,7 @@ import java.io.IOException
 internal data class PhoneInventory(val files: List<InstalledModel> = emptyList(), val nanoPossible: Boolean = false,
     val readError: Boolean = false,
     val candidates: List<PhoneModelCandidate> = emptyList(), val nanoMeasuredSpeed: Double? = null,
-    val loaded: Boolean = true) {
+    val loaded: Boolean = true, val blockedDigests: Set<String> = emptySet()) {
     fun matches(file: InstalledModel, query: String) =
         file.file.contains(query, ignoreCase = true) || file.repo.contains(query, ignoreCase = true)
     fun matchCount(query: String) = files.count { matches(it, query) } +
@@ -56,17 +58,19 @@ internal data class PhoneInventory(val files: List<InstalledModel> = emptyList()
 }
 
 @Composable
-internal fun rememberPhoneInventory(revision: Int = 0): PhoneInventory {
+internal fun rememberPhoneInventory(revision: Int = 0, replyBusy: Boolean = false): PhoneInventory {
     val ctx = LocalContext.current.applicationContext
     val life = LocalLifecycleOwner.current.lifecycle
-    val inventory by produceState(PhoneInventory(loaded = false), ctx, life, revision) {
+    // Re-open the index after a reply finishes even while the picker stays on-screen.
+    val inventory by produceState(PhoneInventory(loaded = false), ctx, life, revision to replyBusy) {
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = withContext(Dispatchers.IO) {
                 val possible = MlKitPhoneModel.mayBeSupported(ctx)
                 try {
                     val installed = ModelStore(ctx.filesDir).availableFiles()
+                    val facts = installedPhoneCandidates(ctx, installed)
                     PhoneInventory(installed.map { it.first }, possible,
-                        candidates = installedPhoneCandidates(ctx, installed),
+                        candidates = facts.candidates, blockedDigests = facts.blockedDigests,
                         nanoMeasuredSpeed = if (possible) PhoneModelSpeedTest.measuredNano(ctx) else null)
                 }
                 catch (_: IOException) { PhoneInventory(nanoPossible = possible, readError = true) }
@@ -168,6 +172,18 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
                     val candidate = candidatesById[id] ?: PhoneModelCandidate(id, null, file.size, file.parameters,
                         file.quant, file.measuredWordsPerSecond, file.activeParameters)
                     PhoneModelRatingLines(PhoneModelRatings.rate(candidate, soc))
+                    if (file.sha256 in inventory.blockedDigests) {
+                        OrbitProblem(stringResource(R.string.offline_load_stopped), warning = true,
+                            style = OrbitTheme.type.bodySmall)
+                    } else {
+                        val fit = when (candidate.fit) {
+                            FitVerdict.RUNS_WELL -> R.string.phone_model_fit_runs_well
+                            FitVerdict.TIGHT -> R.string.phone_model_fit_tight
+                            FitVerdict.WONT_FIT -> R.string.phone_model_fit_wont_fit
+                            null -> R.string.phone_rating_fit_unknown
+                        }
+                        Text(stringResource(fit), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+                    }
                     val canTry = candidate.fit == FitVerdict.RUNS_WELL || candidate.fit == FitVerdict.TIGHT
                     TestInstalledPhoneSpeed(id, file.file, speedChecks, allowRemoval && !removing && !checking && canTry, onRemoved)
                 }

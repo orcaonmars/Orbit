@@ -43,4 +43,13 @@ class InstalledPhoneFitTest {
         assertNull(installedPhoneFit(model, file, 8L shl 30, 4L shl 30, false))
         assertNull(installedPhoneFit(model.copy(visionFile = "vision.gguf"), modelFile(4096), 8L shl 30, 4L shl 30, false))
     }
+
+    @Test fun aFailedLoadIsNotRecommendedUntilAContextBelowTheMarkerIsUsed() {
+        val file = modelFile(1024)
+        fun readiness(marker: Int?) = installedPhoneReadiness(model, file, 2L shl 30, 600 * mib, false, marker)
+        assertEquals(FitVerdict.RUNS_WELL, readiness(null).fit)
+        assertEquals(InstalledPhoneReadiness(null, true), readiness(1024))
+        assertEquals(InstalledPhoneReadiness(null, true), readiness(512))
+        assertEquals(InstalledPhoneReadiness(FitVerdict.RUNS_WELL), readiness(2048))
+    }
 }
