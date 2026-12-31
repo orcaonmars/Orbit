@@ -6,6 +6,7 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.ondevice.NanoDiagnosticsConsent
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
 import com.hydrogen.ai.ondevice.PhoneAnswer
 import com.hydrogen.ai.ondevice.PhoneModel
@@ -64,14 +65,12 @@ internal class NanoChatBackend(
     }
 
     companion object {
-        private const val CONSENT = "nano_diagnostics_consent_v1"
-        fun allow(context: Context): Boolean =
-            context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).edit().putBoolean(CONSENT, true).commit()
+        fun allow(context: Context): Boolean = NanoDiagnosticsConsent.allow(context)
         fun create(context: Context, foreground: StateFlow<Boolean>): ChatBackend? {
             val ctx = context.applicationContext
             if (!MlKitPhoneModel.mayBeSupported(ctx)) return null
             return NanoChatBackend(foreground, {
-                ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE).getBoolean(CONSENT, false)
+                NanoDiagnosticsConsent.granted(ctx)
             }, { MlKitPhoneModel(ctx) { foreground.value } }, { ctx.getString(it) })
         }
     }
