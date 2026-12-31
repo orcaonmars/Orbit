@@ -54,8 +54,9 @@ class NanoConsentPrivacyDeletionTest {
         listOf(ChatMessage("1", "q", MessageRole.USER, "Hello", 1)), emptyList())
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
     private fun seed(ctx: Context) {
-        assertTrue(prefs(ctx).edit().putBoolean(consentKey, true)
-            .putInt(marker, 4096).putString("unrelated", "keep").commit())
+        assertTrue(NanoDiagnosticsConsent.allow(ctx))
+        assertTrue(prefs(ctx).getBoolean(consentKey, false))
+        assertTrue(prefs(ctx).edit().putInt(marker, 4096).putString("unrelated", "keep").commit())
     }
     private fun assertMarker(ctx: Context) {
         assertEquals(4096, prefs(ctx).getInt(marker, 0))
@@ -116,8 +117,12 @@ class NanoConsentPrivacyDeletionTest {
     }
 
     @Test fun wipesOnlyTheOpenProfileAndRetainsItsLoadGuard() = runTest {
-        val open = ProfileContext(context, "12".repeat(8))
-        val other = ProfileContext(context, "34".repeat(8))
+        // OrbitApp's application context is tied to the one profile open for this process.
+        fun openProfile(id: String) = object : ContextWrapper(ProfileContext(context, id)) {
+            override fun getApplicationContext(): Context = baseContext
+        }
+        val open = openProfile("12".repeat(8))
+        val other = openProfile("34".repeat(8))
         listOf(context, open, other).forEach(::seed)
         assertTrue(deleteAll(open).first)
         assertFalse(prefs(open).contains(consentKey))

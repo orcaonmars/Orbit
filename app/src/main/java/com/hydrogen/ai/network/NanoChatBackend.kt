@@ -31,7 +31,7 @@ internal class NanoChatBackend(
         if (!foreground.value || !consent()) return absent
         return coroutineScope {
             val job = async {
-                if (!foreground.value) absent else open().use { use(it) }
+                if (!foreground.value || !consent()) absent else open().use { use(it) }
             }
             val guard = launch { foreground.first { !it }; job.cancel() }
             try { job.await() } finally { guard.cancel() }
