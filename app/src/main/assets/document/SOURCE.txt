@@ -15,4 +15,4 @@ Both files include scripts/drawings/webview.js for the WebView on Android 8.
 To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
 BundledRendererFilesTest.
 
-page.html, office.html, scripts/drawings/word/word.js and scripts/drawings/office are Orbit's own and are under Orbit's MIT License.
+page.html, office.html, scripts/drawings/word/word.js and scripts/drawings/office are Orbit's own and are under Orbit's own license, AGPL-3.0.

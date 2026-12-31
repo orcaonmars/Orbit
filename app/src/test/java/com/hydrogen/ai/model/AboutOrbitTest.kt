@@ -56,9 +56,13 @@ class AboutOrbitTest {
     }
 
     @Test fun theAppLicenseMatchesTheRepositoryLicense() {
-        val repositoryLicense = File("../LICENSE").readLines().first().trim()
-        assertEquals(repositoryLicense, AboutOrbit.MIT)
-        assertEquals("Orbit itself is free software under the $repositoryLicense.", AboutOrbit.ORBIT_LICENSE_LINE)
+        val repositoryLicense = File("../LICENSE").readText().replace("\r\n", "\n")
+        assertTrue(repositoryLicense.startsWith("Copyright (c) 2026 Orcaonmars\n"))
+        assertTrue(Regex("GNU AFFERO GENERAL PUBLIC LICENSE\\s+Version 3,").containsMatchIn(repositoryLicense))
+        assertEquals("The app must ship the same text", repositoryLicense, File("src/main/res/raw/agpl_3_0.txt").readText().replace("\r\n", "\n"))
+        assertEquals("Orbit itself is free software under the ${AboutOrbit.AGPL_3}.", AboutOrbit.ORBIT_LICENSE_LINE)
+        val strings = File("src/main/res/values/strings.xml").readText()
+        assertTrue(strings.contains("<string name=\"about_app_license\">${AboutOrbit.ORBIT_LICENSE_LINE}</string>"))
         assertEquals(AboutOrbit.MIT, AboutOrbit.LIBRARIES.single { "noise" in it.modules }.license)
         val bundled = File("src/main/assets/desktop-licenses.txt").readText()
         assertTrue(bundled.contains("MIT License") && bundled.contains("Permission is hereby granted"))

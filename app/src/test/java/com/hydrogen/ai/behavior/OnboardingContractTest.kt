@@ -59,7 +59,7 @@ class OnboardingContractTest {
     @Test
     fun releaseMetadataStringsAgreeWithEachOther() {
         assertTrue(AboutOrbit.ORBIT_LICENSE_LINE, AboutOrbit.ORBIT_LICENSE_LINE.startsWith(AboutOrbit.NAME))
-        assertTrue(AboutOrbit.ORBIT_LICENSE_LINE, AboutOrbit.ORBIT_LICENSE_LINE.contains(AboutOrbit.MIT))
+        assertTrue(AboutOrbit.ORBIT_LICENSE_LINE, AboutOrbit.ORBIT_LICENSE_LINE.contains(AboutOrbit.AGPL_3))
         assertTrue(AboutOrbit.READ_LICENSE, AboutOrbit.READ_LICENSE.contains(AboutOrbit.APACHE_2))
         assertTrue(AboutOrbit.LICENSES_INTRO, AboutOrbit.LICENSES_INTRO.startsWith(AboutOrbit.NAME))
         assertTrue(WhatsNew.TITLE, WhatsNew.TITLE.startsWith("${AboutOrbit.WHATS_NEW} in ${AboutOrbit.NAME} "))

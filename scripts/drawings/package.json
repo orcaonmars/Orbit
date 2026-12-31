@@ -2,7 +2,7 @@
   "name": "orbit-drawings",
   "private": true,
   "description": "Builds the libraries in app/src/main/assets that draw pictures and write Word, PowerPoint and Excel files. The app itself never runs npm.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
