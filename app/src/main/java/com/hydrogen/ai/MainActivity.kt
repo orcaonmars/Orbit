@@ -77,7 +77,6 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { screen.remove() }.start()
         }
         enableEdgeToEdge()
-        com.hydrogen.ai.ui.KeyboardSpace.watch(window.decorView)
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         val crashReports = com.hydrogen.ai.data.CrashReports.install(
             applicationContext, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android API ${android.os.Build.VERSION.SDK_INT}"
@@ -125,6 +124,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) updates.opened()
 
         setContent {
+            com.hydrogen.ai.ui.KeepKeyboardSpace()
             val dark = appearance.isDark(isSystemInDarkTheme())
             // A forced Light/Dark theme must also flip the status and navigation bar icons, or they
             // turn invisible (e.g. light icons on the light theme while the phone itself is dark).
