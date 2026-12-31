@@ -1,5 +1,12 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.offline.InstalledModel
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.network.NanoChatBackend
 import com.hydrogen.ai.ondevice.MlKitPhoneModel
@@ -37,10 +45,10 @@ internal data class PhoneInventory(val files: List<InstalledModel> = emptyList()
 }
 
 @Composable
-internal fun rememberPhoneInventory(): PhoneInventory {
+internal fun rememberPhoneInventory(revision: Int = 0): PhoneInventory {
     val ctx = LocalContext.current.applicationContext
     val life = LocalLifecycleOwner.current.lifecycle
-    val inventory by produceState(PhoneInventory(), ctx, life) {
+    val inventory by produceState(PhoneInventory(), ctx, life, revision) {
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = withContext(Dispatchers.IO) {
                 val possible = MlKitPhoneModel.mayBeSupported(ctx)
@@ -54,7 +62,7 @@ internal fun rememberPhoneInventory(): PhoneInventory {
 }
 
 @Composable
-internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, selected: String, choose: (String) -> Unit) {
+internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, selected: String, allowRemoval: Boolean, onRemoved: () -> Unit, choose: (String) -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val life = LocalLifecycleOwner.current.lifecycle
     var problem by remember { mutableStateOf<Int?>(null) }
@@ -81,10 +89,38 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
             }
         }, dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { check = false }
     ) { Text(stringResource(R.string.first_phone_notice)) }
+    var pending by remember { mutableStateOf<InstalledModel?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    pending?.let { model ->
+        OrbitDialog(title = stringResource(R.string.offline_remove_title, model.file),
+            onDismiss = { if (!removing) pending = null },
+            confirm = OrbitDialogAction(stringResource(R.string.offline_remove_confirm),
+                enabled = allowRemoval && !removing, destructive = true) {
+                removing = true
+                scope.launch {
+                    try {
+                        val removed = withContext(Dispatchers.IO) {
+                            ModelStore(ctx.filesDir).remove(model) { PhoneModelFileUse.clearReceipt(ctx, it) }
+                        }
+                        if (!removed) problem = R.string.offline_remove_changed
+                        onRemoved()
+                    } catch (_: IOException) { problem = R.string.offline_remove_failed }
+                    finally { removing = false; pending = null }
+                }
+            },
+            dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel), enabled = !removing) { pending = null }
+        ) { Text(stringResource(R.string.offline_remove_notice)) }
+    }
     inventory.files.filter { inventory.matches(it, query) }
         .forEach { file ->
-            OrbitListRow(file.file, selected = selected == "gguf:${file.sha256}", subtitle = stringResource(R.string.offline_picker_file,
-                android.text.format.Formatter.formatShortFileSize(ctx, file.size)), onClick = { choose("gguf:${file.sha256}") })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OrbitListRow(file.file, selected = selected == "gguf:${file.sha256}", modifier = Modifier.weight(1f),
+                    enabled = !removing, subtitle = stringResource(R.string.offline_picker_file,
+                        android.text.format.Formatter.formatShortFileSize(ctx, file.size)), onClick = { choose("gguf:${file.sha256}") })
+                IconButton(enabled = allowRemoval && !removing, onClick = { pending = file }) {
+                    Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
+                }
+            }
         }
     if (inventory.readError) Text(stringResource(R.string.offline_storage))
     problem?.let { Text(stringResource(it)) }

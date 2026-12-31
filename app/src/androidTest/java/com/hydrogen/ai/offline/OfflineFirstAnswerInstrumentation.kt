@@ -12,12 +12,14 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.SyntheticUi
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
+import com.hydrogen.ai.model.MessageA11y
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.offline.InstalledModel
 import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.network.PhoneEngineConnection
+import com.hydrogen.ai.ui.SpokenMessageWords
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.delay
@@ -50,7 +52,7 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
             check(!SharedPrefsRelayConfigStore(ctx).loadConfig().isConfigured)
             val store = ModelStore(ctx.filesDir)
             check(store.available().isEmpty())
-            val activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            var activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
                 val choose = ctx.getString(R.string.top_bar_choose_model)
                 ui.click(choose)
@@ -118,6 +120,78 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                         }
                     }
                 }
+                // Reopen the real activity, then remove this file using its confirmed picker action.
+                runOnMainSync { activity.finish() }
+                waitForIdleSync()
+                val reopeningAt = System.currentTimeMillis()
+                activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // TalkBack exposes the full spoken bubble on a semantics node, not necessarily the action node.
+                val words = SpokenMessageWords(activity.resources)
+                val restoredUser = persisted.messages.first()
+                try {
+                    ui.waitFor("restored user message") { node ->
+                        listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                            node.contentDescription?.toString() == MessageA11y.label(
+                                MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
+                                restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
+                            )
+                        }
+                    }
+                } catch (missing: IllegalStateException) {
+                    // Disposable fixtures only: expose known UI resource names and shape, never arbitrary UI text.
+                    val snapshot = runCatching {
+                        val resources = activity.resources
+                        val names = R.string::class.java.fields.filter { it.type == Integer.TYPE }.associate { field ->
+                            resources.getString(field.getInt(null)) to field.name
+                        }
+                        fun word(value: CharSequence?): String {
+                            val raw = value?.toString().orEmpty()
+                            return when {
+                                raw.isEmpty() -> "-"
+                                raw == question -> "exact-question"
+                                question in raw -> "with-question(len=${raw.length})"
+                                raw == label -> "exact-fixture-name"
+                                label in raw -> "with-fixture-name(len=${raw.length})"
+                                else -> names[raw] ?: "other(len=${raw.length})"
+                            }
+                        }
+                        val all = ui.nodes()
+                        val visible = all.filter { it.isVisibleToUser }.mapNotNull { node ->
+                            val body = word(node.text); val description = word(node.contentDescription)
+                            if (body == "-" && description == "-") null else
+                                "${node.className?.toString()?.substringAfterLast('.')}/click=${node.isClickable}/t=$body/d=$description"
+                        }.take(45)
+                        val history = runBlocking {
+                            FileConversationStore(File(ctx.filesDir, "hydrogen_chats")).loadConversations()
+                        }
+                        val same = history.firstOrNull { it.id == persisted.id }
+                        "window=${uiAutomation.rootInActiveWindow?.packageName} focus=${activity.hasWindowFocus()} " +
+                            "chats=${history.size} matchingHistory=${same?.messages == persisted.messages} " +
+                            "fixturePresent=${store.resolve(hash)?.isFile == true} nodes=${all.size} visible=$visible"
+                    }.getOrElse { "diagnostic unavailable: ${it.javaClass.simpleName}" }
+                    throw IllegalStateException("Restored question not found: $snapshot", missing)
+                }
+                ui.click(label)
+                val remove = ctx.getString(R.string.offline_remove_title, label)
+                ui.click(remove, scroll = true)
+                val receipts = ctx.getSharedPreferences("orbit_phone_load", android.content.Context.MODE_PRIVATE)
+                val otherDigest = "b7".repeat(32)
+                check(receipts.edit().putInt(hash, 2048).putInt(otherDigest, 1024).commit())
+                ui.click(ctx.getString(R.string.saved_prompts_cancel))
+                check(ModelStore(ctx.filesDir).resolve(hash)?.isFile == true)
+                check(receipts.getInt(hash, 0) == 2048)
+                ui.click(remove, scroll = true)
+                ui.click(ctx.getString(R.string.offline_remove_confirm))
+                runBlocking {
+                    withTimeout(10_000) {
+                        while (ModelStore(ctx.filesDir).list().any { it.sha256 == hash }) delay(50)
+                    }
+                }
+                check(ModelStore(ctx.filesDir).resolve(hash) == null && !installed.exists())
+                check(!receipts.contains(hash) && receipts.getInt(otherDigest, 0) == 1024)
+                val retained = runBlocking { FileConversationStore(File(ctx.filesDir, "hydrogen_chats")).loadConversations() }.single { it.id == persisted.id }
+                check(retained.messages == persisted.messages && retained.preferredConnection == persisted.preferredConnection)
+                check(SharedPrefsRelayConfigStore(ctx).loadConfig().route == ProviderRoute.LOCAL_OFFLINE)
             } finally { runOnMainSync { activity.finish() } }
         }
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,

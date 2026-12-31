@@ -13,6 +13,56 @@ class ModelStoreTest {
     private val sha = "49".repeat(32)
     private val entry = InstalledModel("demo/files", "q/tiny.gguf", sha, 3, "MIT", "Q4", 100, "vision.gguf", 6.5)
 
+    @Test fun confirmedRemovalClearsOnlyItsLoadReceipt() {
+        val store = ModelStore(tmp.root)
+        val other = "a5".repeat(32)
+        val receipts = mutableSetOf(sha, other, "nano_diagnostics_consent_v1")
+        store.put(entry)
+        val bytes = File(File(tmp.root, ModelStore.FOLDER), "$sha.gguf").also { it.writeText("abc") }
+        assertFalse(store.remove(entry.copy(repo = "another/model")) { receipts.remove(it) })
+        assertTrue(receipts.contains(sha))
+        requireNotNull(PhoneModelFileUse.claim(sha)).use {
+            assertThrows(IOException::class.java) { store.remove(entry) { receipts.remove(it) } }
+            assertTrue(bytes.exists())
+            assertTrue(receipts.contains(sha))
+        }
+        assertTrue(store.remove(entry) { receipts.remove(it) })
+        assertFalse(bytes.exists())
+        assertEquals(setOf(other, "nano_diagnostics_consent_v1"), receipts)
+    }
+
+    @Test fun removingAnInstalledFileKeepsOtherModelsAndOriginalImports() {
+        val store = ModelStore(tmp.root)
+        val folder = File(tmp.root, ModelStore.FOLDER).also { it.mkdirs() }
+        val original = File(tmp.root, "tiny.gguf").also { it.writeText("abc") }
+        val installed = original.copyTo(File(folder, "$sha.gguf"))
+        val other = entry.copy(sha256 = "a5".repeat(32))
+        val untouched = original.copyTo(File(folder, "${other.sha256}.gguf"))
+        store.put(entry)
+        store.put(other)
+        assertFalse(store.remove(entry.copy(repo = "other/repo")))
+        assertTrue(installed.isFile)
+        assertTrue(store.remove(entry))
+        assertFalse(installed.exists())
+        assertFalse(store.remove(entry))
+        assertEquals("abc", original.readText())
+        assertEquals("abc", untouched.readText())
+        val reopened = ModelStore(tmp.root)
+        assertNull(reopened.resolve(sha))
+        assertEquals(listOf(other), reopened.available())
+        assertEquals(listOf(other), reopened.list())
+    }
+
+    @Test fun failedRemovalNeverRecursivelyDeletesOrDropsTheRecord() {
+        val store = ModelStore(tmp.root)
+        store.put(entry)
+        val invalid = File(File(tmp.root, ModelStore.FOLDER), "$sha.gguf").also { it.mkdir() }
+        val unrelated = File(invalid, "keep").also { it.writeText("unrelated") }
+        assertThrows(IOException::class.java) { store.remove(entry) }
+        assertEquals("unrelated", unrelated.readText())
+        assertEquals(listOf(entry), store.list())
+    }
+
     @Test fun pickerContainsOnlyRegisteredCompleteFilesAndRefreshesAfterRemoval() {
         val store = ModelStore(tmp.root)
         val folder = File(tmp.root, ModelStore.FOLDER).also { it.mkdirs() }
