@@ -140,7 +140,7 @@ internal class PcModelBackend(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: PcModelFailure) {
-            return ChatDispatchResult.Failure(error(failure), 
+            return ChatDispatchResult.Failure(error(failure),
                 // The PC may have started writing even when none of it arrived.
                 unsafeToRepeat = failure.issue == PcModelIssue.LOST || written.isNotEmpty() || thoughts.isNotEmpty())
         }
