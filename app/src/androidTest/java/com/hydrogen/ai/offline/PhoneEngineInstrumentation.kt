@@ -115,6 +115,9 @@ class PhoneEngineInstrumentation : Instrumentation() {
                 val six = StringBuilder()
                 session.generate("hello", 6) { six.append(it) }
                 check(six.toString().trim() == "aaaaaa")
+                val measured = StringBuilder()
+                val elapsed = session.generateWithTiming("hello", 6) { measured.append(it) }
+                check(measured.toString().trim() == "aaaaaa" && elapsed != null && elapsed > 0L)
                 var cancelled = false
                 var sawChunk = false
                 try {
