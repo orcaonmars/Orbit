@@ -124,9 +124,19 @@ internal fun SavedModelSwitcher(
 ) {
     val context = LocalContext.current
     val uiResources = LocalResources.current
+    val phone = rememberPhoneInventory()
     ConnectionSwitcherSheet(
         current = state.relayConfig,
+        phoneMatches = phone::matchCount,
         connections = saved.list,
+        phoneModels = { query ->
+            InstalledPhoneChoices(phone, query, state.relayConfig.modelId) { id ->
+                val cfg = state.relayConfig
+                viewModel.saveRelaySettings(com.hydrogen.ai.model.ProviderRoute.LOCAL_OFFLINE, "", id, null,
+                    cfg.maxContextTokensBudget, cfg.maxImagesPerRequest, cfg.streamingEnabled, cfg.rememberTokenInKeystore, false)
+                onDismiss()
+            }
+        },
         loading = saved.loading,
         problem = saved.issue,
         onRetry = { saved.attempt++ },

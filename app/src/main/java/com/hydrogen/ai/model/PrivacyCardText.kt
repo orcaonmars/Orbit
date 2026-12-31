@@ -14,6 +14,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     NO_TRACKING(R.string.privacy_card_no_tracking, "Orbit has no analytics or ads, and sends its makers nothing by itself. Crash reports wait for you to send or delete."),
     UPDATES(R.string.privacy_card_updates, "If you turn on update checks, Orbit asks GitHub for the newest version number at most once a day."),
     NO_BACKUP(R.string.privacy_card_no_backup, "Android cloud backup is turned off for Orbit, so your chats aren't copied to a backup account."),
+    ON_DEVICE_CHAT(R.string.offline_picker_privacy, "This chat runs on your phone. Orbit does not send these messages to an online provider."),
     NO_DEVICE(R.string.privacy_card_no_device, "The on-device model isn't installed, so no messages are sent anywhere."),
     NO_PROVIDER(R.string.privacy_card_no_provider, "No model provider is set up yet, so no messages are sent anywhere."),
     DEST_PHONE(R.string.privacy_card_dest_phone, "Your messages go to this phone’s own address (%1\$s), then on to your PC if it is linked, for example over USB."),

@@ -97,6 +97,13 @@ class PrivacySummaryTest {
     }
 
     @Test
+    fun selectedOnDeviceModelDoesNotClaimThereIsNoModelOrAHostedDestination() {
+        val chosen = facts(route = ProviderRoute.LOCAL_OFFLINE, url = "").copy(onDeviceModelChosen = true)
+        assertEquals(listOf("This chat runs on your phone. Orbit does not send these messages to an online provider."),
+            lines(chosen, "Where your messages go"))
+    }
+
+    @Test
     fun memoryLineFollowsTheSwitchAndCount() {
         val where = "Where your messages go"
         assertTrue(lines(facts(memory = 2), where).any { it.startsWith("Your 2 memory notes are added") })

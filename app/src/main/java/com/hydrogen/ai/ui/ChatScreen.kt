@@ -607,7 +607,7 @@ fun ChatScreen(
             )
         }
     }
-    if (showSettings || desktopModelDraft != null) {
+    if (showSettings || desktopModelDraft != null) WithInstalledPhoneSettings(!state.isSending && !state.isDeletingLocalData) {
         RelaySettingsSheet(
             relayConfig = state.relayConfig,
             hasToken = state.hasToken,

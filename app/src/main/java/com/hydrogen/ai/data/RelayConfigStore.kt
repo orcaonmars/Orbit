@@ -235,7 +235,7 @@ class CompositeRelayCredentialStore(
 }
 
 
-class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
+class SharedPrefsRelayConfigStore(private val context: Context) : RelayConfigStore {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun loadConfig(): RelayConfig {
@@ -304,7 +304,17 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
     }
 
     override suspend fun resetForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear connection settings")
+        val attempts = DeletionAttempts()
+        attempts.run {
+            // Match NanoDiagnosticsConsent, preserving the per-model crash receipts in this store.
+            val phone = context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
+            if (!phone.edit().remove("nano_diagnostics_consent_v1").commit())
+                throw java.io.IOException("Could not clear phone model consent")
+        }
+        attempts.run {
+            if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear connection settings")
+        }
+        attempts.finish()
     }
 
     companion object {
