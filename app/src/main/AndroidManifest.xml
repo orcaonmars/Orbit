@@ -8,6 +8,8 @@
     <!-- Only while a reply is arriving: keeps the request alive if the user switches apps. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Lecture recording starts only from the visible, permission-confirmed recorder. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Only while the owner chooses to watch a paired network device. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -20,8 +22,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Dictation and voice chat listen inside the app. Asked for the first time you tap the mic, only used
-         while the recording bar or voice chat is on screen, and the audio is never saved. -->
+    <!-- Dictation and voice chat listen inside the app without saving audio. Lecture capture is separate:
+         only after consent, a visible recorder and notification, saved privately on this phone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Lets Orbit find the phone's speech recognizer service (Android 11+ package visibility). -->
@@ -96,6 +98,10 @@
         </activity>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync" tools:node="merge" />
+        <activity android:name=".lecture.LectureActivity" android:exported="false"
+            android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".lecture.LectureRecorderService" android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- Android starts its own published shortcuts under the application identity. Keep
              this separate task private; the shortcut's CLEAR_TASK must not affect the chat. -->
         <activity

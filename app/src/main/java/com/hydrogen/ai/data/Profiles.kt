@@ -104,6 +104,11 @@ class Profiles(context: Context, private val deleteKeys: (String) -> Unit = ::de
     /** The profile the next start opens. */
     fun choose(id: String) {
         if (id != MAIN && !exists(id)) throw ProfileProblem(R.string.profile_problem_gone)
+        if (id != current) {
+            val previous = if (current == MAIN) base.filesDir else folder(current)
+            com.hydrogen.ai.lecture.LectureRecording.cancelFor(previous)
+            com.hydrogen.ai.lecture.LectureWork.cancelFor(previous)
+        }
         SafeFileReplace.writeText(choice, id)
     }
 
@@ -121,6 +126,7 @@ class Profiles(context: Context, private val deleteKeys: (String) -> Unit = ::de
                 .forEach { if (!base.deleteSharedPreferences(it)) throw IOException("Could not delete settings") }
         }
         attempts.run { LocalDataCleanup.deleteTree(folderOf(base.cacheDir, id)) }
+        attempts.run { com.hydrogen.ai.lecture.LectureStore.wipe(folder(id)) }
         // The folder keeps the profile in the list, so it stays until everything else is gone.
         attempts.finish()
         LocalDataCleanup.deleteTree(folder(id))

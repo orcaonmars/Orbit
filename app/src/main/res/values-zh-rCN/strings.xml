@@ -2089,8 +2089,8 @@
     <string name="privacy_card_profile_local">你的个人资料，仅保存在此手机上。</string>
     <string name="privacy_card_drafts">普通对话中未发送的草稿会保存在手机上，临时草稿不会。导出内容不包含草稿。</string>
     <string name="privacy_card_keys">API 密钥通过 Android 密钥库加密，保存后不会再次显示。</string>
-    <string name="privacy_card_mic_visible">只有在屏幕上显示录音栏或语音对话时，Orbit 才会使用麦克风。</string>
-    <string name="privacy_card_mic_recognizer">手机的语音识别会将你的话转成文字，并尽可能在手机上处理。Orbit 不会保存录音。</string>
+    <string name="privacy_card_mic_visible">听写和语音对话仅在屏幕上显示录音栏或语音对话时使用麦克风。你主动开始的课堂录音可在后台继续，录音通知会一直显示，也可从通知中停止。</string>
+    <string name="privacy_card_mic_recognizer">手机的语音识别会将你的话转成文字，并尽可能在手机上处理。Orbit 不会保存听写录音。课堂音频、转录文字和学习笔记会保留在本机并离线处理，可在课堂录音中删除。语音模型仅在你主动选择下载时获取。</string>
     <string name="privacy_card_mic_draft">听写的文字会留在消息输入框中，直到你主动发送。</string>
     <string name="privacy_card_pc_none">未配对电脑，因此 Orbit 不会与任何电脑通信。</string>
     <string name="privacy_card_pc_desktop">已配对 Orbit Desktop。只有在你打开 Orbit Desktop 时，Orbit 才会通过加密会话与它通信。</string>

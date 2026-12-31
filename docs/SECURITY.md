@@ -35,6 +35,10 @@ instructions and up to 30 recent messages of the chat as text. Photos and files 
 you leave the screen, after two quiet minutes, when another app needs the sound, or at the chat's spending cap. Without headphones the microphone sends silence while
 the model speaks.
 
+## Lectures
+
+Start a classroom recording only with permission. Orbit shows the recording and its Stop notification. Audio, transcript and editable extractive notes and flashcards are kept in the profile's private storage, excluded from backup and processed on the phone. The optional speech model is a verified Wi-Fi download; no recording goes to it as a network request. Delete a lecture or clear local data to remove its files.
+
 ## Tool servers
 
 A tool server (MCP) is someone else's computer: it gets what a model sends to its tools, and its answers go to your model. Add only servers you

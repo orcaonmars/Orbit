@@ -36,4 +36,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Orbit"
 
-include(":app", ":engine-llama")
+include(":app", ":engine-llama", ":engine-whisper")

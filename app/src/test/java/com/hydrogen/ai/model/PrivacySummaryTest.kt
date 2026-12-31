@@ -174,10 +174,12 @@ class PrivacySummaryTest {
     }
 
     @Test
-    fun microphoneSectionSaysAudioIsNeverSaved() {
+    fun microphoneSectionDistinguishesDictationAndPrivateLectureAudio() {
         val mic = lines(facts(), "Microphone")
         assertTrue(mic.any { it.contains("only while the recording bar or voice chat is on screen") })
         assertTrue(mic.any { it.contains("never saves the audio") })
+        assertTrue(mic.any { it.contains("recording notification and Stop action") })
+        assertTrue(mic.any { it.contains("never saves the audio from dictation") && it.contains("processed offline") && it.contains("can be deleted") })
     }
 
     @Test

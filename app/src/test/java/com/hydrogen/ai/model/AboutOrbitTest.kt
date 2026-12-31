@@ -70,9 +70,9 @@ class AboutOrbitTest {
         assertTrue(text.contains("Version 2.0, January 2004"))
         assertTrue(text.contains("END OF TERMS AND CONDITIONS"))
         val others = AboutOrbit.LIBRARIES.filter { it.license != AboutOrbit.APACHE_2 }
-        assertEquals(listOf("llama.cpp", "Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them",
+        assertEquals(listOf("llama.cpp", "whisper.cpp", "Whisper speech model", "Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them",
             "Chart.js, three.js and KaTeX", "docx and the libraries inside it", "PptxGenJS, ExcelJS and fflate"), others.map { it.name })
-        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License", AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT), others.map { it.license })
+        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License", AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT), others.map { it.license })
     }
 
     @Test fun thePhoneEngineCreditsTheFullPinnedMitNotice() {
@@ -86,6 +86,15 @@ class AboutOrbitTest {
         assertTrue(notice.startsWith("MIT License"))
         assertTrue(notice.contains("Permission is hereby granted"))
         assertTrue(notice.contains("THE SOFTWARE IS PROVIDED"))
+    }
+
+    @Test fun theLectureEngineCreditsItsPinnedMitNoticeAndModel() {
+        val engine = File("../engine-whisper")
+        assertEquals(engine.resolve("vendor/whisper.cpp/LICENSE").readText().replace("\r\n", "\n"),
+            engine.resolve("src/main/assets/licenses/whisper-cpp.txt").readText().replace("\r\n", "\n"))
+        val model = engine.resolve("src/main/assets/licenses/whisper-model.txt").readText()
+        assertTrue(model.startsWith("MIT License") && model.contains("Copyright (c) 2022 OpenAI"))
+        assertTrue(model.contains("Permission is hereby granted") && model.contains("THE SOFTWARE IS PROVIDED"))
     }
 
     /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */

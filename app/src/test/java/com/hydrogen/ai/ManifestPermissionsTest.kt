@@ -43,4 +43,14 @@ class ManifestPermissionsTest {
         )
         assertEquals(emptyList<String>(), guards.filter { it in never })
     }
+
+    @Test fun lectureRecordingIsVisibleAndItsInferenceServiceIsIsolated() {
+        assertTrue("android.permission.FOREGROUND_SERVICE_MICROPHONE" in requested)
+        val recorder = app.services.orEmpty().single { it.name.endsWith(".lecture.LectureRecorderService") }
+        assertTrue(!recorder.exported)
+        assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE, recorder.foregroundServiceType)
+        val engine = app.services.orEmpty().single { it.name == "com.orbit.lectureengine.LectureEngineService" }
+        assertTrue(!engine.exported)
+        assertTrue(engine.flags and android.content.pm.ServiceInfo.FLAG_ISOLATED_PROCESS != 0)
+    }
 }
