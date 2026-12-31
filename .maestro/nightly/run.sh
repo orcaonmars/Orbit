@@ -21,8 +21,11 @@ end_process() {
   sleep 2
   adb shell am kill "$app"
   sleep 1
-  # Android may end it between the two commands, so only the check below decides.
-  if adb shell pidof "$app" > /dev/null; then adb shell "run-as $app kill -9 \$(pidof $app)" || true; fi
+  # Android 11 answers "unknown pid" to kill -9 through run-as. TERM ends the app there. The check below decides.
+  local signal
+  for signal in 9 TERM; do
+    if adb shell pidof "$app" > /dev/null; then adb shell "run-as $app kill -$signal \$(pidof $app)" || true; sleep 1; fi
+  done
   sleep 1
   if adb shell pidof "$app" > /dev/null; then echo "The app is still running" >&2; exit 1; fi
 }
