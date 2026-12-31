@@ -4,7 +4,13 @@ import com.hydrogen.ai.model.*
 import java.io.File
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,11 +39,13 @@ class OfflineBackendTest {
     @Test fun unknownFamilyNeverGuessesWhenTemplateIsMissing() {
         assertEquals(PhoneIssue.FORMAT, assertThrows(PhoneFailure::class.java) { OfflinePrompt.fallback("unlisted", turns) }.issue)
     }
-    private class Session : EngineSession {
+    private class Session(private val onLoad: suspend () -> Unit = {}) : EngineSession {
+        @Volatile override var bindingAlive = true
         var loadFailure = false; var dieDuringReply = false; var closed = false
         var loaded = 0; var prompt = ""; var cap = 0
         override suspend fun load(path: String, context: Int) {
             loaded++
+            onLoad()
             if (loadFailure) throw PhoneFailure(PhoneIssue.DIED)
             cap = context
         }
@@ -54,7 +62,7 @@ class OfflineBackendTest {
     private class Marker : LoadMarker {
         val values = mutableMapOf<String, Int>()
         override fun blocked(id: String, context: Int) = values[id]?.let { context >= it } ?: false
-        override fun begin(id: String, context: Int) { values[id] = context }
+        override fun begin(id: String, context: Int): Int? = values.put(id, context)
         override fun clear(id: String) { values.remove(id) }
     }
     private fun backend(session: Session, marker: Marker = Marker(), memory: Boolean = true) =
@@ -134,6 +142,55 @@ class OfflineBackendTest {
         assertEquals(2048, session.cap)
         assertEquals(2048, OfflinePrompt.context(8L shl 30))
         assertEquals(4096, OfflinePrompt.context(12L shl 30))
+    }
+    private suspend fun stopDuringLoad(marker: Marker, loadingConfig: RelayConfig, disconnectAtStop: Boolean = false) = coroutineScope {
+        val loading = CompletableDeferred<Unit>()
+        val interrupted = Session {
+            loading.complete(Unit)
+            awaitCancellation()
+        }
+        val job = launch { backend(interrupted, marker).sendChat(request, loadingConfig, null) {} }
+        try {
+            withTimeout(5_000) { loading.await() }
+            assertTrue(marker.blocked(digest, minOf(2048, loadingConfig.maxContextTokensBudget)))
+            if (disconnectAtStop) interrupted.bindingAlive = false
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertTrue(job.isCancelled)
+        assertTrue(interrupted.closed)
+    }
+    @Test fun stoppingWhileLoadingLetsTheSameModelRunAgain() = runBlocking {
+        val marker = Marker()
+        val other = "a".repeat(64)
+        marker.begin(other, 2048)
+        stopDuringLoad(marker, config)
+        val retry = Session()
+        val result = backend(retry, marker).sendChat(request, config, null) {}
+        assertTrue("Stop must not block the same model at the same context: $result", result is ChatDispatchResult.Success)
+        assertEquals(1, retry.loaded)
+        assertEquals(mapOf(other to 2048), marker.values)
+    }
+    @Test fun stopRacingAnAlreadyLostBindingKeepsTheCrashMarker() = runBlocking {
+        val marker = Marker()
+        stopDuringLoad(marker, config, disconnectAtStop = true)
+        val retry = Session()
+        val result = backend(retry, marker).sendChat(request, config, null) {}
+        assertTrue("An observed engine death must still block reload: $result", result is ChatDispatchResult.Failure)
+        assertEquals("RESTART", (result as ChatDispatchResult.Failure).error.userMessage)
+        assertEquals(0, retry.loaded)
+    }
+    @Test fun stoppingASmallerRetryPreservesThePreviouslyFailedContext() = runBlocking {
+        val marker = Marker()
+        marker.begin(digest, 2048)
+        val smaller = config.copy(maxContextTokensBudget = 1024)
+        stopDuringLoad(marker, smaller)
+        assertEquals(mapOf(digest to 2048), marker.values)
+        val retry = Session()
+        val blocked = backend(retry, marker).sendChat(request, config, null) {} as ChatDispatchResult.Failure
+        assertEquals("RESTART", blocked.error.userMessage)
+        assertEquals(0, retry.loaded)
+        assertTrue(backend(retry, marker).sendChat(request, smaller, null) {} is ChatDispatchResult.Success)
     }
     @Test fun crashDuringLoadPreventsNextStartFromReloadingIt() = runBlocking {
         val session = Session().apply { loadFailure = true }

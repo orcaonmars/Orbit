@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.orbit.engine.InstalledModelInput
 import com.orbit.engine.EngineWire
 import com.orbit.engine.LocalEngineService
 import java.nio.ByteBuffer
@@ -66,8 +67,10 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
     }
 
     // A closed channel can still contain accepted messages. Do not publish that buffered output after a disconnect.
+    override val bindingAlive: Boolean get() = !dead.get() && remote.binder.isBinderAlive
+
     private fun ensureAlive() {
-        if (dead.get() || !remote.binder.isBinderAlive) {
+        if (!bindingAlive) {
             lost()
             throw PhoneFailure(PhoneIssue.DIED)
         }
@@ -77,16 +80,25 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         ensureAlive()
         val id = ++nextId
         var done = false
+        var hasOutput = false
         try {
             send(what, id, data)
             while (true) {
-                val reply = withTimeoutOrNull(120_000) { replies.receive() } ?: throw PhoneFailure(PhoneIssue.DIED)
+                val reply = awaitEngineReply(what, hasOutput) {
+                    val next = replies.receive()
+                    if (next.arg1 == id) next else {
+                        next.recycle()
+                        ensureAlive()
+                        null
+                    }
+                } ?: throw PhoneFailure(PhoneIssue.DIED)
                 try {
                     ensureAlive()
-                    if (reply.arg1 != id) continue
                     when (reply.what) {
                         EngineWire.CHUNK -> {
-                            bytes(reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT))
+                            val chunk = reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT)
+                            if (chunk.isNotEmpty()) hasOutput = true
+                            bytes(chunk)
                             ensureAlive()
                         }
                         EngineWire.OK -> { done = true; return reply.data }
@@ -107,7 +119,16 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         }
     }
     override suspend fun load(path: String, context: Int) {
-        call(EngineWire.LOAD, Bundle().apply { putString("path", path); putInt("context", context) })
+        val descriptor = try {
+            val files = this.context.filesDir
+            InstalledModelInput.open(files, installedModelPathForEngine(files, path))
+        } catch (_: java.io.IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
+        descriptor.use { model ->
+            call(EngineWire.LOAD, Bundle().apply {
+                putParcelable(EngineWire.MODEL_DESCRIPTOR, model)
+                putInt("context", context)
+            })
+        }
     }
     override suspend fun metadata(): Pair<String, String> = call(EngineWire.METADATA).let {
         it.getString("name").orEmpty() to it.getString("template").orEmpty()

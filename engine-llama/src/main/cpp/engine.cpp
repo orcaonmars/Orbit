@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <llama.h>
 #include "metadata_text.h"
+#include "model_input.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -52,9 +53,9 @@ void decode(llama_token *tokens,int n) {
 extern "C" JNIEXPORT void JNICALL JNI_FN(resetCancel)(JNIEnv*,jclass){cancelled=false;}
 extern "C" JNIEXPORT void JNICALL JNI_FN(cancel)(JNIEnv*,jclass){cancelled=true;}
 extern "C" JNIEXPORT void JNICALL JNI_FN(unload)(JNIEnv*,jclass){ctx.reset();model.reset();}
-extern "C" JNIEXPORT void JNICALL JNI_FN(load)(JNIEnv* e,jclass,jbyteArray path,jint context) {
+extern "C" JNIEXPORT void JNICALL JNI_FN(load)(JNIEnv* e,jclass,jint descriptor,jint context) {
     try {
-        need(context>=64 && context<=4096,"invalid_context"); std::string p=read(e,path);
+        need(context>=64 && context<=4096,"invalid_context"); auto file=orbit::modelInput(descriptor);
         std::call_once(init,[]{
             // Do not log model paths, metadata or prompt details to a device-wide diagnostic sink.
             llama_log_set([](ggml_log_level,const char*,void*){},nullptr);
@@ -63,7 +64,7 @@ extern "C" JNIEXPORT void JNICALL JNI_FN(load)(JNIEnv* e,jclass,jbyteArray path,
         });ctx.reset();model.reset();check();
         auto mp=llama_model_default_params();mp.n_gpu_layers=0;
         mp.progress_callback=[](float,void*){return !cancelled.load();};
-        model.reset(llama_model_load_from_file(p.c_str(),mp));check();need(model!=nullptr,"load_failed");
+        model.reset(llama_model_load_from_file_ptr(file.get(),mp));check();need(model!=nullptr,"load_failed");
         auto cp=llama_context_default_params();cp.n_ctx=context;cp.n_batch=128;cp.n_ubatch=128;
         cp.n_threads=4;cp.n_threads_batch=4;cp.abort_callback=[](void*){return cancelled.load();};
         ctx.reset(llama_init_from_model(model.get(),cp));if(!ctx){model.reset();throw Err("load_failed");}
