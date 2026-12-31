@@ -2165,6 +2165,13 @@
     <string name="about_tagline">在手机和电脑上使用的开源 AI 聊天应用。</string>
     <string name="about_whats_new">更新内容</string>
     <string name="about_open_source_licenses">开源许可证</string>
+    <string name="about_installed_from">安装来源：%1$s。</string>
+    <string name="about_installed_file">通过 APK 文件安装。</string>
+    <string name="about_signed">已使用 Orbit 的发布密钥签名。</string>
+    <string name="about_signed_other">未使用 Orbit 的发布密钥签名。如果这不是您自己构建的版本，请从 Orbit 的 GitHub 页面获取。</string>
+    <string name="about_certificate">证书 SHA-256</string>
+    <string name="about_certificate_missing">Android 未能提供此版本的唯一证书。</string>
+    <string name="about_certificate_details">被篡改的版本可以在这里显示任何内容。若要确认，请在电脑上检查 APK。方法见 GitHub 上的 SECURITY.md。</string>
     <string name="about_backup_reminder">记得定期备份对话。</string>
     <string name="about_app_license">Orbit 是采用 MIT 许可证发布的自由软件。</string>
     <string name="about_licenses_intro">Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。</string>
