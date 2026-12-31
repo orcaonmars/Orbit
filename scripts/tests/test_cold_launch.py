@@ -1,8 +1,13 @@
+import contextlib
+import io
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_cold_launch
 from check_cold_launch import ACTIVITY, duration, summarize
 
 
@@ -25,3 +30,21 @@ class ColdLaunchTest(unittest.TestCase):
         self.assertGreater(result["median_ms"], result["budget_ms"])
         with self.assertRaises(ValueError):
             summarize([40] * 4)
+
+    def test_a_failed_launch_still_fails_and_shows_what_android_answered(self):
+        launches = iter([self.result, self.result.replace("COLD", "WARM")])
+
+        def adb(args, **_):
+            if "getprop" in args:
+                return SimpleNamespace(stdout="1\n")
+            if "clear" in args:
+                return SimpleNamespace(stdout="Success\n")
+            return SimpleNamespace(stdout=next(launches) if "start" in args else "")
+
+        output, log = mock.Mock(), io.StringIO()
+        with mock.patch.object(check_cold_launch.subprocess, "run", adb), contextlib.redirect_stdout(log):
+            with self.assertRaises(ValueError):
+                check_cold_launch.run("adb", "app.apk", output)
+        self.assertIn("Launch 2 of 5", log.getvalue())
+        self.assertIn("LaunchState: WARM", log.getvalue())
+        output.write_text.assert_not_called()

@@ -37,10 +37,15 @@ def run(adb, apk, output):
     if command("shell", "pm", "clear", PACKAGE).strip() != "Success":
         raise RuntimeError("Could not initialize the disposable test profile")
     samples = []
-    for _ in range(5):
+    for number in range(1, 6):
         value = command("shell", "am", "start", "-S", "-W", "-a", "android.intent.action.MAIN",
                         "-c", "android.intent.category.LAUNCHER", "-n", ACTIVITY)
-        samples.append(duration(value))
+        try:
+            samples.append(duration(value))
+        except (KeyError, ValueError):
+            # Without Android's own answer, a failed launch in CI can't be explained afterwards.
+            print(f"Launch {number} of 5 was not a cold launch. Android answered:\n{value}", flush=True)
+            raise
     report = summarize(samples)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
