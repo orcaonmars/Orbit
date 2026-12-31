@@ -84,6 +84,7 @@ internal object ReplyPricing {
     fun capture(
         config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
     ): SpendReceipt {
+        if (config.route == ProviderRoute.LOCAL_OFFLINE) return SpendReceipt(nameOf(config), photoRead, estimatedNanoUsd = 0L)
         val service = serviceFor(config)
         val name = nameOf(config)
         val u = result.usage ?: return SpendReceipt(name, photoRead)

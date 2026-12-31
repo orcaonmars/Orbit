@@ -74,6 +74,7 @@ class RoutingChatBackend(
     private val relayBackend: ChatBackend,
     private val googleAiStudioBackend: ChatBackend,
     private val anthropicBackend: ChatBackend = HttpAnthropicMessagesBackend(),
+    private val localBackend: ChatBackend? = null,
     private val retryPause: suspend (millis: Long) -> Unit = { delay(it) }
 ) : ChatBackend {
 
@@ -82,7 +83,7 @@ class RoutingChatBackend(
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> relayBackend.checkHealth(config, bearerToken)
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend.checkHealth(config, bearerToken)
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend.checkHealth(config, bearerToken)
-            ProviderRoute.LOCAL_OFFLINE -> RelayHealthResult.Failure(localUnavailableError())
+            ProviderRoute.LOCAL_OFFLINE -> localBackend?.checkHealth(config, null) ?: RelayHealthResult.Failure(localUnavailableError())
         }
         return when (result) {
             is RelayHealthResult.Failure -> RelayHealthResult.Failure(result.error.hiding(bearerToken))
@@ -95,7 +96,7 @@ class RoutingChatBackend(
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> relayBackend.listModels(config, bearerToken)
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend.listModels(config, bearerToken)
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend.listModels(config, bearerToken)
-            ProviderRoute.LOCAL_OFFLINE -> ModelListResult.Failure(localUnavailableError().userMessage)
+            ProviderRoute.LOCAL_OFFLINE -> localBackend?.listModels(config, null) ?: ModelListResult.Failure(localUnavailableError().userMessage)
         }
         return if (result is ModelListResult.Failure) ModelListResult.Failure(hideKey(result.message, bearerToken)) else result
     }
@@ -110,11 +111,10 @@ class RoutingChatBackend(
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> relayBackend
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend
-            ProviderRoute.LOCAL_OFFLINE -> null
+            ProviderRoute.LOCAL_OFFLINE -> return localBackend?.sendChat(request, config, null, onStreamDelta)
+                ?: ChatDispatchResult.Failure(localUnavailableError())
         }
-        val result = if (backend == null) {
-            ChatDispatchResult.Failure(localUnavailableError())
-        } else {
+        val result = run {
             val ownServer = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
                 LocalServerPresets.isPrivateServer(config.effectiveBaseUrl)
             sendWithOverloadRetry(onStreamDelta, retryPause, ownServer, request.resendWhenBusy) { deltas ->

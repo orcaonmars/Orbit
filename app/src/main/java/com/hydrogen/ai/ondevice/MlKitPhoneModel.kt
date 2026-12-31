@@ -22,10 +22,17 @@ internal interface PhoneModelCalls : AutoCloseable {
 /** Construct after informed opt-in. No client, download, generation or network fallback on construction. */
 internal class MlKitPhoneModel internal constructor(
     private val isForeground: () -> Boolean,
+    private val sample: (suspend (String, Long) -> Unit)? = null,
+    private val now: () -> Long = System::nanoTime,
     private val create: () -> PhoneModelCalls,
 ) : PhoneModel {
     constructor(context: Context, isForeground: () -> Boolean) :
-        this(isForeground, createCalls(context.applicationContext))
+        this(isForeground, { text, elapsed ->
+            val rate = com.hydrogen.ai.network.PhoneWordSpeed.rate(text, elapsed)
+            if (rate != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.hydrogen.ai.network.PhoneModelSpeedTest.recordNano(context.applicationContext, rate)
+            }
+        }, create = createCalls(context.applicationContext))
 
     private var instance: PhoneModelCalls? = null
     @Volatile private var closed = false
@@ -83,15 +90,25 @@ internal class MlKitPhoneModel internal constructor(
         emit(PhoneDownload.Failed)
     }
 
-    override suspend fun answer(prompt: String): PhoneAnswer {
+    override suspend fun answer(prompt: String): PhoneAnswer = answerWithTiming(prompt) {}
+
+    override suspend fun answerWithTiming(prompt: String, onGenerated: (Long) -> Unit): PhoneAnswer {
         if (prompt.isBlank()) return PhoneAnswer.Failed
         return try {
             val model = client() ?: return PhoneAnswer.Unavailable
             // Some SDK calls implicitly acquire missing assets; never generate until the user has them.
             if (model.status() != FeatureStatus.AVAILABLE || !active()) return PhoneAnswer.Unavailable
+            val start = now()
             val text = model.generate(prompt)
+            val elapsed = now() - start
             if (!active()) PhoneAnswer.Unavailable
-            else text?.takeIf { it.isNotBlank() }?.let { PhoneAnswer.Text(it) } ?: PhoneAnswer.Failed
+            else text?.takeIf { it.isNotBlank() }?.let {
+                sample?.invoke(it, elapsed)
+                if (active()) {
+                    onGenerated(elapsed)
+                    PhoneAnswer.Text(it)
+                } else PhoneAnswer.Unavailable
+            } ?: PhoneAnswer.Failed
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: GenAiException) {
@@ -134,6 +151,10 @@ internal class MlKitPhoneModel internal constructor(
                 initialized = true
             }
         }
+
+        // The routed backend saves its own sample (also used by an explicit speed test).
+        fun forRoutedChat(context: Context, foreground: () -> Boolean): MlKitPhoneModel =
+            MlKitPhoneModel(foreground, create = createCalls(context.applicationContext))
 
         private fun createCalls(context: Context): () -> PhoneModelCalls = {
             initialize(context)

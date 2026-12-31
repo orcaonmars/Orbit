@@ -129,7 +129,8 @@ internal fun DeskLeadCard(
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
         val spent = run.spentUsd ?: 0.0
-        DeskHint(when {
+        if (run.programs) OrbitProblem(uiResources.getString(R.string.fleet_program_plan_warning), warning = true)
+        if (!run.programs || run.capUsd != null) DeskHint(when {
             run.capUsd == null -> uiResources.getString(R.string.fleet_lead_free)
             run.unknownUsd == null -> uiResources.getString(R.string.fleet_lead_spent, dollars(spent), dollars(run.capUsd))
             run.unknownUsd > 0 -> uiResources.getString(R.string.fleet_lead_spent_unknown, dollarsUp(spent), dollars(run.capUsd), dollarsUp(run.unknownUsd))
@@ -150,7 +151,11 @@ internal fun DeskLeadCard(
                         style = type.bodyMedium, color = colors.text)
                 }
             }
-            DeskLeadPick(run, task, ready, assign, allow)
+            if (task.program != null) {
+                DeskHint(uiResources.getString(R.string.fleet_program_plan_worker, task.program))
+                if (task.why.isNotBlank()) DeskHint(task.why)
+            } else DeskLeadPick(run, task, ready, assign, allow)
+            task.done.forEach { DeskHint(uiResources.getString(R.string.fleet_program_plan_done, it)) }
         }
         if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
         if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
@@ -163,7 +168,7 @@ internal fun DeskLeadCard(
                 DeskHint(uiResources.getString(if (local) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, provider))
             }
             OrbitNote(uiResources.getString(R.string.fleet_lead_edits), uiResources.getString(R.string.fleet_lead_edits_details), style = OrbitTheme.type.bodyMedium)
-            if (run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
+            if (!run.programs && run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
         }
         if (run.reviewOnPc) OrbitProblem(uiResources.getString(R.string.fleet_lead_pc_only), warning = true)
         // A new plan starts with an empty note, never the one written about the previous plan.
@@ -177,7 +182,7 @@ internal fun DeskLeadCard(
                 run.actions.forEach { action ->
                     when (action) {
                         // Written changes and an approval contradict each other, so only one of them is offered.
-                        DeskLeadAction.Approve -> OrbitButton(uiResources.getString(R.string.fleet_lead_approve), { act(action, "") {} },
+                        DeskLeadAction.Approve -> OrbitButton(uiResources.getString(if (run.programs) R.string.fleet_program_plan_approve else R.string.fleet_lead_approve), { act(action, "") {} },
                             enabled = ready && note.isBlank(), leadingIcon = OrbitIcons.Check)
                         DeskLeadAction.Decline -> OrbitButton(
                             uiResources.getString(if (note.isBlank()) R.string.fleet_lead_decline else R.string.fleet_lead_replan),

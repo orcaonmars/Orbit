@@ -1,6 +1,6 @@
 <resources>
     <string name="first_phone_check">检查本机是否支持</string>
-    <string name="first_phone_notice">检查手机是否支持免费的本地模型。Google 可能会收集应用和设备的诊断数据。检查时不会发送任何问题。</string>
+    <string name="first_phone_notice">点按检查即允许本次检查及以后的聊天使用 Gemini Nano。Google 可能会收集应用和设备的诊断数据。检查不会发送你的问题。</string>
     <string name="first_phone_title">在本机运行：免费、私密，无需密钥</string>
     <string name="first_phone_small">Gemini Nano 是适合简短文字问答的小模型。回答由你的手机生成。</string>
     <string name="first_phone_history">如果之后在这段对话中使用在线服务商发送消息，对方也可能收到之前的聊天记录。</string>

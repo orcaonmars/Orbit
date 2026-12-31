@@ -49,6 +49,7 @@ androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
+android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

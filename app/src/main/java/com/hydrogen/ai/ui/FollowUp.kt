@@ -23,7 +23,7 @@ internal class FollowUp private constructor(
 ) {
     /**
      * A retained press from another chat, version or draft must not affect the current one. Chips show only under the
-     * newest reply, so a press that a newer reply has overtaken drafts nothing.
+     * newest reply, so starting the next turn invalidates the press even if its answer never finishes.
      */
     fun draftFor(state: ChatUiState): String? {
         val active = state.activeConversation ?: return null
@@ -31,12 +31,12 @@ internal class FollowUp private constructor(
         if (!state.canDraftFollowUp || active.temporary || active.id != chatId ||
             messages.getOrNull(index) != answer || messages.getOrNull(index - 1) != prompt) return null
 
-        // Count only on tap. Comparison answers are read-only and not part of the next request.
-        val later = (index + 1 until messages.size).count {
+        // Check only on tap. A comparison is read-only; a newer conversational turn owns the composer.
+        val superseded = (index + 1 until messages.size).any {
             val item = messages[it]
-            item.role == MessageRole.ASSISTANT && item.status == MessageStatus.COMPLETED && !item.comparison
+            item.role == MessageRole.USER || (item.role == MessageRole.ASSISTANT && !item.comparison)
         }
-        return question.takeIf { later == 0 }
+        return question.takeUnless { superseded }
     }
 
     companion object {

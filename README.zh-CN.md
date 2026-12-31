@@ -21,30 +21,26 @@
   <a href="docs/screenshots/readme/hero-4-models.png"><img width="24%" alt="选择服务商：Google Gemini、Anthropic、OpenAI、OpenRouter、Groq 和 Mistral" src="docs/screenshots/readme/hero-4-models.png"></a>
 </p>
 
-Orbit 是一款聊天应用，模型由你选择。你可以使用自己的 API 密钥、免费的 Gemini 密钥，或电脑上运行的模型。没有 Orbit 账号，也没有遥测：对话保存在手机上，只会发送给你选择的服务。
+Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Gemini 密钥](https://aistudio.google.com/apikey)、OpenRouter 上的免费模型，或[电脑上的 LM Studio 或 Ollama（英文）](docs/OLLAMA.md)开始。也支持[许多其他服务商（英文）](docs/PROVIDERS.md)和你自己的服务器；不用设置，就能先看一个虚构的示例。没有 Orbit 账号，也没有遥测：对话保存在手机上，只会发送给你选择的服务。
 
 ## 下载
 
 在 Android 8.0 或更高版本的手机上打开[最新版本](https://github.com/orcaonmars/Orbit/releases/latest)，下载并打开 `.apk` 文件。想收到更新提醒，可以改用 [Obtainium（英文）](docs/INSTALL.md#with-obtainium)添加 Orbit。如果 Android 阻止安装，请看[安装指南（英文）](docs/INSTALL.md)。
 
-想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/Orbit`。[其他校验方法（英文）](SECURITY.md#verify-a-download)
+想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/Orbit`。其他校验方法见[安全说明（英文）](SECURITY.md#verify-a-download)。
 
 ## 可以做什么
 
 - **一条消息读取 200 张截图。** 点按回答中的 **photo 37**，就能打开那张照片核对。
 - **比较回答。** 在同一个对话里询问最多四个模型。
 - **把收据整理成表格。** 对照照片核对，再保存为 CSV。
-- **遥控电脑。** [配对 Orbit Desktop（英文）](docs/DESKTOP-PREVIEW.md#pair-a-pc)，发起 Fleet 任务、批准计划，并查看完成的工作。
+- **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/DESKTOP-PREVIEW.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
 - **绘制公式和图表**，在手机上完成，不需要联网。
 - **带上已有的对话**，可从 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
 
 *画面来自真实应用，票价为虚构，回复为模拟，省略了部分等待时间。*
-
-## 免费开始
-
-不用设置，就可以先看一个虚构的示例。然后[获取 Google Gemini 密钥](https://aistudio.google.com/apikey)（无需银行卡），选择 OpenRouter 上的免费模型，或连接[电脑上的 LM Studio 或 Ollama（英文）](docs/OLLAMA.md)。也支持[许多其他服务商（英文）](docs/PROVIDERS.md)和你自己的服务器。托管服务可能会按请求收费。
 
 ## 截图
 

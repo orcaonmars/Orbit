@@ -390,7 +390,7 @@ internal class DeskController(
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
-            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
+            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true, info?.fleetLeadProgramReview == true) else null
             if (lead?.canReview != true || lead?.id != leadReview?.run) leadReview = null
         } catch (refusal: DeskRefusal) {
             // Access may have been turned off on the PC. Don't leave old controls available.
