@@ -46,6 +46,6 @@ private fun readChosenModel(context: Context, uri: Uri, active: () -> Unit): Ins
         (if (name < 0 || row.isNull(name)) null else row.getString(name)) to
             (if (size < 0 || row.isNull(size)) null else row.getLong(size).takeIf { it >= 0 })
     }
-    return LocalFileImport(context.filesDir).importFile(details?.first ?: "model.gguf", details?.second,
+    return LocalFileImport(context.filesDir, clearLoadMarker = { PhoneModelFileUse.clearReceipt(context, it) }).importFile(details?.first ?: "model.gguf", details?.second,
         { resolver.openInputStream(uri) ?: throw IOException("Unreadable document") }, active)
 }

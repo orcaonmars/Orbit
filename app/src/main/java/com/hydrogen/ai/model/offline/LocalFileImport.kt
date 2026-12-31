@@ -7,7 +7,7 @@ import java.nio.file.Files
 import java.security.MessageDigest
 
 /** Copy a chosen document to private storage. Never trust its display name as a local path. */
-internal class LocalFileImport(private val filesDir: File, private val free: (File) -> Long = File::getUsableSpace) {
+internal class LocalFileImport(private val filesDir: File, private val clearLoadMarker: (String) -> Unit = {}, private val free: (File) -> Long = File::getUsableSpace) {
     fun importFile(name: String, expectedSize: Long?, input: () -> InputStream, active: () -> Unit = {}): InstalledModel {
         if ('/' in name || !name.endsWith(".gguf", true) || !HubModelLink.validFile(name)) throw IOException("Invalid model name")
         if (expectedSize != null && expectedSize !in 1..MAX_BYTES) throw IOException("Invalid file size")
@@ -42,7 +42,12 @@ internal class LocalFileImport(private val filesDir: File, private val free: (Fi
                 throw IOException("Unsupported architecture or split file")
             val record = InstalledModel("", name, hash.digest().joinToString("") { "%02x".format(it) }, count,
                 "unknown", "unknown", parameters, experts = header.experts)
-            active(); ModelStore(filesDir).install(part, record)
+            active()
+            val use = PhoneModelFileUse.claim(record.sha256) ?: throw IOException("Model in use")
+            use.use {
+                ModelStore(filesDir).install(part, record)
+                clearLoadMarker(record.sha256)
+            }
             return record
         } finally { Files.deleteIfExists(part.toPath()) }
     }

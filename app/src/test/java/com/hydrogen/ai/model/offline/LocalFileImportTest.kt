@@ -34,6 +34,28 @@ class LocalFileImportTest {
         assertTrue(File(dir,ModelStore.FOLDER).listFiles().orEmpty().isEmpty())
     }
 
+    @Test fun reimportClearsOnlyTheVerifiedDigestReceipt() {
+        val data = weights()
+        val record = import(data)
+        val other = "a5".repeat(32)
+        val receipts = mutableSetOf(record.sha256, other, "nano_diagnostics_consent_v1")
+        val chosen = LocalFileImport(dir, clearLoadMarker = { receipts.remove(it) }) { Long.MAX_VALUE }
+        assertThrows(IOException::class.java) {
+            chosen.importFile("Local model.gguf", data.size.toLong(), { data.copyOf(20).inputStream() })
+        }
+        assertTrue(receipts.contains(record.sha256))
+        requireNotNull(PhoneModelFileUse.claim(record.sha256)).use {
+            assertThrows(IOException::class.java) {
+                chosen.importFile("Same bytes.gguf", null, { data.inputStream() })
+            }
+            assertTrue(receipts.contains(record.sha256))
+        }
+        val restored = chosen.importFile("Same bytes.gguf", null, { data.inputStream() })
+        assertEquals(record.sha256, restored.sha256)
+        assertArrayEquals(data, ModelStore(dir).resolve(record.sha256)!!.readBytes())
+        assertEquals(setOf(other, "nano_diagnostics_consent_v1"), receipts)
+    }
+
     @Test fun stagesAndVerifiesOneStreamWithUnknownLength() {
         val bytes = weights()
         val record = import(bytes,null)
