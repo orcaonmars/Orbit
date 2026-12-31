@@ -52,6 +52,15 @@ class ConversationBranchTreeTest {
         assertNotNull(fork(chat("root", safe, partial), "a", "partial"))
     }
 
+    @Test fun anUnexecutedUnansweredToolRequestCannotBecomePartOfAnyFork() {
+        val ask = msg("q")
+        val pending = msg("a", MessageRole.ASSISTANT).copy(turnMetadata = GeminiTurnMetadata(
+            toolCalls = listOf(ToolCallRecord("waiting", "read", executed = false, answered = false))))
+        assertFalse(ConversationBranch.canFork(pending))
+        assertNull(fork(chat("root", ask, pending), "a", "bad"))
+        assertNull(fork(chat("root", ask, pending, msg("later")), "later", "bad"))
+    }
+
     @Test fun keepsFilesAndCapButDropsReceiptsLiveSignaturesAndRetryState() {
         val shared = AttachmentManifestItem("photo", "view.png", "image/png", 12L, "file:///private/view.png")
         val user = msg("q", text = "").copy(attachments = listOf(shared))

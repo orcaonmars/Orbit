@@ -2,7 +2,7 @@
 <resources>
     <string name="branch_tree_title">对话分支</string>
     <string name="branch_tree_close">关闭对话分支</string>
-    <string name="branch_tree_empty">还没有分支。打开消息的操作菜单，选择从此处分支。</string>
+    <string name="branch_tree_empty">还没有分支。打开消息的操作菜单，选择“从这里创建分支”。</string>
     <string name="branch_tree_level">分支树第 %1$d 层</string>
     <string name="branch_tree_archived">已归档</string>
     <string name="branch_tree_untitled">未命名对话</string>

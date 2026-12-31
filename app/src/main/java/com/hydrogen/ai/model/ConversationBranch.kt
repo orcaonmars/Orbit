@@ -38,7 +38,8 @@ object ConversationBranch {
             (message.status == MessageStatus.COMPLETED && message.turnMetadata?.toolCalls?.any { it.answered } == true))
 
     internal fun unsettled(message: ChatMessage): Boolean = message.status in IN_FLIGHT || message.hasSideEffectsInProgress ||
-        message.turnMetadata?.toolCalls.orEmpty().any { it.executed && !it.answered }
+        // A request that was not answered can still be forwarded to a provider as a bare function call.
+        message.turnMetadata?.toolCalls.orEmpty().any { !it.answered }
 
     /** Forking from the selected comparison makes that answer the conversation's answer. Other comparisons stay reading-only. */
     fun forkAt(
