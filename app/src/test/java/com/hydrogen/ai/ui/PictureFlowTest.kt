@@ -27,9 +27,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -84,9 +87,13 @@ class PictureFlowTest {
         until("start") { !vm.uiState.value.isLoading }
     }
     @After fun stop() {
-        vm.viewModelScope.cancel()
-        Dispatchers.resetMain()
-        main.shutdownNow()
+        try {
+            // The terminal reply is visible before its history and diagnostics have finished.
+            runBlocking { withTimeout(10_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+        } finally {
+            Dispatchers.resetMain()
+            main.shutdownNow()
+        }
     }
 
     private fun until(what: String, ready: () -> Boolean) {
