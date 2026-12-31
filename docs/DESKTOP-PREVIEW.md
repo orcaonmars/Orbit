@@ -40,6 +40,13 @@ lists them next to the pass, so read those changes yourself. If part of the chan
 a run, approving sensitive edits and turning on Full autonomy always stay on the PC.
 This needs an Orbit Desktop version with the Fleet lead.
 
+## Answer a settings change
+
+With an Orbit Desktop version that lets your phone answer its settings agent, a waiting change appears above your projects
+and Fleet tasks. Choose **Review the change** to see each setting now and after, then **Approve** or **Decline**. A high-risk
+change needs a second yes. If the phone can’t show a change in full, or it turns on Full autonomy, approve it on the PC.
+You can only ask for a change, or edit one, on the PC. Tap refresh on **Projects** to look for a new one.
+
 ## Work on a shared project
 
 On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.

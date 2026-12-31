@@ -302,6 +302,28 @@ internal class DeskClient(
         }
     }
 
+    /** The settings change that waits on the PC, or null. Only for a PC that lets this phone answer. */
+    suspend fun settingsProposal() = request("settings.proposal.get").settingsProposal()
+
+    /** One answer to exactly the change that was on screen. It can never start or edit a change. */
+    suspend fun decideSettings(proposal: DeskSettingsProposal, approve: Boolean, confirmRisk: Boolean) {
+        require(!approve || !proposal.forPc && (!proposal.risky || confirmRisk))
+        try {
+            val receipt = request("settings.proposal.decide") {
+                put("proposal", proposal.id)
+                put("approve", approve)
+                if (approve && proposal.risky) put("confirmRisk", true)
+            }
+            if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(SETTINGS_UNCONFIRMED)
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied", "not-found" -> DeskRefusal(SETTINGS_GONE, refused.code)
+                "failed" -> DeskRefusal(SETTINGS_UNCONFIRMED, refused.code)
+                else -> refused
+            }
+        }
+    }
+
     /** Answers one request of a running agent. The answer is bound to the preview that was on screen. */
     suspend fun decideFleet(ask: FleetAsk, approve: Boolean, confirmRisk: Boolean) {
         val answer = ask.answer(approve, confirmRisk)

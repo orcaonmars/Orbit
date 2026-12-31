@@ -352,6 +352,7 @@ internal fun DeskNavigation(controller: DeskController, tabs: Boolean = controll
         }
         DeskConnectionNotice(controller.previousTaskNotListed, controller.problem,
             if (controller.busy) null else controller::refresh)
+        if (tabs) DeskSettingsNotice(controller)
     }
 }
 

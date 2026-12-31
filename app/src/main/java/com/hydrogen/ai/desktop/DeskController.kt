@@ -92,6 +92,11 @@ internal class DeskController(
         private set
     var leadReview by mutableStateOf<DeskLeadReview?>(null)
         private set
+    /** The settings change that waits on the PC, and what was last answered from here. */
+    var settingsProposal by mutableStateOf<DeskSettingsProposal?>(null)
+        private set
+    var settingsAnswer by mutableStateOf<Boolean?>(null)
+        private set
     var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
     var fleetPageReview by mutableStateOf<FleetPageReview?>(null)
@@ -309,6 +314,7 @@ internal class DeskController(
                 info = details
                 operate(client) {
                     tasks = tasks()
+                    readSettings()
                     val alert = reviewAlert
                     if (alert != null) {
                         reviewDesktopAlert(alert)
@@ -387,6 +393,33 @@ internal class DeskController(
         }
     }
 
+    /** Reads what the PC's settings agent waits for. A refusal here never hides the rest of the page. */
+    private suspend fun DeskClient.readSettings() {
+        settingsProposal = if (info?.settingsApprovals != true) null else try {
+            settingsProposal()
+        } catch (_: DeskRefusal) {
+            null
+        }
+    }
+
+    /** Answers only the change that is on screen now. The PC refuses it when anything about it changed. */
+    fun decideSettings(proposal: DeskSettingsProposal, approve: Boolean, confirmedRisk: Boolean) {
+        if (info?.settingsApprovals != true || settingsProposal != proposal) return
+        if (approve && (proposal.forPc || proposal.risky && !confirmedRisk)) return
+        submit {
+            // A read that ran in the meantime may have brought another change.
+            if (settingsProposal != proposal) {
+                problem = SETTINGS_GONE
+                return@submit
+            }
+            settingsProposal = null
+            uncertain = true
+            decideSettings(proposal, approve, confirmedRisk)
+            uncertain = false
+            settingsAnswer = approve
+        }
+    }
+
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
@@ -399,6 +432,7 @@ internal class DeskController(
             leadReview = null
             throw refusal
         }
+        readSettings()
     }
 
     private suspend fun operate(client: DeskClient, operation: Operation) {
@@ -440,6 +474,8 @@ internal class DeskController(
         task = null
         filePage = null
         tasks = emptyList()
+        settingsProposal = null
+        settingsAnswer = null
         showingFleet = false
         fleetPageReview = null
         fleetFolderReview = null
@@ -489,6 +525,7 @@ internal class DeskController(
         val channel = operations ?: return
         busy = true
         problem = null
+        settingsAnswer = null
         previousTaskNotListed = false
         if (!channel.trySend(operation).isSuccess) busy = false
     }
@@ -562,7 +599,10 @@ internal class DeskController(
             lead = null
             leadReview = null
             if (open) refreshFleet()
-            else tasks = tasks()
+            else {
+                tasks = tasks()
+                readSettings()
+            }
         }
     }
 
@@ -855,6 +895,7 @@ internal class DeskController(
         else {
             info = info?.copy(folders = folders())
             tasks = tasks()
+            readSettings()
         }
     }
 
