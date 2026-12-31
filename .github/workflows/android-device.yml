@@ -110,7 +110,7 @@ jobs:
           grep -Fq 'result=offline-first-answer-passed' <<< "$output"
           grep -Fq 'INSTRUMENTATION_CODE: -1' <<< "$output"
           mkdir -p device-results
-          for frame in before after; do
+          for frame in before after settings measured; do
             "$adb" exec-out run-as io.github.orcaonmars.orbit.debug cat "files/offline-picker-$frame.png" > "device-results/offline-picker-$frame.png"
           done
 
@@ -124,6 +124,8 @@ jobs:
           path: |
             device-results/offline-picker-before.png
             device-results/offline-picker-after.png
+            device-results/offline-picker-settings.png
+            device-results/offline-picker-measured.png
 
       - name: Run the device tests one at a time
         if: ${{ always() && !cancelled() && steps.boot_emulator.outcome == 'success' }}
