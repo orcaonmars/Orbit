@@ -53,7 +53,7 @@ internal class KeyboardSpace(
     fun onLayout() {
         val now = android() ?: return
         if (now != seen) { seen = now; left = MAX_ASKS }
-        if (now != compose()) wait()
+        if (now != compose()) scheduleCheck()
     }
 
     fun check() {
@@ -61,10 +61,10 @@ internal class KeyboardSpace(
         val now = android() ?: return
         if (now == compose()) return
         ask()
-        wait()
+        scheduleCheck()
     }
 
-    private fun wait() {
+    private fun scheduleCheck() {
         if (waiting || left == 0) return
         waiting = true
         left--
