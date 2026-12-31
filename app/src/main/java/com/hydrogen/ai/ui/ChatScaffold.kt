@@ -105,6 +105,7 @@ import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.ContinuePolicy
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.ConversationBranch
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.DeleteMessagePolicy
 import com.hydrogen.ai.model.EditResendPolicy
@@ -240,6 +241,7 @@ internal fun ChatScaffold(
     onShowVersion: (messageId: String, target: Int) -> Unit = { _, _ -> },
     onCompare: (String) -> Unit = {},
     onBranch: (String) -> Unit = {},
+    onSwitchBranch: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
     onLoadModels: () -> Unit = {},
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
@@ -261,6 +263,15 @@ internal fun ChatScaffold(
                 it.id == reading.replyId && it.role == MessageRole.ASSISTANT &&
                     (it.status == MessageStatus.DISPATCHED || it.status == MessageStatus.STREAMING)
             }
+        }
+    }
+    var branchesOpen by remember(state.activeConversationId) { mutableStateOf(false) }
+    if (branchesOpen && !state.isDeletingLocalData && !state.isTemporaryChat) {
+        state.activeConversationId?.let { active ->
+            ConversationBranchNavigator(state.conversations, active, onSelect = { id ->
+                branchesOpen = false
+                onSwitchBranch(id)
+            }, onDismiss = { branchesOpen = false })
         }
     }
     var spendOpen by remember(state.activeConversationId) { mutableStateOf(false) }
@@ -398,6 +409,13 @@ internal fun ChatScaffold(
                                         menuOpen = false
                                         editingInstructionsFor = conversation
                                     }
+                                )
+                            }
+                            if (conversation != null && !state.isTemporaryChat && !conversation.temporary && !state.isDeletingLocalData) {
+                                OrbitMenuItem(
+                                    text = { Text(uiResources.getString(R.string.branch_tree_title)) },
+                                    leadingIcon = { Icon(OrbitIcons.Branch, contentDescription = null) },
+                                    onClick = { menuOpen = false; branchesOpen = true }
                                 )
                             }
                             if (!conversation?.messages.isNullOrEmpty()) {
@@ -831,6 +849,9 @@ internal fun ChatBodyContent(
             val lastBusy = remember(messages) {
                 lazy(LazyThreadSafetyMode.NONE) { messages.indexOfLast { it.hasSideEffectsInProgress } }
             }
+            val firstUnsettled = remember(messages) {
+                lazy(LazyThreadSafetyMode.NONE) { messages.indexOfFirst(ConversationBranch::unsettled) }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll).orbitArrival(chatId),
@@ -891,13 +912,11 @@ internal fun ChatBodyContent(
                             null
                         },
                         onCompare = if (isLast && canCompare) ({ showCompare = true }) else null,
-                        // Not on compared answers: a branch's context never includes them. Not in a temporary
-                        // chat either: a branch would be a saved copy of it.
+                        // A branch takes this exact visible, settled message. A temporary chat must never become saved.
                         onBranch = if (
-                            !state.isTemporaryChat &&
-                            message.role == MessageRole.ASSISTANT &&
-                            message.status == MessageStatus.COMPLETED &&
-                            !message.comparison
+                            !state.isTemporaryChat && chat?.temporary != true && !state.isSending &&
+                            !state.isDeletingLocalData && state.editingMessageId == null && ConversationBranch.canFork(stored) &&
+                            (firstUnsettled.value == -1 || firstUnsettled.value > index)
                         ) {
                             { onBranch(message.id) }
                         } else {

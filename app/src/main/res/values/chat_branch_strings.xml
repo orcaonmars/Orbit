@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="branch_tree_title">Branches</string>
+    <string name="branch_tree_close">Close branches</string>
+    <string name="branch_tree_empty">No branches yet. Open a message’s options and choose Branch from here.</string>
+    <string name="branch_tree_level">Tree level %1$d</string>
+    <string name="branch_tree_archived">Archived</string>
+    <string name="branch_tree_untitled">Untitled chat</string>
+    <string name="branch_tree_current">Current chat</string>
+</resources>

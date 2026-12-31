@@ -184,6 +184,7 @@ internal fun MessageItem(
             copyChoices(message.content, message.content.trim()) { copyOrbitText(context, "Orbit message", it, haptics) } + listOfNotNull(
                 MessageChoice(R.string.reply_select_text, OrbitIcons.SelectText) { selecting = true },
                 if (canEdit(opened)) MessageChoice(R.string.ui_edit_and_resend, OrbitIcons.Edit, onPick = onEdit) else null,
+                onBranch?.let { MessageChoice(R.string.reply_branch, OrbitIcons.Branch, onPick = it) },
                 if (removedWith().isEmpty()) null else delete()
             )
         }
@@ -196,6 +197,12 @@ internal fun MessageItem(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             MessageAttachments(message)
+            // A photo-only message still has an accessible fork action, without stealing the photo's own tap.
+            if (message.content.isBlank() && onBranch != null) {
+                IconButton(onClick = onBranch) {
+                    Icon(OrbitIcons.Branch, contentDescription = uiResources.getString(R.string.reply_branch))
+                }
+            }
             if (message.content.isNotBlank()) {
                 // Your own words sit in a soft bubble with one sharp corner toward you; tap or long-press for
                 // what can be done with them (docs/ORBIT_DESIGN.md, "Messages").
