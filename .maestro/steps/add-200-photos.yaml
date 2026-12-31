@@ -4,15 +4,15 @@ appId: io.github.orcaonmars.orbit.debug
 - tapOn: "Add photos and files"
 - tapOn: "Photos"
 - extendedWaitUntil:
-    visible: "This app can only access the photos you select|Show roots"
+    visible: ".*access.* the photos you select|Show roots"
     timeout: 60000
-# The photo picker has no "select all". Its menu opens the file browser, which does. Android 8 opens that directly.
+# The photo picker has no "select all", and Android 16 words it a little differently. Its menu opens the file browser, which does. Android 8 opens that directly.
 - runFlow:
     when:
-      visible: "This app can only access the photos you select"
+      visible: ".*access.* the photos you select"
     commands:
-      - tapOn: "More options"
-      - tapOn: "Browse…"
+      - tapOn: "More options|More"
+      - tapOn: "Browse.*"
 - tapOn: "Show roots"
 - tapOn:
     id: "android:id/title"
