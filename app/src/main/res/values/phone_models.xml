@@ -15,4 +15,6 @@
     <string name="phone_model_import">Import a GGUF file</string>
     <string name="phone_model_paste">Paste a Hugging Face link</string>
     <string name="phone_model_browse">Browse Hugging Face</string>
+    <string name="phone_model_consent_save_failed">Couldn’t save your choice. Tap Check to try again.</string>
+    <string name="phone_model_inventory_error">Couldn’t read installed models. Reopen Settings to try again.</string>
 </resources>
