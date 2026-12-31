@@ -15,11 +15,13 @@ import kotlinx.serialization.json.longOrNull
 internal const val SETTINGS_GONE = "This settings change is no longer waiting. Ask again on your PC."
 internal const val SETTINGS_UNCONFIRMED = "Your answer couldn’t be confirmed. Check Settings on your PC."
 private const val SETTINGS_TEXT_LIMIT = 1_500
+/** Six settings in a request, and the five that a relay can bring along. */
+private const val SETTINGS_ROW_LIMIT = 11
 
 /** The reading fonts of Orbit Desktop. Their names are its values. This phone only names them. */
 private enum class DeskReadingFont(val label: Int) { Sans(R.string.pc_setting_sans), Serif(R.string.pc_setting_serif) }
 
-internal enum class DeskSettingKind { Switch, Choice, Zoom, Seconds, Words, Model, Models }
+internal enum class DeskSettingKind { Switch, Choice, Zoom, Seconds, Dollars, Words, Model, Models }
 
 /**
  * The settings of Orbit Desktop this phone can show in full. Anything else is decided on the PC.
@@ -49,6 +51,12 @@ internal enum class DeskSetting(
     Memory("useMemory", R.string.pc_setting_memory, DeskSettingKind.Switch),
     DefaultModel("defaultModel", R.string.pc_setting_default_model, DeskSettingKind.Model),
     Relay("relay", R.string.pc_setting_relay, DeskSettingKind.Models, allows = R.string.pc_setting_allows_relay),
+    RelayAuto("relayAuto", R.string.pc_setting_relay_auto, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_relay_auto),
+    RelayDaily("relayDailyUsd", R.string.pc_setting_relay_daily, DeskSettingKind.Dollars),
+    RelayPcOnly("relayPcOnly", R.string.pc_setting_relay_pc_only, DeskSettingKind.Switch),
+    RelayCarry("relayCarry", R.string.pc_setting_relay_carry, DeskSettingKind.Choice, mapOf("light" to R.string.pc_setting_carry_light,
+        "balanced" to R.string.pc_setting_carry_balanced, "full" to R.string.pc_setting_carry_full)),
+    RelayCache("relayCache", R.string.pc_setting_relay_cache, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_relay_cache),
     Stall("stallSeconds", R.string.pc_setting_stall, DeskSettingKind.Seconds),
     Resend("resendHosted", R.string.pc_setting_resend, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_resend),
     Reads("approveReads", R.string.pc_setting_reads, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_reads),
@@ -66,12 +74,18 @@ internal sealed interface DeskSettingValue {
     data class Choice(val label: Int) : DeskSettingValue
     data class Percent(val value: Int) : DeskSettingValue
     data class Seconds(val value: Int) : DeskSettingValue
+    /** A daily amount in whole cents, so what is on screen is exactly what is approved. */
+    data class Dollars(val cents: Int) : DeskSettingValue
+    data object NoPaidModels : DeskSettingValue
     data class Words(val text: String) : DeskSettingValue
     /** A null entry is a model that was removed on the PC. */
     data class Models(val models: List<DeskSettingModel?>) : DeskSettingValue
 }
 
-internal data class DeskSettingChange(val setting: DeskSetting, val before: DeskSettingValue, val after: DeskSettingValue)
+internal data class DeskSettingChange(val setting: DeskSetting, val before: DeskSettingValue, val after: DeskSettingValue) {
+    /** The PC also names what stays the same when the change means something else because of it. */
+    val stays get() = before == after
+}
 
 /**
  * One change that waits for the owner. [id] names exactly these values on the PC.
@@ -81,6 +95,9 @@ internal data class DeskSettingsProposal(
     val id: String, val risk: String, val why: String, val changes: List<DeskSettingChange>, val reviewable: Boolean
 ) {
     val risky get() = risk == "high"
+    val changed get() = changes.count { !it.stays }
+    /** The value a setting has once this is approved, or null when the PC didn't name it. */
+    fun after(setting: DeskSetting) = changes.firstOrNull { it.setting == setting }?.after
     /** Turning on Full autonomy needs the PC's own warning. */
     val forPc get() = !reviewable || changes.any { it.setting == DeskSetting.Autonomy && it.after == DeskSettingValue.Toggle(true) }
 }
@@ -107,6 +124,10 @@ private fun DeskSetting.value(raw: JsonElement?, models: Map<String, DeskSetting
             DeskSettingValue.Percent(Math.round(zoom * 100).toInt())
         }
         DeskSettingKind.Seconds -> plain?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..86_400 }?.let { DeskSettingValue.Seconds(it.toInt()) }
+        DeskSettingKind.Dollars -> if (raw == JsonNull) DeskSettingValue.NoPaidModels
+            else plain?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it > 0 && it <= 100_000 }?.let { usd ->
+                Math.round(usd * 100).toInt().takeIf { it > 0 && Math.abs(it / 100.0 - usd) < 1e-9 }?.let { DeskSettingValue.Dollars(it) }
+            }
         DeskSettingKind.Words -> raw.text(SETTINGS_TEXT_LIMIT)?.let { DeskSettingValue.Words(it) }
         DeskSettingKind.Model -> if (raw == JsonNull) DeskSettingValue.Off.takeIf { old }
             else raw?.let(::model)?.takeIf { it.second }?.let { DeskSettingValue.Models(listOf(it.first)) }
@@ -134,6 +155,6 @@ internal fun JsonElement.settingsProposal(): DeskSettingsProposal? {
     val risk = item["risk"].text(20).orEmpty()
     val why = item["why"]?.let { it.text(160)?.replace(Regex("\\s+"), " ") }
     return DeskSettingsProposal(id, risk, why.orEmpty(), changes,
-        reviewable = changes.size in 1..6 && changes.distinctBy { it.setting }.size == changes.size &&
+        reviewable = changes.size in 1..SETTINGS_ROW_LIMIT && changes.any { !it.stays } && changes.distinctBy { it.setting }.size == changes.size &&
             risk in setOf("low", "medium", "high") && (why != null || "why" !in item))
 }

@@ -57,6 +57,18 @@ class DeskSettingsLayoutTest {
         compose.runOnIdle { assertEquals(listOf(true to true), answers) }
     }
 
+    @Test fun neverSaysThatThePcAsksWhenItSwitchesByItself() {
+        show(SETTINGS_ALONE)
+        fits("Apply these 2 changes?")
+        fits("Stays: On")
+        fits("Now: No paid models")
+        fits("Becomes: $2.50")
+        fits("Your PC switches to these models without asking.")
+        fits("Replies after a switch can cost up to $2.50 a day. The last one can go over.")
+        compose.onAllNodesWithText("A model you add here can cost money. Your PC shows what it sends and asks before each switch.").assertCountEquals(0)
+        compose.onNodeWithText("Approve").assertIsNotEnabled()
+    }
+
     @Test fun aSmallChangeTakesOnePressAndBackDecidesNothing() {
         show(SETTINGS_LOW)
         fits("Becomes: 110%")

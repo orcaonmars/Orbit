@@ -38,6 +38,7 @@ import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import java.util.Locale
 
 private fun Resources.settingModel(model: DeskSettingModel?) = when {
     model == null -> getString(R.string.pc_setting_removed_model)
@@ -52,13 +53,31 @@ internal fun Resources.settingValue(value: DeskSettingValue): String = when (val
     is DeskSettingValue.Percent -> getString(R.string.pc_setting_percent, value.value)
     is DeskSettingValue.Seconds -> if (value.value < 120 || value.value % 60 != 0) getQuantityString(R.plurals.pc_setting_seconds, value.value, value.value)
         else getQuantityString(R.plurals.pc_setting_minutes, value.value / 60, value.value / 60)
+    is DeskSettingValue.Dollars -> getString(R.string.pc_setting_dollars, String.format(Locale.US, "%.2f", value.cents / 100.0))
+    DeskSettingValue.NoPaidModels -> getString(R.string.pc_setting_no_paid)
     is DeskSettingValue.Words -> value.text.ifBlank { getString(R.string.pc_setting_no_words) }
     is DeskSettingValue.Models -> if (value.models.size == 1) settingModel(value.models.single())
         else value.models.withIndex().joinToString("\n") { (index, model) -> getString(R.string.pc_setting_model_place, index + 1, settingModel(model)) }
 }
 
 /** What the change allows or can cost, worked out here from the values on screen. */
-internal fun Resources.settingAllows(proposal: DeskSettingsProposal): List<String> = proposal.changes.mapNotNull { (setting, before, after) ->
+internal fun Resources.settingAllows(proposal: DeskSettingsProposal): List<String> = proposal.changes.mapNotNull { change ->
+    val (setting, before, after) = change
+    val alone = proposal.after(DeskSetting.RelayAuto) == DeskSettingValue.Toggle(true)
+    if (change.stays) return@mapNotNull null
+    if (setting == DeskSetting.Relay && after is DeskSettingValue.Models && alone) {
+        // Turning automatic switching on says it in its own row.
+        return@mapNotNull getString(R.string.pc_setting_allows_relay_alone).takeIf { proposal.changes.any { it.setting == DeskSetting.RelayAuto && it.stays } }
+    }
+    if (setting == DeskSetting.RelayDaily) {
+        val more = (after as? DeskSettingValue.Dollars)?.takeIf { it.cents > ((before as? DeskSettingValue.Dollars)?.cents ?: 0) }
+        return@mapNotNull more?.let { getString(R.string.pc_setting_allows_relay_daily, settingValue(it)) }
+    }
+    if (setting == DeskSetting.RelayPcOnly) {
+        // Off can also mean that the PC asks again, and then nothing new is allowed.
+        val asks = proposal.after(DeskSetting.RelayAuto) == DeskSettingValue.Toggle(false) || proposal.after(DeskSetting.Relay) == DeskSettingValue.Off
+        return@mapNotNull getString(R.string.pc_setting_allows_relay_away).takeIf { after == DeskSettingValue.Toggle(false) && !asks }
+    }
     if (setting == DeskSetting.DefaultModel) {
         val next = (after as? DeskSettingValue.Models)?.models?.single() ?: return@mapNotNull null
         val old = (before as? DeskSettingValue.Models)?.models?.single()
@@ -73,7 +92,7 @@ internal fun Resources.settingAllows(proposal: DeskSettingsProposal): List<Strin
 
 private fun Resources.settingsQuestion(proposal: DeskSettingsProposal) =
     if (proposal.changes.isEmpty()) getString(R.string.pc_settings_waiting)
-    else getQuantityString(R.plurals.pc_settings_question, proposal.changes.size, proposal.changes.size)
+    else getQuantityString(R.plurals.pc_settings_question, proposal.changed, proposal.changed)
 
 /** Says that a change waits, on both lists of a paired PC. The answer is given on its own page. */
 @Composable
@@ -85,7 +104,7 @@ internal fun DeskSettingsNotice(controller: DeskController) {
         DeskCard(highlight = true) {
             Text(uiResources.getString(R.string.pc_settings_title), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
             DeskHeading(uiResources.settingsQuestion(proposal))
-            proposal.changes.forEach { DeskHint(uiResources.getString(it.setting.label)) }
+            proposal.changes.filter { !it.stays }.forEach { DeskHint(uiResources.getString(it.setting.label)) }
             OrbitButton(uiResources.getString(R.string.pc_settings_review), { asking = proposal }, Modifier.fillMaxWidth(),
                 OrbitButtonStyle.Secondary, enabled = ready)
         }
@@ -135,9 +154,11 @@ internal fun DeskSettingsPage(
             proposal.changes.forEach { change ->
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(space.xs)) {
                     Text(uiResources.getString(change.setting.label), style = OrbitTheme.type.titleSmall, color = OrbitTheme.colors.text)
-                    Text(uiResources.getString(R.string.pc_settings_before, uiResources.settingValue(change.before)),
+                    if (change.stays) Text(uiResources.getString(R.string.pc_settings_stays, uiResources.settingValue(change.after)),
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
-                    Text(uiResources.getString(R.string.pc_settings_after, uiResources.settingValue(change.after)),
+                    else Text(uiResources.getString(R.string.pc_settings_before, uiResources.settingValue(change.before)),
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
+                    if (!change.stays) Text(uiResources.getString(R.string.pc_settings_after, uiResources.settingValue(change.after)),
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text)
                 }
             }
