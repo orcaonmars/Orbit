@@ -114,7 +114,8 @@ class MainActivity : ComponentActivity() {
             relayBackend = HttpGeminiHydrogenRelayBackend(imageLoader = imageLoader),
             googleAiStudioBackend = HttpGoogleAiStudioBackend(imageLoader = imageLoader),
             anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader),
-            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext)
+            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext,
+                com.hydrogen.ai.network.NanoChatBackend.create(applicationContext, (application as OrbitApp).chatVisible))
         )
         val companionClient = HttpCompanionClient()
         val companionSessionStore = AndroidKeystoreCompanionSessionStore(applicationContext)
@@ -206,6 +207,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() { super.onStart(); (application as OrbitApp).chatWindow(true) }
+    override fun onStop() { (application as OrbitApp).chatWindow(false); super.onStop() }
 
     override fun onDestroy() {
         // A finished activity takes its ViewModel (and any reply) with it.

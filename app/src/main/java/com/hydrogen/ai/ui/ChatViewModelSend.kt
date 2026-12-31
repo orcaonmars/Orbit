@@ -64,7 +64,7 @@ internal suspend fun ChatViewModel.checkpointSend(chatId: String, replyId: Strin
 /** The current model first, then the saved backups on other services. Null keeps the ordinary single-service path. */
 private fun ChatViewModel.relayPlanFor(selected: RelayConfig): com.hydrogen.ai.network.RelayPlan? {
     val order = relayOrder
-    if (!order.enabled || order.backups.isEmpty()) return null
+    if (selected.route == ProviderRoute.LOCAL_OFFLINE || !order.enabled || order.backups.isEmpty()) return null
     val first = ChatConnectionPreference.capture(selected) ?: return null
     val carry = runCatching { com.hydrogen.ai.network.RelayCarry.valueOf(order.carry) }
         .getOrDefault(com.hydrogen.ai.network.RelayCarry.BALANCED)

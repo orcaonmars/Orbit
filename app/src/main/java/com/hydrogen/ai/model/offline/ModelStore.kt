@@ -21,6 +21,9 @@ internal class ModelStore(filesDir: File) {
 
     fun list(): List<InstalledModel> = synchronized(lock) { read() }
 
+    /** One index read per picker refresh. Incomplete, unregistered and removed files are never choices. */
+    fun available(): List<InstalledModel> = synchronized(lock) { read().filter { fileFor(it) != null } }
+
     /** The importer supplies verified bytes at the digest path before registering the entry. */
     fun put(model: InstalledModel) = synchronized(lock) {
         require(valid(model))
@@ -38,7 +41,13 @@ internal class ModelStore(filesDir: File) {
     fun resolve(id: String): File? = synchronized(lock) {
         if (!digest.matches(id)) return null
         val record = read().firstOrNull { it.sha256 == id } ?: return null
-        File(folder, "$id.gguf").takeIf { Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS) && it.length() == record.size }
+        fileFor(record)
+    }
+
+    private fun fileFor(record: InstalledModel): File? {
+        return File(folder, "${record.sha256}.gguf").takeIf {
+            Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS) && it.length() == record.size
+        }
     }
 
     private fun read(): List<InstalledModel> {
