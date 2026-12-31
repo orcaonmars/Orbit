@@ -1,0 +1,161 @@
+package com.hydrogen.ai.data
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.lifecycle.viewModelScope
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.network.ChatBackend
+import com.hydrogen.ai.network.ChatDispatchRequest
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.NanoChatBackend
+import com.hydrogen.ai.network.RelayHealthResult
+import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.ondevice.NanoDiagnosticsConsent
+import com.hydrogen.ai.ondevice.PhoneAnswer
+import com.hydrogen.ai.ondevice.PhoneDownload
+import com.hydrogen.ai.ondevice.PhoneModel
+import com.hydrogen.ai.ondevice.PhoneModelStatus
+import com.hydrogen.ai.ui.ChatViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@OptIn(ExperimentalCoroutinesApi::class)
+class NanoConsentPrivacyDeletionTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val consentKey = "nano_diagnostics_consent_v1"
+    private val marker = "ab".repeat(32)
+    private val nanoConfig = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "nano")
+    private val request = ChatDispatchRequest("q", "nano",
+        listOf(ChatMessage("1", "q", MessageRole.USER, "Hello", 1)), emptyList())
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
+    private fun seed(ctx: Context) {
+        assertTrue(prefs(ctx).edit().putBoolean(consentKey, true)
+            .putInt(marker, 4096).putString("unrelated", "keep").commit())
+    }
+    private fun assertMarker(ctx: Context) {
+        assertEquals(4096, prefs(ctx).getInt(marker, 0))
+        assertEquals("keep", prefs(ctx).getString("unrelated", null))
+    }
+
+    private suspend fun TestScope.deleteAll(ctx: Context): Pair<Boolean, String?> {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val vm = ChatViewModel(
+            object : ConversationStore {
+                override suspend fun loadConversations() = emptyList<Conversation>()
+                override suspend fun saveConversations(conversations: List<Conversation>) = Unit
+            },
+            SharedPrefsRelayConfigStore(ctx), InMemoryRelayCredentialStore(),
+            object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = error("No provider call")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = error("No provider call")
+            }
+        )
+        try {
+            vm.uiState.first { !it.isLoading }
+            val done = CompletableDeferred<Boolean>()
+            vm.deleteAllLocalData(onFinished = { done.complete(it) })
+            return done.await() to vm.uiState.value.notice
+        } finally {
+            vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun deleteAllRevokesNanoBeforeAnotherClientCanOpen() = runTest {
+        seed(context)
+        var opens = 0
+        val backend = NanoChatBackend(MutableStateFlow(true), { NanoDiagnosticsConsent.granted(context) }, {
+            opens++
+            object : PhoneModel {
+                override suspend fun status() = PhoneModelStatus.AVAILABLE
+                override fun download() = emptyFlow<PhoneDownload>()
+                override suspend fun answer(prompt: String) = PhoneAnswer.Text(prompt)
+                override fun close() = Unit
+            }
+        }, Int::toString)
+        assertTrue(backend.checkHealth(nanoConfig, null) is RelayHealthResult.Reachable)
+        assertEquals(1, opens)
+        val (success, _) = deleteAll(context)
+        assertTrue(success)
+        assertFalse(prefs(context).contains(consentKey))
+        assertFalse(NanoDiagnosticsConsent.granted(context))
+        assertTrue(backend.checkHealth(nanoConfig, null) is RelayHealthResult.Failure)
+        assertTrue(backend.sendChat(request, nanoConfig, null) {} is ChatDispatchResult.Failure)
+        assertEquals(1, opens)
+        assertMarker(context)
+
+        assertTrue(NanoDiagnosticsConsent.allow(context))
+        assertTrue(backend.sendChat(request, nanoConfig, null) {} is ChatDispatchResult.Success)
+        assertEquals(2, opens)
+    }
+
+    @Test fun wipesOnlyTheOpenProfileAndRetainsItsLoadGuard() = runTest {
+        val open = ProfileContext(context, "12".repeat(8))
+        val other = ProfileContext(context, "34".repeat(8))
+        listOf(context, open, other).forEach(::seed)
+        assertTrue(deleteAll(open).first)
+        assertFalse(prefs(open).contains(consentKey))
+        assertFalse(NanoDiagnosticsConsent.granted(open))
+        assertTrue(NanoDiagnosticsConsent.granted(other))
+        assertTrue(NanoDiagnosticsConsent.granted(context))
+        listOf(context, open, other).forEach(::assertMarker)
+        assertTrue(NanoDiagnosticsConsent.allow(open))
+        assertTrue(prefs(open).getBoolean(consentKey, false))
+    }
+
+    @Test fun failedRevocationCannotClaimCompleteAndOtherSettingsAreStillCleared() = runTest {
+        seed(context)
+        val configs = SharedPrefsRelayConfigStore(context)
+        configs.saveConfig(nanoConfig)
+        val wrapped = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+                val real = super.getSharedPreferences(name, mode)
+                if (name != "orbit_phone_load") return real
+                return object : SharedPreferences by real {
+                    override fun edit(): SharedPreferences.Editor {
+                        val editor = real.edit()
+                        return object : SharedPreferences.Editor by editor {
+                            override fun commit(): Boolean {
+                                editor.commit()
+                                return false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val (success, notice) = deleteAll(wrapped)
+        assertFalse(success)
+        assertTrue(notice.orEmpty().contains("model settings"))
+        assertNotEquals(ProviderRoute.LOCAL_OFFLINE, configs.loadConfig().route)
+        assertFalse(NanoDiagnosticsConsent.granted(context))
+        assertMarker(context)
+    }
+}
