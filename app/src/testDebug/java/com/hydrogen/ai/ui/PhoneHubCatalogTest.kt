@@ -98,6 +98,17 @@ class PhoneHubCatalogTest {
         assertNull(download)
     }
 
+    @Test fun aRenamedCopyOfTheModelCannotBeSelectedAsItsOwnProjector() {
+        val browser = catalog(page(files = "$row,${sibling("mmproj-F16.gguf", main)}"))
+        val files = browser.files(repo) as BrowserFiles.Available
+        assertTrue(files.projectors.isEmpty())
+        assertSame(BrowserFiles.Unavailable, browser.files(HubModelLink(repo, rev, "mmproj-F16.gguf")))
+        assertNull(download)
+        files.onDownload(files.variants.single(), null)
+        assertEquals(main, download?.model?.sha256)
+        assertNull(download?.vision)
+    }
+
     @Test fun unknownRatingsFallBackToFitAndHeadersAccountForTheProjector() {
         val file = sibling("weights.gguf", main)
         val choice = catalog(page(files = file)).files(repo) as BrowserFiles.Available

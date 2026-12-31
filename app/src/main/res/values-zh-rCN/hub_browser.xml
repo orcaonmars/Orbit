@@ -46,4 +46,5 @@
     <string name="hub_browser_wifi">正在等待连接不限流量的无线局域网。</string>
     <string name="hub_browser_transfer">正在下载并验证文件。你可以关闭此页面。</string>
     <string name="hub_browser_pause">暂停下载</string>
+    <string name="hub_browser_pause_failed">无法暂停下载。请重试。</string>
 </resources>

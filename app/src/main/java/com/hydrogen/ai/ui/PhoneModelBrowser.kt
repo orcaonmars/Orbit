@@ -14,8 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,7 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.hydrogen.ai.R
+import com.hydrogen.ai.data.profile
 import com.hydrogen.ai.model.download.ModelDownload
+import com.hydrogen.ai.model.download.PhoneDownloadReason
 import com.hydrogen.ai.model.download.PhoneDownloadWorker
 import com.hydrogen.ai.model.offline.HubModelLink
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -62,66 +66,92 @@ internal fun PhoneBrowserEntry(enabled: Boolean) {
 @Composable
 internal fun PhoneModelBrowser(link: String = "", onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    var selection by remember { mutableStateOf<ModelDownload?>(null) }
-    var work by rememberSaveable { mutableStateOf<String?>(null) }
-    val catalog = remember(ctx) { PhoneHubCatalog(ctx) { selection = it } }
-    val pending = selection
-    if (pending == null && work == null) {
+    val profile = ctx.profile
+    val saver = remember(profile) {
+        listSaver<BrowserTransfer?, String>(
+            save = { it?.save(profile).orEmpty() },
+            restore = { BrowserTransfer.restore(profile, it) }
+        )
+    }
+    var transfer by rememberSaveable(profile, link, stateSaver = saver) { mutableStateOf<BrowserTransfer?>(null) }
+    val catalog = remember(ctx, link) { PhoneHubCatalog(ctx) { transfer = BrowserTransfer(it) } }
+    val current = transfer
+    if (current == null) {
         HuggingFaceBrowser(catalog, catalog.limit, link, onDismiss)
     } else {
-        key(pending, work) {
-            ModelDownloadSheet(pending, work, { work = it }, onDismiss)
+        key(current) {
+            ModelDownloadSheet(current.plan, current.work, { transfer = current.copy(work = it) }, onDismiss)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModelDownloadSheet(plan: ModelDownload?, work: String?, change: (String?) -> Unit, close: () -> Unit) {
+private fun ModelDownloadSheet(plan: ModelDownload, work: UUID?, change: (UUID?) -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val manager = remember(ctx) { WorkManager.getInstance(ctx) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(plan, work) {
-        if (work == null && plan != null) {
+    var pauseFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(plan, work, failed) {
+        if (work == null && !failed) {
             try {
-                change(withContext(Dispatchers.IO) { PhoneDownloadWorker.enqueue(ctx, plan) }.toString())
+                change(withContext(Dispatchers.IO) { PhoneDownloadWorker.enqueue(ctx, plan) })
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { failed = true }
         }
     }
     val info = work?.let {
-        val request = remember(it) { manager.getWorkInfoByIdFlow(UUID.fromString(it)) }
+        val request = remember(it) { manager.getWorkInfoByIdFlow(it) }
         request.collectAsStateWithLifecycle(initialValue = null).value
+    }
+    val reason by produceState<PhoneDownloadReason?>(null, info) {
+        value = info?.let { withContext(Dispatchers.IO) { PhoneDownloadWorker.status(ctx, it) } }
     }
     val space = OrbitTheme.space
     OrbitSheet(onDismiss = close) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = space.l).padding(bottom = space.l),
             verticalArrangement = Arrangement.spacedBy(space.m)) {
-            Text(plan?.model?.path ?: info?.tags?.firstOrNull { it.startsWith("file:") }?.removePrefix("file:")
-                ?: stringResource(R.string.hub_browser_title), style = OrbitTheme.type.titleMedium)
+            Text(plan.model.path, style = OrbitTheme.type.titleMedium)
             when {
                 failed || info?.state == WorkInfo.State.FAILED -> {
-                    val error = when (info?.outputData?.getString("reason")) {
-                        "storage" -> R.string.hub_browser_disk_error
-                        "metadata", "verification" -> R.string.hub_browser_download_invalid
-                        else -> R.string.hub_browser_download_error
+                    val failure = PhoneDownloadReason.read(info?.outputData?.getString("reason"))
+                    val error = when (failure) {
+                        PhoneDownloadReason.STORAGE -> R.string.hub_browser_disk_error
+                        PhoneDownloadReason.METADATA, PhoneDownloadReason.VERIFICATION -> R.string.hub_browser_download_invalid
+                        else -> failure?.message ?: R.string.hub_browser_download_error
                     }
                     OrbitProblem(stringResource(error))
-                    if (plan != null && !failed) {
-                        OrbitButton(stringResource(R.string.reply_try_again), { change(null) }, Modifier.fillMaxWidth())
+                    if (failure != PhoneDownloadReason.PROFILE_CHANGED && error != R.string.hub_browser_download_invalid) {
+                        OrbitButton(stringResource(R.string.reply_try_again), {
+                            if (failed) failed = false else change(null)
+                        }, Modifier.fillMaxWidth())
                     }
                 }
                 info?.state == WorkInfo.State.SUCCEEDED -> Text(stringResource(R.string.hub_browser_ready))
                 info?.state == WorkInfo.State.CANCELLED -> {
-                    Text(stringResource(R.string.hub_browser_paused))
-                    if (plan != null) OrbitButton(stringResource(R.string.ui_continue), { change(null) }, Modifier.fillMaxWidth())
+                    val message = if (reason == PhoneDownloadReason.PAUSED) R.string.hub_browser_paused
+                        else reason?.message ?: R.string.model_transfer_unknown
+                    Text(stringResource(message))
+                    OrbitButton(stringResource(R.string.ui_continue), { change(null) }, Modifier.fillMaxWidth())
                 }
                 else -> {
-                    val waiting = info?.state == WorkInfo.State.ENQUEUED && plan?.let { PhoneDownloadWorker.preferWifi(it.bytes) } == true
-                    Text(stringResource(if (waiting) R.string.hub_browser_wifi else R.string.hub_browser_transfer))
+                    val message = when (val status = reason) {
+                        null -> R.string.model_transfer_queued
+                        PhoneDownloadReason.WAITING_WIFI -> R.string.hub_browser_wifi
+                        PhoneDownloadReason.RUNNING -> R.string.hub_browser_transfer
+                        else -> status.message
+                    }
+                    Text(stringResource(message))
+                    if (pauseFailed) OrbitProblem(stringResource(R.string.hub_browser_pause_failed))
                     if (info != null) OrbitButton(stringResource(R.string.hub_browser_pause), {
-                        scope.launch(Dispatchers.IO) { manager.cancelWorkById(info.id) }
+                        scope.launch {
+                            pauseFailed = false
+                            try {
+                                withContext(Dispatchers.IO) { PhoneDownloadWorker.pause(ctx, plan, info) }
+                            } catch (e: CancellationException) { throw e }
+                              catch (_: Exception) { pauseFailed = true }
+                        }
                     }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
                 }
             }

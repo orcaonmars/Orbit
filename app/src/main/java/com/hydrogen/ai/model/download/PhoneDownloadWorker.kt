@@ -121,6 +121,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             WorkManager.getInstance(applicationContext).configuration.executor.execute {
                 synchronized(noticeLock) {
                     val previous = receipts.reason(digest, id)
+                    if (previous == PhoneDownloadReason.PAUSED) return@synchronized
                     val reason = PhoneDownloadStatus.interruption(osReason, previous)
                     // A newer attempt, or an explicit user cancellation, owns its notice.
                     if (receipts.record(digest, id, runAttemptCount, reason) || previous == null)
@@ -159,6 +160,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
         private const val CHANNEL = "orbit_private_model_downloads"
         internal const val WIFI_TAG = "orbit-model-wifi"
         private const val DIGEST_TAG = "orbit-model-digest:"
+        private const val INSTALL_TAG = "orbit-model-install:"
         private const val PROFILE_TAG = "orbit-model-profile:"
         private fun noticeTag(id: UUID) = "orbit-model-download-status-$id"
         private fun noticeBuilder(context: Context) = Notification.Builder(context, CHANNEL)
@@ -219,7 +221,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
                 .addTag(PROFILE_TAG + profile).addTag(DIGEST_TAG + ref.sha256)
                 .apply {
                     if (wifiOnly) addTag(WIFI_TAG)
-                    if (install != null) addTag(tag(profile)).addTag("file:${ref.path.substringAfterLast('/')}")
+                    if (install != null) addTag(tag(profile)).addTag(INSTALL_TAG + install.key)
                 }
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(
                     if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()).build()
@@ -246,6 +248,24 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
                 ?: current.firstOrNull { !it.state.isFinished }?.id
             if (id != request.id) marker.delete()
             return id ?: throw IOException("Download unavailable")
+        }
+
+        /** Stop this reviewed transfer only. Leave verified bytes and partial files for Continue. */
+        internal fun pause(context: Context, selection: ModelDownload, info: WorkInfo) {
+            val ctx = context.applicationContext
+            require(tag(ctx.profile) in info.tags && INSTALL_TAG + selection.key in info.tags)
+            val marker = File(selection.staging(ctx.filesDir), info.id.toString())
+            val manager = WorkManager.getInstance(ctx)
+            synchronized(noticeLock) {
+                if (!marker.isFile) return
+                val receipts = PhoneDownloadReceipts(File(ctx.filesDir, "orbit_models"))
+                receipts.paused(selection.model.sha256, info.id, info.runAttemptCount)
+            }
+            manager.cancelWorkById(info.id).result.get(20, TimeUnit.SECONDS)
+            if (manager.getWorkInfoById(info.id).get(20, TimeUnit.SECONDS)?.state == WorkInfo.State.CANCELLED) {
+                marker.delete()
+                cancelNotice(ctx, info.id)
+            }
         }
 
         /** Invoke off the UI thread after a person explicitly chooses Cancel. */

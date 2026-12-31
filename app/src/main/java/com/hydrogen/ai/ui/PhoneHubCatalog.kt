@@ -105,7 +105,12 @@ internal class PhoneHubCatalog(
         }
 
         val variants = choices.files.filter { !it.projector && (target == null || target.projector || it == target) }
-        val extras = choices.files.filter { it.projector && (target?.projector != true || it == target) }
+        // A projector and a decoder cannot be the same bytes, even under different file names.
+        val weightIds = variants.mapTo(mutableSetOf()) { it.ref.sha256 }
+        val extras = choices.files.filter {
+            it.projector && it.ref.sha256 !in weightIds && (target?.projector != true || it == target)
+        }
+        if (target?.projector == true && target !in extras) return BrowserFiles.Unavailable
         fun selection(file: BrowserFile, extra: BrowserFile?): ModelDownload {
             val main = variants.single { it.ref.path == file.filename }.ref
             val projector = extra?.let { chosen -> extras.single { it.ref.path == chosen.filename }.ref }

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.hydrogen.ai.model.offline.FitVerdict
 import com.hydrogen.ai.model.offline.HubModelLink
+import com.hydrogen.ai.model.offline.PhoneModelRating
+import com.hydrogen.ai.model.offline.PhoneWordSpeed
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -77,6 +79,31 @@ class HubLinkReviewTest {
         compose.onNodeWithText("Review files on Hugging Face").performClick()
         waitFor("Usual pick")
         assertEquals(HubModelLink.parse(link), opened.get())
+    }
+
+    @Test fun rowsShowTheSuppliedPhoneRatingWithoutConvertingUnits() {
+        val measured = PhoneModelRating(PhoneWordSpeed(6.0, measured = true), quality = 4)
+        samples.details = {
+            samples.files.copy(variants = listOf(samples.usual.copy(speed = "", rating = measured)), projectors = emptyList())
+        }
+        show(link)
+        compose.onNodeWithText("Review files on Hugging Face").performClick()
+        waitFor("Measured on this phone")
+        compose.onNodeWithText("6 words/s", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Quality: 4/5 (estimated)").assertIsDisplayed()
+        compose.onNodeWithText("tokens/s", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun anUnratedFileShowsOnlyItsFitAlongsideTheSize() {
+        samples.details = {
+            samples.files.copy(variants = listOf(samples.usual.copy(speed = "", rating = null)), projectors = emptyList())
+        }
+        show(link)
+        compose.onNodeWithText("Review files on Hugging Face").performClick()
+        waitFor("Fits this phone")
+        compose.onNodeWithText("Fits this phone", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Speed:", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Quality:", substring = true).assertDoesNotExist()
     }
 
     @Test fun eachSelectionNeedsItsOwnFitResult() {

@@ -47,4 +47,5 @@
     <string name="hub_browser_wifi">Waiting for unmetered Wi-Fi.</string>
     <string name="hub_browser_transfer">Downloading and verifying the files. You can close this sheet.</string>
     <string name="hub_browser_pause">Pause download</string>
+    <string name="hub_browser_pause_failed">Couldn’t pause the download. Try again.</string>
 </resources>

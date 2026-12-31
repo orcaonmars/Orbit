@@ -49,6 +49,7 @@ class HubInstallInstrumentation : Instrumentation() {
         val continuous = args.getString("continuous") == "true"
         val result = runCatching {
             ui = SyntheticUi(this, args.getString("disposableSynthetic") == "true")
+            setInTouchMode(true)
             val appearance = AppearanceStore(ctx)
             appearance.save(appearance.load().copy(themeMode = ThemeMode.SYSTEM))
             val previous = hubServices
