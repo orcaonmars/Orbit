@@ -5,6 +5,7 @@ import android.content.Context
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.offline.PhoneModelFileUse
 import com.hydrogen.ai.model.RelayConfig
 import java.io.File
 import java.io.IOException
@@ -106,6 +107,7 @@ internal class OnDeviceBackend(
             return@withContext ChatDispatchResult.Failure(error(PhoneIssue.TEXT_ONLY))
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
+        var fileUse: java.io.Closeable? = null
         try {
             if (id == "nano") {
                 // The system model times its actual generation, just as the first-run answer does.
@@ -119,6 +121,7 @@ internal class OnDeviceBackend(
                 return@withContext result
             }
             val (digest, file, context) = checkGguf(config)
+            fileUse = PhoneModelFileUse.claim(digest) ?: throw PhoneFailure(PhoneIssue.BUSY)
             val limit = (request.completionTokenBudget ?: (context / 4)).coerceIn(1, context / 2)
             open().use { engine ->
                 // Synchronous before crossing process boundaries. Uncertain load results keep the marker.
@@ -167,7 +170,7 @@ internal class OnDeviceBackend(
             ChatDispatchResult.Failure(error(failure.issue), unsafeToRepeat = emitted)
         } catch (_: IOException) {
             ChatDispatchResult.Failure(error(PhoneIssue.IO), unsafeToRepeat = emitted)
-        } finally { lock.unlock() }
+        } finally { fileUse?.close(); lock.unlock() }
     }
 
     private suspend fun saveSpeed(id: String, text: String, elapsed: Long, onSaved: (Double) -> Unit) {
