@@ -28,6 +28,7 @@ jobs:
       matrix:
         include:
           - { api: 26, image: 'system-images;android-26;default;x86_64' }
+          - { api: 30, image: 'system-images;android-30;google_apis;x86_64' }
           - { api: 35, image: 'system-images;android-35;google_apis;x86_64' }
           - { api: 36, image: 'system-images;android-36;google_apis;x86_64' }
     steps:
