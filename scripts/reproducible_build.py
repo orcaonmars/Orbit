@@ -136,6 +136,7 @@ def build(commit, checkout, gradle_home, timezone, seed=None):
     checkout.parent.mkdir(parents=True)
     run(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks", ROOT, checkout], ROOT)
     run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit], checkout)
+    run(["git", "submodule", "update", "--init", "--depth", "1", "--", "engine-llama/vendor/llama.cpp"], checkout)
     # Signing variables would produce a signed file; Gradle options could switch a cache back on.
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("ORBIT_SIGNING_", "ORG_GRADLE_PROJECT_"))
