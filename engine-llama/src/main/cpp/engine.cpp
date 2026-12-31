@@ -104,7 +104,7 @@ extern "C" JNIEXPORT jlong JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray 
         // Finish any queued prompt computation before starting the output interval.
         llama_synchronize(ctx.get());
         check();
-        // Measure only output production, including terminal decode.
+        // The timer arms only at the first nonempty output piece, and includes terminal decode.
         orbit::GenerationTiming<> timing;
         for(int i=0;i<std::min<int>(limit,space);i++){
             check();auto token=llama_sampler_sample(sampler.get(),ctx.get(),-1);if(llama_vocab_is_eog(v,token))break;

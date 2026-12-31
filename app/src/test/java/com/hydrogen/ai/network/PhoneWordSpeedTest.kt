@@ -29,6 +29,7 @@ class PhoneWordSpeedTest {
         var blockLoad: (suspend () -> Unit)? = null
         var clock = 0L
         var prefillNanos = 0L
+        var firstPieceNanos = 0L
         var generationNanos = 2_000_000_000L
         var terminalNanos = 0L
         var omitReceipt = false
@@ -41,9 +42,11 @@ class PhoneWordSpeedTest {
         override suspend fun count(prompt: String) = 4
         override suspend fun generate(prompt: String, limit: Int, emit: suspend (String) -> Unit) {
             this.prompt = prompt
-            clock += prefillNanos
-            clock += generationNanos
-            emitted.forEach { emit(it) }
+            clock += prefillNanos + firstPieceNanos
+            emitted.forEachIndexed { index, part ->
+                emit(part)
+                if (index == 0) clock += generationNanos
+            }
             clock += terminalNanos
             if (stop) throw CancellationException("stop")
         }
@@ -86,10 +89,11 @@ class PhoneWordSpeedTest {
         assertEquals(listOf(id to 1.0, id to 1.0), samples)
     }
 
-    @Test fun excludesPrefillAndSlowConsumerFromMeasuredOutputRate() = runBlocking {
+    @Test fun excludesFirstPieceLatencyAndSlowConsumerFromMeasuredOutputRate() = runBlocking {
         val engine = Engine().apply {
             emitted = listOf("One two three four five ", "six seven eight nine ten")
             prefillNanos = 20_000_000_000L
+            firstPieceNanos = 7_000_000_000L
             generationNanos = 1_000_000_000L
             terminalNanos = 5_000_000_000L
         }

@@ -10,7 +10,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** A visible word is a Unicode word-boundary segment containing a letter or digit. Count the
  * assembled output, not callback chunks or tokens. GGUF timing is the native output generation
- * interval, excluding prompt prefill and callback delays. The system model supplies its own interval.
+ * interval starting at the first nonempty piece, excluding prompt/first-piece latency and callback delays.
+ * The system model supplies its own interval.
  * Nothing from the answer is stored. Tiny sub-millisecond intervals are too noisy to label. */
 internal object PhoneWordSpeed {
     fun validReceipt(nanos: Long, wallNanos: Long): Long? = nanos.takeIf { it > 0 && it <= wallNanos }

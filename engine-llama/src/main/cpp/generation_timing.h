@@ -3,17 +3,17 @@
 #include <cstdint>
 
 namespace orbit {
-// Start after prompt prefill. Exclude every outgoing JNI callback (including Binder backpressure),
-// but include actual generation work until completion, including the decode needed to find EOS.
+// Arm at the first nonempty output piece. Exclude prompt/first-piece latency and every
+// outgoing JNI callback, but include subsequent native generation through the EOS decision.
 // An empty-output completion has no measurement.
 template<class Clock = std::chrono::steady_clock>
 class GenerationTiming {
-    typename Clock::time_point started = Clock::now();
+    typename Clock::time_point started{};
     typename Clock::duration compute = Clock::duration::zero();
     bool emitted = false;
 public:
     void beforeChunk() {
-        compute += Clock::now() - started;
+        if (emitted) compute += Clock::now() - started;
         emitted = true;
     }
     void afterChunk() { started = Clock::now(); }
