@@ -2,6 +2,8 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.OrbitInstructions
+import com.hydrogen.ai.model.SystemPromptPolicy
 
 internal data class PhoneTurn(val role: String, val text: String)
 
@@ -23,12 +25,13 @@ internal object OfflinePrompt {
 
     suspend fun prepare(engine: EngineSession, messages: List<ChatMessage>, context: Int, output: Int): String {
         val (name, template) = engine.metadata()
-        val turns = messages.filter { !it.comparison }.map { PhoneTurn(it.role.name.lowercase(), it.content) }
-        val (instructions, dialogue) = turns.partition { it.role == "system" }
+        val (system, chat) = messages.filterNot { it.comparison }.partition { it.role == MessageRole.SYSTEM }
+        fun List<ChatMessage>.turns() = map { PhoneTurn(it.role.name.lowercase(), it.content) }
+        val dialogue = chat.turns()
         val start = dialogue.indexOfFirst { it.role == "user" }
         if (start < 0 || dialogue.last().role != "user") throw PhoneFailure(PhoneIssue.FORMAT)
         // Stay well below Binder's shared transaction limit, including both UTF-16 strings and Bundle overhead.
-        suspend fun attempt(from: Int): String? {
+        suspend fun attempt(from: Int, instructions: List<PhoneTurn>): String? {
             val selected = instructions + dialogue.subList(from, dialogue.size)
             if (selected.size > 128 || selected.sumOf { it.text.length.toLong() } > 40_000L) return null
             val prompt = if (template.isNotBlank()) engine.render(selected) else fallback(name, selected)
@@ -39,19 +42,36 @@ internal object OfflinePrompt {
         }
         // Binary search the oldest user turn that fits, counting with this model's actual tokenizer.
         val users = (start until dialogue.size).filter { dialogue[it].role == "user" }
-        var lo = 0
-        var hi = users.lastIndex
-        var best: String? = null
-        while (lo <= hi) {
-            val middle = lo + (hi - lo) / 2
-            val prompt = attempt(users[middle])
-            if (prompt == null) lo = middle + 1 else {
-                best = prompt
-                hi = middle - 1
+        suspend fun fitting(instructions: List<PhoneTurn>): String? {
+            var lo = 0
+            var hi = users.lastIndex
+            var best: String? = null
+            while (lo <= hi) {
+                val middle = lo + (hi - lo) / 2
+                val prompt = attempt(users[middle], instructions)
+                if (prompt == null) lo = middle + 1 else {
+                    best = prompt
+                    hi = middle - 1
+                }
             }
+            return best
         }
-        return best ?: throw PhoneFailure(PhoneIssue.TOO_LONG)
+        fitting(system.turns())?.let { return it }
+        // Only if even the latest turn did not fit: shorten Orbit's own format examples.
+        // Never trim the person's instructions, notes, PC-permission hint or latest question.
+        val compact = system.map { m ->
+            val builtIn = OrbitInstructions.DEFAULT_STYLE
+            if (m.id == SystemPromptPolicy.MESSAGE_ID && m.correlationId == SystemPromptPolicy.MESSAGE_ID &&
+                (m.content == builtIn || m.content.startsWith(builtIn + "\n\n")))
+                m.copy(content = SHORT_FORMAT + m.content.substring(builtIn.length)) else m
+        }
+        if (compact != system) fitting(compact.turns())?.let { return it }
+        throw PhoneFailure(PhoneIssue.TOO_LONG)
     }
+
+    private const val SHORT_FORMAT = "Answer directly and state uncertainty. For requested exports use Markdown in <pdf> or JSON in <slides>/<sheets>. " +
+        "Use offline visuals only (inline data, never a URL). No web addresses, storage or eval in visuals; no web, macros or array formulas in sheets. " +
+        "Offer a follow-up with orbit.ask; never send it yourself."
 
     /** Missing metadata only. Never replace a supplied template with a guess. */
     fun fallback(name: String, turns: List<PhoneTurn>): String = when {
