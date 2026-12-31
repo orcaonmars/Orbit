@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_rating_priority">What matters most?</string>
+    <string name="phone_rating_fastest">Fastest</string>
+    <string name="phone_rating_balanced">Balanced</string>
+    <string name="phone_rating_quality_first">Best quality</string>
+    <string name="phone_rating_recommended">Recommended: %1$s</string>
+    <string name="phone_rating_none">No model to recommend for this phone right now.</string>
+    <string name="phone_rating_why_fast">Fastest model that runs well on this phone.</string>
+    <string name="phone_rating_why_balanced">Best balance of speed and quality among models that run well on this phone.</string>
+    <string name="phone_rating_why_quality">Highest estimated quality among models that run well on this phone.</string>
+    <string name="phone_rating_tight_fast">Memory is tight for every option that fits. This one favors speed.</string>
+    <string name="phone_rating_tight_balanced">Memory is tight for every option that fits. This one balances speed and quality.</string>
+    <string name="phone_rating_tight_quality">Memory is tight for every option that fits. This one favors quality.</string>
+    <string name="phone_rating_slow">Slow</string>
+    <string name="phone_rating_steady">Steady</string>
+    <string name="phone_rating_fast">Fast</string>
+    <string name="phone_rating_speed">Speed: %1$s, %2$s words/s</string>
+    <string name="phone_rating_speed_approx">Speed: %1$s, about %2$s words/s</string>
+    <string name="phone_rating_speed_low">Speed: %1$s, under %2$s words/s</string>
+    <string name="phone_rating_source_measured">Measured on this phone</string>
+    <string name="phone_rating_source_estimate">Estimate</string>
+    <string name="phone_rating_speed_unknown">Speed: Not enough model details</string>
+    <string name="phone_rating_quality">Quality: %1$d/5 (estimated)</string>
+    <string name="phone_rating_quality_unknown">Quality: Not enough model details</string>
+    <string name="phone_rating_test_speed">Test speed</string>
+    <string name="phone_rating_testing">Testing speed</string>
+    <string name="phone_rating_test_speed_named">Test speed: %1$s</string>
+    <string name="phone_rating_testing_named">Testing speed: %1$s</string>
+</resources>
