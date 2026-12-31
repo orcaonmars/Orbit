@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -49,6 +50,7 @@ class PhoneSettingsConsentTest {
         assertFalse(prefs.contains(key))
         compose.onNodeWithText("Gemini Nano").performClick()
         compose.waitUntil(5_000) { prefs.getBoolean(key, false) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ready now, no download").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ready now, no download").assertExists()
     }
 
@@ -58,6 +60,7 @@ class PhoneSettingsConsentTest {
         assertFalse(prefs.contains(key))
         compose.onNodeWithText("Check this phone").performClick()
         compose.waitUntil(5_000) { prefs.getBoolean(key, false) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ready now, no download").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ready now, no download").assertExists()
     }
 }

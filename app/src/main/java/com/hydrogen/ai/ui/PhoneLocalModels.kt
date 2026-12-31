@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,9 +31,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ondevice.NanoDiagnosticsConsent
 import com.hydrogen.ai.ondevice.PhoneDownload
 import com.hydrogen.ai.ondevice.PhoneHardware
 import com.hydrogen.ai.ondevice.PhoneModelOffer
@@ -46,6 +49,8 @@ import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -67,8 +72,6 @@ internal fun ActivityManager.MemoryInfo.toPhoneHardware(arm64: Boolean) = PhoneH
     ramBytes = totalMem,
     advertisedRamBytes = if (Build.VERSION.SDK_INT >= 34) advertisedMem else 0,
 )
-
-internal data class ReadyPhoneFile(val id: String, val title: String, val bytes: Long)
 
 /** UI contract for the verified model inventory and download/navigation owner.
  * Null means this operation is not supported by the current build. No simulated installs or URLs to other apps.
@@ -151,7 +154,7 @@ internal fun PhoneModelRecommendation(stronger: Boolean = false, settings: Boole
 }
 
 @Composable
-internal fun PhoneModelSettingsGroup() {
+internal fun PhoneModelSettingsGroup(chooseRegistered: ((String) -> Unit)? = null) {
     val hardware = currentPhone()
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -159,9 +162,23 @@ internal fun PhoneModelSettingsGroup() {
     val nano = remember(context, lifecycle, factory) {
         factory(context) { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
     }
-    if (hardware.recommendation() == null && nano == null) return
     val actions = LocalPhoneModelActions.current
-    val unavailable = stringResource(R.string.phone_model_unavailable)
+    val registry = LocalPhoneSettingsRegistry.current
+    val hasActions = actions.installed != null || actions.download != null || actions.importFile != null ||
+        actions.pasteLink != null || actions.browse != null
+    if (nano == null && registry == null && (!hasActions || hardware.recommendation() == null)) return
+    val read = registry?.read
+    var inventory by remember(read) { mutableStateOf<List<ReadyPhoneFile>?>(null) }
+    var readFailed by remember(read) { mutableStateOf(false) }
+    LaunchedEffect(read, lifecycle) {
+        if (read != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                inventory = withContext(Dispatchers.IO) { read() }
+                readFailed = false
+            } catch (_: java.io.IOException) { inventory = null; readFailed = true }
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
     val spacing = OrbitTheme.space
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
         Text(stringResource(R.string.phone_model_title), style = OrbitTheme.type.titleMedium,
@@ -170,6 +187,7 @@ internal fun PhoneModelSettingsGroup() {
             val scope = rememberCoroutineScope()
             var status by remember(nano) { mutableStateOf<PhoneModelStatus?>(null) }
             var work by remember(nano) { mutableStateOf<Job?>(null) }
+            var consentFailure by remember(nano) { mutableStateOf(false) }
             var failure by remember(nano) { mutableStateOf(false) }
             var progress by remember(nano) { mutableStateOf<PhoneDownload.Progress?>(null) }
             DisposableEffect(nano, lifecycle) {
@@ -196,7 +214,13 @@ internal fun PhoneModelSettingsGroup() {
                     if (work == null) {
                         failure = false
                         work = scope.launch(start = CoroutineStart.LAZY) {
-                            try { status = nano.status() }
+                            try {
+                                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                                consentFailure = !withContext(Dispatchers.IO) {
+                                    NanoDiagnosticsConsent.allow(context)
+                                }
+                                if (!consentFailure && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) status = nano.status()
+                            }
                             finally { if (work === currentCoroutineContext().job) work = null }
                         }
                         work?.start()
@@ -204,6 +228,7 @@ internal fun PhoneModelSettingsGroup() {
                 },
                 trailingText = stringResource(R.string.first_phone_check),
             )
+            if (consentFailure) Text(stringResource(R.string.phone_model_consent_save_failed), style = OrbitTheme.type.bodySmall)
             if (status == PhoneModelStatus.DOWNLOADABLE || status == PhoneModelStatus.DOWNLOADING) {
                 OrbitButton(stringResource(R.string.first_phone_download), {
                     if (work == null) {
@@ -225,25 +250,26 @@ internal fun PhoneModelSettingsGroup() {
                 if (failure) Text(stringResource(R.string.first_phone_download_failed), style = OrbitTheme.type.bodySmall)
 
             }
-        } else {
-            OrbitListRow("Gemini Nano", onClick = {}, enabled = false,
-                subtitle = stringResource(R.string.first_phone_unavailable))
         }
-        if (hardware.recommendation() != null) {
-            PhoneModelRecommendation(settings = true)
+        if (hardware.recommendation() != null && actions.download != null) PhoneModelRecommendation(settings = true)
+        if (read != null || actions.installed != null) {
             Text(stringResource(R.string.phone_model_installed), style = OrbitTheme.type.titleSmall,
                 modifier = Modifier.semantics { heading() })
-            val installed = actions.installed
-            if (installed == null) Text(unavailable, style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
-            else if (installed.isEmpty()) Text(stringResource(R.string.phone_model_no_files), style = OrbitTheme.type.bodySmall)
-            else installed.forEach { file ->
-                OrbitListRow(file.title, onClick = { actions.select?.invoke(file.id) },
-                    subtitle = Formatter.formatShortFileSize(context, file.bytes), enabled = actions.select != null)
+            val files = (inventory.orEmpty() + actions.installed.orEmpty()).distinctBy { it.id }
+            if (readFailed) Text(stringResource(R.string.phone_model_inventory_error), style = OrbitTheme.type.bodySmall)
+            else if (files.isEmpty() && (read == null || inventory != null))
+                Text(stringResource(R.string.phone_model_no_files), style = OrbitTheme.type.bodySmall)
+            files.forEach { file ->
+                val select = if (inventory?.any { it.id == file.id } == true)
+                    chooseRegistered.takeIf { registry?.canSelect == true } else actions.select
+                OrbitListRow(file.title, onClick = { select?.invoke(file.id) },
+                    subtitle = Formatter.formatShortFileSize(context, file.bytes), enabled = select != null)
             }
+        }
+        if (hardware.recommendation() != null) {
             listOf(R.string.phone_model_import to actions.importFile,
                 R.string.phone_model_paste to actions.pasteLink, R.string.phone_model_browse to actions.browse).forEach { (label, open) ->
-                OrbitListRow(stringResource(label), onClick = { open?.invoke() },
-                    subtitle = if (open == null) unavailable else null, enabled = open != null, showChevron = open != null)
+                if (open != null) OrbitListRow(stringResource(label), onClick = open, showChevron = true)
             }
         }
     }
