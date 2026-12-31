@@ -39,7 +39,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
     private val receipts get() = PhoneDownloadReceipts(directory)
 
     override fun doWork(): Result {
-        synchronized(noticeLock) { cancelNotice(applicationContext, id) }
+        if (isStopped) throw CancellationException()
         if (inputData.getString("profile") != applicationContext.profile) return failed(PhoneDownloadReason.PROFILE_CHANGED)
         val ref = try {
             ModelFileRef(inputData.getString("repo").orEmpty(), inputData.getString("revision").orEmpty(),

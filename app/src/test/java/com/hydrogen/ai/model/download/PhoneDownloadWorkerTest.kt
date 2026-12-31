@@ -12,6 +12,8 @@ import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.testing.TestWorkerBuilder
+import java.io.File
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executor
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.*
@@ -69,6 +71,27 @@ class PhoneDownloadWorkerTest {
         assertTrue(shadowOf(manager).allNotifications.any {
             it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
                 context.getString(R.string.model_transfer_waiting_network)
+        })
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi") // Simulate WorkManager stopping its worker.
+    @Test fun constraintStopLeavesPartialAndLateEntryCannotEraseTheReason() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val request = PhoneDownloadWorker.request(ref, "main")
+        val worker = TestWorkerBuilder<PhoneDownloadWorker>(context, Executor { it.run() },
+            inputData = request.workSpec.input).build()
+        val folder = File(context.filesDir, "orbit_models").apply { mkdirs() }
+        val partial = File(folder, "${ref.sha256}.part").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val receipts = PhoneDownloadReceipts(folder)
+        assertTrue(receipts.begin(ref.sha256, worker.id, 0))
+        worker.stop(WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY)
+        assertEquals(PhoneDownloadReason.SYSTEM_NETWORK, receipts.reason(ref.sha256, worker.id))
+        assertThrows(CancellationException::class.java) { worker.doWork() }
+        assertArrayEquals(byteArrayOf(1, 2, 3), partial.readBytes())
+        assertTrue(shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.any {
+            it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ==
+                context.getString(R.string.model_transfer_system_network)
         })
     }
 
