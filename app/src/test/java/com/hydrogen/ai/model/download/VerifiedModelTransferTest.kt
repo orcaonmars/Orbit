@@ -51,6 +51,42 @@ class VerifiedModelTransferTest {
         runServer { ex -> ex.sendResponseHeaders(200, data.size.toLong()); ex.responseBody.write(data) }
         assertArrayEquals(data, transfer().download(ref).readBytes())
     }
+    private fun exactFreeSpace(): Long = DISK_MARGIN + ref.size - part.length()
+
+    @Test fun downloadWithExactlyEnoughSpaceFinishesAsFreeSpaceFalls() {
+        runServer { ex -> ex.sendResponseHeaders(200, data.size.toLong()); runCatching { ex.responseBody.write(data) } }
+        val sampledLengths = mutableListOf<Long>()
+        val result = transfer { sampledLengths += part.length(); exactFreeSpace() }.download(ref)
+        assertArrayEquals(data, result.readBytes())
+        assertTrue(sampledLengths.any { it in 1 until ref.size })
+    }
+
+    @Test fun resumeOnlyRequiresRoomForTheMissingSuffixAndReserve() {
+        val offset = 256 * 1024
+        part.writeBytes(data.copyOf(offset))
+        val range = java.util.concurrent.atomic.AtomicReference<String>()
+        runServer { ex ->
+            range.set(ex.requestHeaders.getFirst("Range"))
+            ex.responseHeaders.add("Content-Range", "bytes $offset-${data.lastIndex}/${data.size}")
+            ex.sendResponseHeaders(206, (data.size - offset).toLong())
+            ex.responseBody.write(data, offset, data.size - offset)
+        }
+        assertArrayEquals(data, transfer { exactFreeSpace() }.download(ref).readBytes())
+        assertEquals("bytes=$offset-", range.get())
+        assertFalse(part.exists())
+    }
+
+    @Test fun fullResponseToResumeRechecksUnwrittenBytesAfterTruncation() {
+        val offset = 256 * 1024
+        part.writeBytes(data.copyOf(offset))
+        val sampledLengths = mutableListOf<Long>()
+        runServer { ex -> ex.sendResponseHeaders(200, data.size.toLong()); runCatching { ex.responseBody.write(data) } }
+        val result = transfer { sampledLengths += part.length(); exactFreeSpace() }.download(ref)
+        assertArrayEquals(data, result.readBytes())
+        assertEquals(offset.toLong(), sampledLengths.first())
+        assertTrue(0L in sampledLengths)
+    }
+
     @Test fun digestMismatchDeletesPartialAndDoesNotInstall() {
         runServer { ex -> ex.sendResponseHeaders(200, data.size.toLong()); ex.responseBody.write(ByteArray(data.size)) }
         assertThrows(InvalidTransfer::class.java) { transfer().download(ref) }
@@ -73,7 +109,7 @@ class VerifiedModelTransferTest {
         val samples = AtomicInteger()
         runServer { ex -> ex.sendResponseHeaders(200, data.size.toLong()); runCatching { ex.responseBody.write(data) } }
         assertThrows(NotEnoughDisk::class.java) {
-            transfer { if (samples.incrementAndGet() < 3) Long.MAX_VALUE else ref.size + DISK_MARGIN - 1 }.download(ref)
+            transfer { if (samples.incrementAndGet() < 3) Long.MAX_VALUE else exactFreeSpace() - 1 }.download(ref)
         }
         assertTrue(part.length() in 1 until ref.size); assertFalse(installed.exists())
     }
