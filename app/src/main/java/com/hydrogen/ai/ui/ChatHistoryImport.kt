@@ -76,9 +76,14 @@ internal class ChatHistoryImport(
     }
 
     internal data class Details(
-        val duplicates: Int, val skipped: Int, val files: Int = 0, val steps: Int = 0, val app: String? = null
+        val duplicates: Int, val skipped: Int, val files: Int = 0, val steps: Int = 0, val app: String? = null,
+        val older: Int = 0
     ) {
         fun text(resources: Resources): String = buildString {
+            if (older > 0) {
+                append(' ')
+                append(resources.getQuantityString(R.plurals.import_older_left, older, older))
+            }
             if (files > 0) {
                 append(' ')
                 append(resources.getQuantityString(R.plurals.import_files_left, files, files, app))
@@ -154,7 +159,7 @@ internal class ChatHistoryImport(
                 }
                 if (progress.value !== reading) return@launch
                 if (snapshot() !== before) return@launch notice(CHANGED)
-                val details = Details(result.duplicates, result.skipped, result.files, result.steps, result.app)
+                val details = Details(result.duplicates, result.skipped, result.files, result.steps, result.app, result.older)
                 if (merged.added == 0) return@launch notice(R.string.ui_no_new_chats_to_import, details = details)
                 pending = Batch(before, result.chats, merged.conversations)
                 // One chat, such as a pasted share code, is named so you can tell it is the one you meant.

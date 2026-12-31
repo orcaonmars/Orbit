@@ -3,6 +3,7 @@ package com.hydrogen.ai.data
 import android.util.JsonReader
 import android.util.JsonToken
 import com.hydrogen.ai.data.ChatHistoryFile.fields
+import com.hydrogen.ai.data.ChatHistoryFile.identifier
 import com.hydrogen.ai.data.ChatHistoryFile.limit
 import com.hydrogen.ai.data.ChatHistoryFile.string
 import com.hydrogen.ai.model.ImportedChats
@@ -97,6 +98,129 @@ internal fun JsonReader.element(keep: Set<String>, checkActive: () -> Unit): Jso
     JsonToken.BOOLEAN -> JsonPrimitive(nextBoolean())
     JsonToken.NULL -> { nextNull(); JsonNull }
     else -> throw IOException()
+}
+
+/**
+ * Claude: one item of the export's `conversations.json`. Thinking, tool steps and the text of attached files stay behind.
+ * They are skipped while reading, because one tool result can be longer than a whole chat.
+ */
+internal class ClaudeChat {
+    private class Message(val key: String?, val parent: String?, val turn: AppTurn)
+
+    private var id: String? = null
+    private var name: String? = null
+    private var created: Long? = null
+    private var updated: Long? = null
+    private var tip: String? = null
+    private var messages: List<Message>? = null
+    val found get() = messages != null
+
+    /** False when [name] isn't a field of a Claude chat. */
+    fun take(name: String, reader: JsonReader, checkActive: () -> Unit): Boolean {
+        with(reader) {
+            when (name) {
+                "uuid" -> id = identifier()
+                "name" -> this@ClaudeChat.name = string()?.also { limit(it.length <= 4096) }
+                "created_at" -> created = date()
+                "updated_at" -> updated = date()
+                "current_leaf_message_uuid" -> tip = identifier()
+                "chat_messages" -> messages = list { checkActive(); message() }
+                else -> return false
+            }
+        }
+        return true
+    }
+
+    fun chat(): AppChat? {
+        val turns = shown(messages.orEmpty())?.map { it.turn } ?: return null
+        val question = turns.firstOrNull { it.role == MessageRole.USER && it.text.isNotBlank() }?.text
+        // Many of these chats never got a name. Their first words say more than "Imported chat" does.
+        return AppChat(id ?: return null, name?.ifBlank { null } ?: question?.trim()?.lineSequence()?.first()?.take(60),
+            created, updated, turns)
+    }
+
+    /**
+     * An edited question leaves two messages with the same parent. Then only the path to the open message counts, or to
+     * the last one, so other versions are never mixed in. Older exports have no parents and are already in order.
+     */
+    private fun shown(all: List<Message>): List<Message>? {
+        val parents = all.mapNotNull { it.parent }
+        if (parents.size == parents.toSet().size) return all
+        val byKey = all.associateBy { it.key }
+        val path = ArrayDeque<Message>()
+        val visited = hashSetOf<Message>()
+        var cursor = tip?.let { byKey[it] } ?: all.lastOrNull()
+        while (cursor != null) {
+            if (!visited.add(cursor)) return null
+            path.addFirst(cursor)
+            cursor = cursor.parent?.let { byKey[it] }
+        }
+        return path
+    }
+
+    private fun JsonReader.date(): Long? = string()?.let { JsonPrimitive(it).time }
+
+    private inline fun <T> JsonReader.list(item: () -> T): List<T> = buildList {
+        if (peek() != JsonToken.BEGIN_ARRAY) return@buildList skipValue()
+        beginArray()
+        while (hasNext()) {
+            limit(size < 10_000)
+            add(item())
+        }
+        endArray()
+    }
+
+    private fun JsonReader.message(): Message {
+        var key: String? = null
+        var parent: String? = null
+        var role: MessageRole? = null
+        var time: Long? = null
+        var plain = ""
+        var blocks = emptyList<Pair<String?, String>>()
+        val files = mutableListOf<AppFile>()
+        fields { name ->
+            when (name) {
+                "uuid" -> key = identifier()
+                "parent_message_uuid" -> parent = identifier()
+                "sender" -> role = string().let { if (it == "human") MessageRole.USER else shownRole(it) }
+                "created_at" -> time = date()
+                "text" -> plain = string().orEmpty()
+                "content" -> blocks = list { block() }
+                "attachments", "files" -> files += list { file() }
+                else -> skipValue()
+            }
+        }
+        // The flat text of newer exports also holds thinking and stand-ins for tools. Older ones have nothing else.
+        val text = if (blocks.isEmpty()) plain else joined(blocks.filter { it.first == "text" }.map { it.second })
+        limit(text.length <= 256_000)
+        return Message(key, parent, AppTurn(key.orEmpty(), role, text, time, files, blocks.count { it.first == "tool_use" }))
+    }
+
+    private fun JsonReader.block(): Pair<String?, String> {
+        var type: String? = null
+        var text = ""
+        fields { name ->
+            when (name) {
+                "type" -> type = string()
+                "text" -> text = string().orEmpty()
+                else -> skipValue()
+            }
+        }
+        return type to text
+    }
+
+    private fun JsonReader.file(): AppFile {
+        var name = ""
+        var type = ""
+        fields { key ->
+            when (key) {
+                "file_name" -> name = string().orEmpty()
+                "file_type" -> type = string().orEmpty()
+                else -> skipValue()
+            }
+        }
+        return AppFile(name, type)
+    }
 }
 
 /** Chatbox: one session holds the current conversation and any older threads. Each becomes a chat of its own. */

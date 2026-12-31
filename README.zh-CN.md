@@ -36,7 +36,7 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 - **把收据整理成表格。** 对照照片核对，再保存为 CSV。
 - **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/DESKTOP-PREVIEW.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
 - **绘制公式和图表**，在手机上完成，不需要联网。
-- **带上已有的对话**，可从 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
+- **带上已有的对话**，可从 ChatGPT、Claude、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
 

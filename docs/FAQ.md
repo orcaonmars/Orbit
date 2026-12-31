@@ -63,9 +63,12 @@ the arrows under the message to switch back.
 
 **Can I bring chats from another app?**
 
-Yes. Settings, **Import chats** reads a ChatGPT export and backups from RikkaHub, Kelivo,
-Chatbox and Cherry Studio. You see how many chats are new and what stays behind before
-anything is saved. Only shown text comes across, never keys, settings or files.
+Yes. Settings, **Import chats** reads ChatGPT and Claude exports and backups from RikkaHub,
+Kelivo, Chatbox and Cherry Studio. Choose the zip you downloaded; there is no need to
+unpack it. You see how many chats are new and what stays behind before
+anything is saved. Only shown text comes across, never keys, settings or files. Imported
+chats are saved on the phone, so **Search chats** finds them without a connection. If an
+export holds more text than Orbit can keep, the newest chats are imported.
 
 **What does a chat backup hold?**
 

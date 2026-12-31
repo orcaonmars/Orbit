@@ -15,13 +15,17 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.PriorityQueue
 
 /** A foreign archive is not an Orbit backup. Only explicitly selected text fields enter a new chat. */
 internal object ChatHistoryFile {
-    /** [files] and [steps] are what the new chats had and a text import leaves behind: attachments and tool steps. */
+    /**
+     * [files] and [steps] are what the new chats had and a text import leaves behind: attachments and tool steps.
+     * [older] chats didn't fit beside the newer ones.
+     */
     class Preview(
         val chats: List<Conversation>, val duplicates: Int, val skipped: Int,
-        val files: Int = 0, val steps: Int = 0, val app: String? = null
+        val files: Int = 0, val steps: Int = 0, val app: String? = null, val older: Int = 0
     )
     class TooLarge : IOException()
     /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
@@ -35,10 +39,9 @@ internal object ChatHistoryFile {
     const val CODE_PREFIX = "orbit-chat:v1:"
     private const val MAX_CODE = 27_000_000
 
-    private const val MAX_BYTES = 128_000_000
-    /** Chatbox and Cherry Studio keep pictures inside one JSON object. They are skipped, but have to be read past. */
-    private const val MAX_OBJECT_BYTES = 512_000_000
-    private const val MAX_OBJECT_STRING = 48_000_000
+    /** Other apps keep pictures, attached text and tool results in the same file. They are skipped, but have to be read past. */
+    private const val MAX_BYTES = 512_000_000
+    private const val MAX_STRING = 48_000_000
     private const val MAX_FIELDS = 200_000
     private const val MAX_CHATS = 5_000
     private const val MAX_MESSAGES = 50_000
@@ -54,11 +57,18 @@ internal object ChatHistoryFile {
 
     /** Stream one mapping at a time. The caller owns the stream and runs this on an I/O dispatcher. */
     fun read(input: InputStream, existing: List<Conversation>, now: Long, checkActive: () -> Unit = {}): Preview {
+        val found = Found(existing, now)
+        read(input, found, now, checkActive)
+        return found.preview()
+    }
+
+    /** Adds one file's chats to [found], so the numbered parts of one export share their limits. */
+    internal fun read(input: InputStream, found: Found, now: Long, checkActive: () -> Unit) {
         val stream = BufferedInputStream(input)
         val code = shareCode(stream)
         val limited = Limited(code?.inputStream() ?: stream, checkActive)
-        return try {
-            read(JsonReader(InputStreamReader(limited, Charsets.UTF_8.newDecoder())), existing, now, checkActive)
+        try {
+            read(JsonReader(InputStreamReader(limited, Charsets.UTF_8.newDecoder())), found, now, checkActive)
         } catch (error: IOException) {
             if (error is TooLarge || error is NewerCode) throw error
             if (code != null) throw DamagedCode()
@@ -105,8 +115,7 @@ internal object ChatHistoryFile {
         }
     }
 
-    private fun read(reader: JsonReader, existing: List<Conversation>, now: Long, checkActive: () -> Unit): Preview {
-        val found = Found(existing, now)
+    private fun read(reader: JsonReader, found: Found, now: Long, checkActive: () -> Unit) {
         if (reader.peek() == JsonToken.BEGIN_OBJECT) {
             // Orbit Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
             // Chatbox and Cherry Studio also write one object, with names of their own.
@@ -115,45 +124,62 @@ internal object ChatHistoryFile {
             reader.beginArray()
             while (reader.hasNext()) {
                 checkActive()
-                found.add(reader.chat(now, checkActive))
+                var steps = 0
+                val chat = reader.chat(now, checkActive) { claude ->
+                    found.app = ImportedChats.CLAUDE
+                    steps = claude.turns.sumOf { it.steps }
+                }
+                found.add(chat, steps)
             }
             reader.endArray()
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
-        return found.preview()
     }
 
-    /** The chats found so far, checked against those already here and against the limits every import shares. */
+    /**
+     * The chats found so far, checked against those already here and against the limits every import shares. An export
+     * is one file that can't be split, so when its text doesn't fit, the newest chats are kept instead of none.
+     */
     internal class Found(existing: List<Conversation>, private val now: Long) {
         private val seen = existing.mapTo(hashSetOf()) { it.id }
-        private val chats = mutableListOf<Conversation>()
+        private class Kept(val chat: Conversation, val order: Int, val steps: Int) {
+            val chars = chat.messages.sumOf { it.content.length }
+        }
+        private val chats = PriorityQueue(compareBy<Kept> { it.chat.updatedAtEpochMs }.thenByDescending { it.order })
+        private var older = 0
         private var skipped = 0
         private var duplicates = 0
         private var messages = 0
         private var chars = 0
-        private var files = 0
-        private var steps = 0
         var app: String? = null
 
         fun add(chat: Conversation?, toolSteps: Int = 0) {
-            limit(chats.size + skipped + duplicates < MAX_CHATS)
+            limit(chats.size + older + skipped + duplicates < MAX_CHATS)
             when {
                 chat == null -> skipped++
                 !seen.add(chat.id) -> duplicates++
                 else -> {
+                    val added = Kept(chat, chats.size + older, toolSteps)
                     messages += chat.messages.size
-                    chars += chat.messages.sumOf { it.content.length }
-                    limit(messages <= MAX_MESSAGES && chars <= MAX_TEXT)
-                    files += chat.messages.sumOf { it.missingFiles.size }
-                    steps += toolSteps
-                    chats += chat
+                    chars += added.chars
+                    chats += added
+                    while (messages > MAX_MESSAGES || chars > MAX_TEXT) {
+                        val oldest = checkNotNull(chats.poll())
+                        messages -= oldest.chat.messages.size
+                        chars -= oldest.chars
+                        older++
+                    }
                 }
             }
         }
 
         fun add(chat: AppChat?) = add(chat?.let { appConversation(it, checkNotNull(app), now) }, chat?.turns.orEmpty().sumOf { it.steps })
 
-        fun preview() = Preview(chats, duplicates, skipped, files, steps, app)
+        fun preview(): Preview {
+            val kept = chats.sortedBy { it.order }
+            return Preview(kept.map { it.chat }, duplicates, skipped,
+                kept.sumOf { item -> item.chat.messages.sumOf { it.missingFiles.size } }, kept.sumOf { it.steps }, app, older)
+        }
     }
 
     /** A chat from another app: its shown text, and the names of files that stay in that app's backup. */
@@ -182,7 +208,9 @@ internal object ChatHistoryFile {
             modelId = app, messages = messages)
     }
 
-    private fun JsonReader.chat(now: Long, checkActive: () -> Unit): Conversation? {
+    /** One ChatGPT chat, or one Claude chat, which is also given to [onClaude]. */
+    private fun JsonReader.chat(now: Long, checkActive: () -> Unit, onClaude: (AppChat) -> Unit): Conversation? {
+        val claude = ClaudeChat()
         var id: String? = null
         var conversationId: String? = null
         var title: String? = null
@@ -193,7 +221,7 @@ internal object ChatHistoryFile {
         val nodes = mutableMapOf<String, Node>()
         var chars = 0
         fields { name ->
-            when (name) {
+            if (!claude.take(name, this, checkActive)) when (name) {
                 "id" -> id = identifier()
                 "conversation_id" -> conversationId = identifier()
                 "title" -> title = string()?.also { limit(it.length <= 4096) }
@@ -212,6 +240,7 @@ internal object ChatHistoryFile {
                 else -> skipValue()
             }
         }
+        if (claude.found) return claude.chat()?.also(onClaude)?.let { appConversation(it, ImportedChats.CLAUDE, now) }
         // Never concatenate siblings after an edit. Only infer a missing pointer on one unbroken path.
         val tip = current ?: (nodes.keys - nodes.values.mapNotNull { it.parent }.toSet()).singleOrNull()
             ?: return null
@@ -442,7 +471,7 @@ internal object ChatHistoryFile {
     internal fun JsonReader.string(): String? = if (peek() == JsonToken.NULL) { nextNull(); null }
         else { require(peek() == JsonToken.STRING); nextString() }
 
-    private fun JsonReader.identifier(): String? = string()?.also {
+    internal fun JsonReader.identifier(): String? = string()?.also {
         require(it.isNotBlank() && it.length <= MAX_ID)
     }
 
@@ -480,8 +509,6 @@ internal object ChatHistoryFile {
     /** Bound the input before the parser can allocate for a single huge string or nested metadata. */
     internal class Limited(val source: InputStream, val checkActive: () -> Unit) : InputStream() {
         private var remaining = MAX_BYTES
-        private var longest = 2_000_000
-        private var started = false
         private var depth = 0
         private var quoted = false
         private var escaped = false
@@ -504,13 +531,6 @@ internal object ChatHistoryFile {
             limit(remaining >= 0)
             for (i in offset until offset + n) {
                 val ch = buffer[i].toInt().toChar()
-                if (!started && (ch == '{' || ch == '[')) {
-                    started = true
-                    if (ch == '{') {
-                        remaining += MAX_OBJECT_BYTES - MAX_BYTES
-                        longest = MAX_OBJECT_STRING
-                    }
-                }
                 when {
                     escaped -> escaped = false
                     quoted && ch == '\\' -> escaped = true
@@ -518,7 +538,7 @@ internal object ChatHistoryFile {
                     !quoted && (ch == '[' || ch == '{') -> limit(++depth <= 64)
                     !quoted && (ch == ']' || ch == '}') -> depth--
                 }
-                if (quoted) limit(++length <= longest)
+                if (quoted) limit(++length <= MAX_STRING)
             }
             return n
         }
