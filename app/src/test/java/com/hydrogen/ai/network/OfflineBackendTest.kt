@@ -115,33 +115,6 @@ class OfflineBackendTest {
         assertTrue(marker.values.isEmpty())
     }
 
-    @Test fun healthWhileLoadIsInFlightReportsBusyNotAnOldCrash() = runBlocking {
-        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val session = object : EngineSession by Session() {
-            override suspend fun load(path: String, context: Int) { entered.complete(Unit); release.await() }
-        }
-        val marker = Marker()
-        val local = OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, c -> FittedContext(c, true) },
-            { 2048 }, marker, { session }, { it.name })
-        val send = async { local.sendChat(request, config, null) {} }
-        try {
-            kotlinx.coroutines.withTimeout(10_000) { entered.await() }
-            assertEquals("BUSY", (local.checkHealth(config, null) as RelayHealthResult.Failure).error.userMessage)
-        } finally { release.complete(Unit) }
-        assertTrue(send.await() is ChatDispatchResult.Success)
-        assertTrue(local.checkHealth(config, null) is RelayHealthResult.Reachable)
-    }
-    @Test fun oldTurnsRemovedButNewestQuestionAndSystemInstructionsNeverCut() = runBlocking {
-        val session = Session()
-        val history = listOf(turn(MessageRole.SYSTEM, "Rule"), turn(MessageRole.USER, "x".repeat(2500)),
-            turn(MessageRole.ASSISTANT, "y"), turn(MessageRole.USER, "Latest"))
-        assertTrue(backend(session).sendChat(request.copy(messages = history), config, null) {} is ChatDispatchResult.Success)
-        assertEquals("system:Rule|user:Latest", session.prompt)
-        assertEquals(2048, session.cap)
-        assertEquals(2048, OfflinePrompt.context(8L shl 30))
-        assertEquals(4096, OfflinePrompt.context(12L shl 30))
-    }
     @Test fun firstReplyCanFitWithoutLosingThePersonsInstructions() = runBlocking {
         val question = turn(MessageRole.USER, "Say a.")
         val notes = "Answer in French.\n\nSaved notes: keep this exact."
@@ -171,6 +144,33 @@ class OfflineBackendTest {
             listOf(turn(MessageRole.USER, "y".repeat(2000))), OrbitInstructions.DEFAULT_STYLE, 1)) as PhoneFailure).issue)
     }
 
+    @Test fun healthWhileLoadIsInFlightReportsBusyNotAnOldCrash() = runBlocking {
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val session = object : EngineSession by Session() {
+            override suspend fun load(path: String, context: Int) { entered.complete(Unit); release.await() }
+        }
+        val marker = Marker()
+        val local = OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, c -> FittedContext(c, true) },
+            { 2048 }, marker, { session }, { it.name })
+        val send = async { local.sendChat(request, config, null) {} }
+        try {
+            kotlinx.coroutines.withTimeout(10_000) { entered.await() }
+            assertEquals("BUSY", (local.checkHealth(config, null) as RelayHealthResult.Failure).error.userMessage)
+        } finally { release.complete(Unit) }
+        assertTrue(send.await() is ChatDispatchResult.Success)
+        assertTrue(local.checkHealth(config, null) is RelayHealthResult.Reachable)
+    }
+    @Test fun oldTurnsRemovedButNewestQuestionAndSystemInstructionsNeverCut() = runBlocking {
+        val session = Session()
+        val history = listOf(turn(MessageRole.SYSTEM, "Rule"), turn(MessageRole.USER, "x".repeat(2500)),
+            turn(MessageRole.ASSISTANT, "y"), turn(MessageRole.USER, "Latest"))
+        assertTrue(backend(session).sendChat(request.copy(messages = history), config, null) {} is ChatDispatchResult.Success)
+        assertEquals("system:Rule|user:Latest", session.prompt)
+        assertEquals(2048, session.cap)
+        assertEquals(2048, OfflinePrompt.context(8L shl 30))
+        assertEquals(4096, OfflinePrompt.context(12L shl 30))
+    }
     @Test fun crashDuringLoadPreventsNextStartFromReloadingIt() = runBlocking {
         val session = Session().apply { loadFailure = true }
         val marker = Marker()
