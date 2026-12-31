@@ -172,11 +172,11 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                     throw IllegalStateException("Restored question not found: $snapshot", missing)
                 }
                 ui.click(label)
+                val remove = ctx.getString(R.string.offline_remove_title, label)
+                ui.click(remove, scroll = true)
                 val receipts = ctx.getSharedPreferences("orbit_phone_load", android.content.Context.MODE_PRIVATE)
                 val otherDigest = "b7".repeat(32)
                 check(receipts.edit().putInt(hash, 2048).putInt(otherDigest, 1024).commit())
-                val remove = ctx.getString(R.string.offline_remove_title, label)
-                ui.click(remove, scroll = true)
                 ui.click(ctx.getString(R.string.saved_prompts_cancel))
                 check(ModelStore(ctx.filesDir).resolve(hash)?.isFile == true)
                 check(receipts.getInt(hash, 0) == 2048)
