@@ -81,6 +81,27 @@ class ClaudeExportTest {
         assertEquals("A chat without a name takes the first words", "Which soil?", chat.title)
     }
 
+    @Test fun twoFirstMessagesWithoutAParentAreVersions() {
+        val messages = arrayOf(message("a", "human", "First wording"), message("b", "assistant", "First answer", ",\"parent_message_uuid\":\"a\""),
+            message("c", "human", "Second wording"), message("d", "assistant", "Second answer", ",\"parent_message_uuid\":\"c\""))
+        assertEquals(listOf(user to "Second wording", assistant to "Second answer"), read("[${chat("x", "Edited", *messages)}]").chats.single().said())
+    }
+
+    @Test fun oneChatThatIsTooLongDoesNotStopTheOthers() {
+        val long = "a".repeat(256_001)
+        val root = ",\"parent_message_uuid\":\"00000000-0000-4000-8000-000000000000\""
+        val result = read(listOf(
+            chat("long", "Long message", message("a", "human", long)),
+            chat("sum", "Long chat", *Array(9) { message("m$it", "human", "b".repeat(250_000)) }),
+            chat("count", "Many messages", *Array(10_001) { message("m$it", "human", "Hi") }),
+            chat("edited", "Edited", message("a", "human", long, root), message("b", "human", "Short", root)),
+            chat("good", "Good", message("a", "human", "Hi"))
+        ).joinToString(",", "[", "]"))
+        assertEquals(listOf("Edited", "Good"), result.chats.map { it.title })
+        assertEquals(3, result.older)
+        assertEquals(0, result.skipped)
+    }
+
     @Test fun emptyChatsAndLoopsAreSkippedAndDamageFailsTheFile() {
         val loop = chat("l", "Loop", message("a", "human", "1", ""","parent_message_uuid":"b""""),
             message("b", "assistant", "2", ""","parent_message_uuid":"a""""), message("c", "assistant", "3", ""","parent_message_uuid":"a""""))

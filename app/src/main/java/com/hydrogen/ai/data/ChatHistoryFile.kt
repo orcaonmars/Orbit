@@ -21,13 +21,15 @@ import java.util.PriorityQueue
 internal object ChatHistoryFile {
     /**
      * [files] and [steps] are what the new chats had and a text import leaves behind: attachments and tool steps.
-     * [older] chats didn't fit beside the newer ones.
+     * [older] chats were left out: too long by themselves, or no room beside the newer ones.
      */
     class Preview(
         val chats: List<Conversation>, val duplicates: Int, val skipped: Int,
         val files: Int = 0, val steps: Int = 0, val app: String? = null, val older: Int = 0
     )
     class TooLarge : IOException()
+    /** One chat is over its own limits. It has been read to its end, so the chats after it can still be imported. */
+    private class ChatTooLong : IOException()
     /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
     class CutShort(cause: Throwable) : IOException(cause)
     /** A share code from Orbit Desktop that is incomplete or changed. */
@@ -44,13 +46,16 @@ internal object ChatHistoryFile {
     private const val MAX_STRING = 48_000_000
     private const val MAX_FIELDS = 200_000
     private const val MAX_CHATS = 5_000
+    private const val MAX_ITEMS = 200_000
     private const val MAX_MESSAGES = 50_000
     private const val MAX_TEXT = 10_000_000
     private const val MAX_CHAT_TEXT = 2_000_000
+    private const val MAX_TURN_TEXT = 256_000
     private const val MAX_NODES = 10_000
     private const val MAX_ID = 256
 
-    private class Turn(val role: MessageRole, val text: String, val time: Long?)
+    /** [long]: over the limit, so its text wasn't kept. That only matters when this version is the one shown. */
+    private class Turn(val role: MessageRole, val text: String, val time: Long?, val long: Boolean = false)
     private class Node(val parent: String?, val turn: Turn?)
     private val fileTag = Regex("<(?=pdf|slides|sheets)", RegexOption.IGNORE_CASE)
     private val address = Regex("""[\p{L}\p{N}._%+\-]{1,128}@[\p{L}\p{N}.\-]{1,255}""")
@@ -125,11 +130,15 @@ internal object ChatHistoryFile {
             while (reader.hasNext()) {
                 checkActive()
                 var steps = 0
-                val chat = reader.chat(now, checkActive) { claude ->
-                    found.app = ImportedChats.CLAUDE
-                    steps = claude.turns.sumOf { it.steps }
+                try {
+                    val chat = reader.chat(now, checkActive) { claude ->
+                        found.app = ImportedChats.CLAUDE
+                        steps = claude.turns.sumOf { it.steps }
+                    }
+                    found.add(chat, steps)
+                } catch (_: ChatTooLong) {
+                    found.leaveOut()
                 }
-                found.add(chat, steps)
             }
             reader.endArray()
         }
@@ -147,6 +156,7 @@ internal object ChatHistoryFile {
         }
         private val chats = PriorityQueue(compareBy<Kept> { it.chat.updatedAtEpochMs }.thenByDescending { it.order })
         private var older = 0
+        private var items = 0
         private var skipped = 0
         private var duplicates = 0
         private var messages = 0
@@ -154,16 +164,16 @@ internal object ChatHistoryFile {
         var app: String? = null
 
         fun add(chat: Conversation?, toolSteps: Int = 0) {
-            limit(chats.size + older + skipped + duplicates < MAX_CHATS)
+            limit(++items <= MAX_ITEMS)
             when {
                 chat == null -> skipped++
                 !seen.add(chat.id) -> duplicates++
                 else -> {
-                    val added = Kept(chat, chats.size + older, toolSteps)
+                    val added = Kept(chat, items, toolSteps)
                     messages += chat.messages.size
                     chars += added.chars
                     chats += added
-                    while (messages > MAX_MESSAGES || chars > MAX_TEXT) {
+                    while (chats.size > MAX_CHATS || messages > MAX_MESSAGES || chars > MAX_TEXT) {
                         val oldest = checkNotNull(chats.poll())
                         messages -= oldest.chat.messages.size
                         chars -= oldest.chars
@@ -173,7 +183,19 @@ internal object ChatHistoryFile {
             }
         }
 
-        fun add(chat: AppChat?) = add(chat?.let { appConversation(it, checkNotNull(app), now) }, chat?.turns.orEmpty().sumOf { it.steps })
+        fun add(chat: AppChat?) {
+            val conversation = try {
+                chat?.let { appConversation(it, checkNotNull(app), now) }
+            } catch (_: TooLarge) {
+                return leaveOut()
+            }
+            add(conversation, chat?.turns.orEmpty().sumOf { it.steps })
+        }
+
+        fun leaveOut() {
+            limit(++items <= MAX_ITEMS)
+            older++
+        }
 
         fun preview(): Preview {
             val kept = chats.sortedBy { it.order }
@@ -187,7 +209,7 @@ internal object ChatHistoryFile {
         limit(chat.turns.size <= MAX_NODES)
         val shown = chat.turns.filter { it.role != null && (it.text.isNotBlank() || it.files.isNotEmpty()) }
         if (shown.isEmpty()) return null
-        limit(shown.all { it.text.length <= 256_000 } && shown.sumOf { it.text.length } <= MAX_CHAT_TEXT)
+        limit(shown.all { it.text.length <= MAX_TURN_TEXT } && shown.sumOf { it.text.length } <= MAX_CHAT_TEXT)
         fun known(time: Long?) = time?.takeIf { it in 1..now }
         val chatId = opaque(app, chat.key)
         val start = known(chat.created) ?: shown.firstNotNullOfOrNull { known(it.time) } ?: 0L
@@ -220,27 +242,43 @@ internal object ChatHistoryFile {
         var archived = false
         val nodes = mutableMapOf<String, Node>()
         var chars = 0
+        var tooLong = false
         fields { name ->
             if (!claude.take(name, this, checkActive)) when (name) {
                 "id" -> id = identifier()
                 "conversation_id" -> conversationId = identifier()
-                "title" -> title = string()?.also { limit(it.length <= 4096) }
+                "title" -> title = string()?.take(4096)
                 "create_time" -> created = time(now)
                 "update_time" -> updated = time(now)
                 "is_archived" -> if (peek() == JsonToken.BOOLEAN) archived = nextBoolean() else skipValue()
                 "current_node" -> current = identifier()
-                "mapping" -> fields(MAX_NODES) { key ->
+                "mapping" -> fields(MAX_FIELDS) { key ->
                     checkActive()
                     require(key.isNotBlank() && peek() == JsonToken.BEGIN_OBJECT)
+                    if (tooLong) return@fields skipValue()
                     val node = node(now)
                     chars += node.turn?.text?.length ?: 0
-                    limit(chars <= MAX_CHAT_TEXT)
                     nodes[key] = node
+                    // Versions that aren't shown count only against memory.
+                    if (chars > MAX_TEXT || nodes.size > MAX_MESSAGES) {
+                        tooLong = true
+                        nodes.clear()
+                    }
                 }
                 else -> skipValue()
             }
         }
-        if (claude.found) return claude.chat()?.also(onClaude)?.let { appConversation(it, ImportedChats.CLAUDE, now) }
+        if (tooLong || claude.tooLong) throw ChatTooLong()
+        if (claude.found) {
+            val chat = claude.chat() ?: return null
+            if (claude.tooLong) throw ChatTooLong()
+            onClaude(chat)
+            return try {
+                appConversation(chat, ImportedChats.CLAUDE, now)
+            } catch (_: TooLarge) {
+                throw ChatTooLong()
+            }
+        }
         // Never concatenate siblings after an edit. Only infer a missing pointer on one unbroken path.
         val tip = current ?: (nodes.keys - nodes.values.mapNotNull { it.parent }.toSet()).singleOrNull()
             ?: return null
@@ -255,6 +293,7 @@ internal object ChatHistoryFile {
             cursor = node.parent
         }
         if (path.isEmpty() || (current == null && visited.size != nodes.size)) return null
+        if (path.size > MAX_NODES || path.any { it.second.long } || path.sumOf { it.second.text.length } > MAX_CHAT_TEXT) throw ChatTooLong()
         path.reverse()
         val source = conversationId ?: id
         val chatId = if (source != null) opaque("chat", source) else {
@@ -411,6 +450,7 @@ internal object ChatHistoryFile {
         var visible = true
         var type: String? = null
         var text = ""
+        var long = false
         fields { name ->
             when (name) {
                 "author" -> fields { key ->
@@ -438,8 +478,9 @@ internal object ChatHistoryFile {
                             text = buildString {
                                 while (hasNext()) {
                                     // Mixed messages may contain asset descriptors. Never follow or stringify them.
-                                    if (peek() == JsonToken.STRING) append(nextString()) else skipValue()
-                                    limit(length <= 256_000)
+                                    if (peek() != JsonToken.STRING) { skipValue(); continue }
+                                    val part = nextString()
+                                    if (length + part.length <= MAX_TURN_TEXT) append(part) else long = true
                                 }
                             }
                             endArray()
@@ -450,8 +491,8 @@ internal object ChatHistoryFile {
                 else -> skipValue()
             }
         }
-        if (!visible || text.isBlank() || (type != "text" && type != "multimodal_text")) return null
-        return Turn(role ?: return null, text, time)
+        if (!visible || (text.isBlank() && !long) || (type != "text" && type != "multimodal_text")) return null
+        return Turn(role ?: return null, text, time, long)
     }
 
     internal inline fun JsonReader.fields(max: Int = 512, field: (String) -> Unit) {

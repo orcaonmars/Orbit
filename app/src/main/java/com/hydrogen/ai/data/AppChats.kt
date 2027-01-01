@@ -105,7 +105,7 @@ internal fun JsonReader.element(keep: Set<String>, checkActive: () -> Unit): Jso
  * They are skipped while reading, because one tool result can be longer than a whole chat.
  */
 internal class ClaudeChat {
-    private class Message(val key: String?, val parent: String?, val turn: AppTurn)
+    private class Message(val key: String?, val parent: String?, val turn: AppTurn, val long: Boolean)
 
     private var id: String? = null
     private var name: String? = null
@@ -113,18 +113,22 @@ internal class ClaudeChat {
     private var updated: Long? = null
     private var tip: String? = null
     private var messages: List<Message>? = null
+    private var chars = 0
     val found get() = messages != null
+    /** Over the limits. A single long version counts only when it is the one shown, which [chat] finds out. */
+    var tooLong = false
+        private set
 
     /** False when [name] isn't a field of a Claude chat. */
     fun take(name: String, reader: JsonReader, checkActive: () -> Unit): Boolean {
         with(reader) {
             when (name) {
                 "uuid" -> id = identifier()
-                "name" -> this@ClaudeChat.name = string()?.also { limit(it.length <= 4096) }
+                "name" -> this@ClaudeChat.name = string()?.take(4096)
                 "created_at" -> created = date()
                 "updated_at" -> updated = date()
                 "current_leaf_message_uuid" -> tip = identifier()
-                "chat_messages" -> messages = list { checkActive(); message() }
+                "chat_messages" -> messages = list { checkActive(); if (tooLong) skipped() else message() }.filterNotNull()
                 else -> return false
             }
         }
@@ -132,7 +136,9 @@ internal class ClaudeChat {
     }
 
     fun chat(): AppChat? {
-        val turns = shown(messages.orEmpty())?.map { it.turn } ?: return null
+        val path = shown(messages.orEmpty()) ?: return null
+        if (path.size > 10_000 || path.any { it.long }) tooLong = true
+        val turns = path.map { it.turn }
         val question = turns.firstOrNull { it.role == MessageRole.USER && it.text.isNotBlank() }?.text
         // Many of these chats never got a name. Their first words say more than "Imported chat" does.
         return AppChat(id ?: return null, name?.ifBlank { null } ?: question?.trim()?.lineSequence()?.first()?.take(60),
@@ -140,12 +146,11 @@ internal class ClaudeChat {
     }
 
     /**
-     * An edited question leaves two messages with the same parent. Then only the path to the open message counts, or to
+     * An edited question leaves two messages with the same parent, or two without one. Then only the path to the open message counts, or to
      * the last one, so other versions are never mixed in. Older exports have no parents and are already in order.
      */
     private fun shown(all: List<Message>): List<Message>? {
-        val parents = all.mapNotNull { it.parent }
-        if (parents.size == parents.toSet().size) return all
+        if (all.all { it.parent == null } || all.size == all.distinctBy { it.parent }.size) return all
         val byKey = all.associateBy { it.key }
         val path = ArrayDeque<Message>()
         val visited = hashSetOf<Message>()
@@ -164,10 +169,15 @@ internal class ClaudeChat {
         if (peek() != JsonToken.BEGIN_ARRAY) return@buildList skipValue()
         beginArray()
         while (hasNext()) {
-            limit(size < 10_000)
+            limit(size < 200_000)
             add(item())
         }
         endArray()
+    }
+
+    private fun JsonReader.skipped(): Message? {
+        skipValue()
+        return null
     }
 
     private fun JsonReader.message(): Message {
@@ -192,8 +202,11 @@ internal class ClaudeChat {
         }
         // The flat text of newer exports also holds thinking and stand-ins for tools. Older ones have nothing else.
         val text = if (blocks.isEmpty()) plain else joined(blocks.filter { it.first == "text" }.map { it.second })
-        limit(text.length <= 256_000)
-        return Message(key, parent, AppTurn(key.orEmpty(), role, text, time, files, blocks.count { it.first == "tool_use" }))
+        val long = text.length > 256_000
+        if (!long) chars += text.length
+        if (chars > 10_000_000) tooLong = true
+        return Message(key, parent, AppTurn(key.orEmpty(), role, if (long) "" else text, time, files,
+            blocks.count { it.first == "tool_use" }), long)
     }
 
     private fun JsonReader.block(): Pair<String?, String> {

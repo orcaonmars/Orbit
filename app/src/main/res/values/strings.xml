@@ -1735,8 +1735,8 @@
     <string name="import_too_large_or_unreadable">This file is too large to attach, or it can\'t be read.</string>
     <string name="import_screenshot_gone">That screenshot changed or is no longer available. Choose it again.</string>
     <plurals name="import_older_left">
-        <item quantity="one">%1$d older chat doesn’t fit and is left out. The newest ones come first.</item>
-        <item quantity="other">%1$d older chats don’t fit and are left out. The newest ones come first.</item>
+        <item quantity="one">%1$d chat is left out. It’s too long or doesn’t fit beside the newer ones.</item>
+        <item quantity="other">%1$d chats are left out. They’re too long or don’t fit beside the newer ones.</item>
     </plurals>
     <plurals name="import_files_left">
         <item quantity="one">%1$d file stays in the %2$s backup. Its message shows that it is missing.</item>

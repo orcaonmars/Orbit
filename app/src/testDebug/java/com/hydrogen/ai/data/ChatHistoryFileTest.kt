@@ -128,10 +128,16 @@ class ChatHistoryFileTest {
 
     @Test fun hostileSizesAreBoundedWhileReadingAndCancellationPropagates() {
         val oversized = chat(node("answer", null, "assistant", "a".repeat(256_001)))
-        assertThrows(ChatHistoryFile.TooLarge::class.java) { read("[$oversized]") }
+        val small = chat("$question,$answer")
+        assertEquals(listOf(1, 1), read("[$oversized,$small]").let { listOf(it.older, it.chats.size) })
+        val unseen = chat("$question,$answer,${node("alt", "ask", "assistant", "a".repeat(256_001))}")
+        assertEquals("A long version that isn't shown doesn't count", listOf(0, 1), read("[$unseen]").let { listOf(it.older, it.chats.size) })
         val deep = """[{"ignored":""" + "[".repeat(80) + "]".repeat(80) + "}]"
         assertThrows(ChatHistoryFile.TooLarge::class.java) { read(deep) }
-        assertThrows(ChatHistoryFile.TooLarge::class.java) { read("[" + "{},".repeat(5000) + "{}]") }
+        val many = (1..5002).joinToString(",", "[", "]") { chat("$question,$answer", "\"id\":\"c$it\",\"title\":\"T$it\",\"update_time\":${it / 1000.0},\"current_node\":\"answer\",") }
+        read(many).let { result ->
+            assertEquals(listOf(2, 5000), listOf(result.older, result.chats.size))
+        }
         val bytes = ByteArrayInputStream(("[" + " ".repeat(80_000) + "]").toByteArray())
         var reads = 0
         assertThrows(CancellationException::class.java) {
