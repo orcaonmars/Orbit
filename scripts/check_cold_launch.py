@@ -5,7 +5,8 @@ from pathlib import Path
 import statistics
 import subprocess
 
-PACKAGE = "io.github.orcaonmars.orbit.debug"
+# The release build: smaller code and other rules than the debug app, and what people install.
+PACKAGE = "io.github.orcaonmars.orbit"
 ACTIVITY = PACKAGE + "/com.hydrogen.ai.MainActivity"
 BUDGET_MS = 8000
 

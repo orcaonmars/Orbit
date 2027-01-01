@@ -14,7 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: See if only documentation or store text changed
+        id: files
+        shell: bash
+        run: |
+          # A pull request is checked out as its merge with main, so the first parent is main.
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+          if [ -s "$RUNNER_TEMP/files.txt" ] && ! grep -qvE '^(docs/|fastlane/|[^/]+\.md$)' "$RUNNER_TEMP/files.txt"; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   emulator:
+    needs: changes
+    # Runs unless the job above said yes, also when that job failed. GitHub counts a skipped required check as passed.
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     env:
       FIRST_ANSWER_RUNNER: com.hydrogen.ai.offline.OfflineFirstAnswerInstrumentation
     runs-on: ubuntu-24.04
@@ -216,13 +242,27 @@ jobs:
           retention-days: 14
           path: device-results/
 
-      - name: Measure five cold launches on the disposable emulator
-        if: ${{ !cancelled() }}
+      - name: Build the release app, signed with a throwaway key
+        id: release_app
+        if: ${{ !cancelled() && steps.boot_emulator.outcome == 'success' }}
+        timeout-minutes: 20
+        shell: bash
+        env:
+          ORBIT_SIGNING_STORE: ${{ runner.temp }}/throwaway.p12
+          ORBIT_SIGNING_ALIAS: throwaway
+          ORBIT_SIGNING_PASS: throwaway
+        run: |
+          keytool -genkeypair -storetype PKCS12 -keystore "$ORBIT_SIGNING_STORE" -storepass throwaway -alias throwaway \
+            -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=Orbit test'
+          bash gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8' -Porbit.engine.emulator=true --console=plain --max-workers=2 :app:assembleRelease
+
+      - name: Measure five cold launches of the release app on the disposable emulator
+        if: ${{ !cancelled() && steps.release_app.outcome == 'success' }}
         timeout-minutes: 7
         shell: bash
         run: |
           python3 -m unittest discover -s scripts/tests -p 'test_cold_launch.py'
-          mapfile -t apks < <(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk')
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk')
           test "${#apks[@]}" -eq 1
           python3 scripts/check_cold_launch.py "$ANDROID_HOME/platform-tools/adb" "${apks[0]}" device-results/cold-launch.json
 
