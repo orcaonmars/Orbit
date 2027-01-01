@@ -27,6 +27,8 @@ internal data class PhoneHardware(val arm64: Boolean, val ramBytes: Long, val ad
 }
 
 internal object PhoneOffers {
+    val ALL: List<PhoneModelOffer> get() = listOf(TWO, FOUR)
+
     // Sources: the two Hugging Face model APIs (?blobs=true), at these revisions.
     val TWO = PhoneModelOffer(
         "Qwen3.5 2B", "bartowski/Qwen_Qwen3.5-2B-GGUF", "7d26695454df6de5fbcce2e58681e62dae06ce43",

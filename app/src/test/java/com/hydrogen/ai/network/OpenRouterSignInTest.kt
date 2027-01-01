@@ -66,10 +66,10 @@ class OpenRouterSignInTest {
         assertEquals(0, info.sent.size())
     }
 
-    @Test fun metadataMustConfirmAnActualSmallMonthlyLimitAndRetryDoesNotIssueAnotherKey() = runBlocking {
+    @Test fun metadataMustConfirmAnActualSmallLimitAndRetryDoesNotIssueAnotherKey() = runBlocking {
         for (data in listOf("""{"limit":null,"limit_reset":"monthly"}""","""{"limit":"1","limit_reset":"monthly"}""",
             """{"limit":-1,"limit_reset":"monthly"}""","""{"limit":1.01,"limit_reset":"monthly"}""",
-            """{"limit":1,"limit_reset":null}""","""{"limit":1,"limit_reset":"daily"}""","""{}""")) {
+            """{"limit":1,"limit_reset":"hourly"}""","""{"limit":1,"limit_reset":1}""","""{}""")) {
             val seen = mutableListOf<Connection>()
             val signIn = OpenRouterSignIn(OpenRouterSignInHttp { url -> Connection(url, 200, when (seen.size) {
                 0 -> """{"key":"$key"}"""
@@ -83,6 +83,47 @@ class OpenRouterSignInTest {
             assertEquals(key, (signIn.recheck() as OpenRouterSignIn.Result.Connected).key)
             assertEquals(listOf("/api/v1/auth/keys", "/api/v1/key", "/api/v1/key"), seen.map { it.url.path })
         }
+    }
+
+    @Test fun aLimitOfADollarOrLessIsAcceptedHoweverItResets() = runBlocking {
+        for (reset in listOf("", ""","limit_reset":null""", ""","limit_reset":"daily"""", ""","limit_reset":"weekly"""",
+            ""","limit_reset":"monthly"""")) for (limit in listOf("0", "0.5", "1", "1.00")) {
+            var calls = 0
+            val signIn = OpenRouterSignIn(OpenRouterSignInHttp { url -> Connection(url, 200,
+                if (calls++ == 0) """{"key":"$key"}""" else """{"data":{"limit":$limit$reset}}""") })
+            signIn.begin()
+            assertEquals("$limit$reset", key, (signIn.finish(source) as OpenRouterSignIn.Result.Connected).key)
+        }
+    }
+
+    @Test fun theBrowserReturnsACodeOnlyToTheAttemptThatAskedForIt() {
+        val callback = OpenRouterReturn.callback("io.github.orcaonmars.orbit")
+        var now = 0L
+        val signIn = OpenRouterSignIn(now = { now }, newVerifier = { "test-verifier" }, newState = { "state-1" })
+        val page = signIn.begin(callback)
+        assertTrue(page.endsWith("&limit=1&callback_url=io.github.orcaonmars.orbit%3A%2F%2Fopenrouter&state=state-1"))
+        assertFalse("The verifier never leaves the phone", page.contains("test-verifier"))
+        for (wrong in listOf("$callback?code=$source", "$callback?code=$source&state=state-2", "$callback?state=state-1",
+            "$callback?code=a&code=b&state=state-1", "$callback?code=a%20b&state=state-1", "$callback.evil?code=$source&state=state-1",
+            "other.app://openrouter?code=$source&state=state-1", "$callback?code=${"a".repeat(5000)}&state=state-1")) {
+            assertNull(wrong.take(80), signIn.codeFrom(wrong))
+        }
+        assertEquals("A wrong answer leaves the attempt open", source, signIn.codeFrom("$callback?code=$source&state=state-1"))
+        now = 600_000
+        assertNull(signIn.codeFrom("$callback?code=$source&state=state-1"))
+        // A code shown for pasting never had an address to come back to.
+        signIn.begin()
+        assertNull(signIn.codeFrom("$callback?code=$source&state=state-1"))
+    }
+
+    @Test fun onlyOpenRoutersOwnAddressIsTakenFromTheToolServers() {
+        val app = "io.github.orcaonmars.orbit"
+        assertFalse(OpenRouterReturn.offer(app, "$app:/tool-sign-in?code=x&state=y"))
+        assertNull(OpenRouterReturn.address.value)
+        assertTrue(OpenRouterReturn.offer(app, "$app://openrouter?code=x&state=y"))
+        assertEquals("$app://openrouter?code=x&state=y", OpenRouterReturn.address.value)
+        OpenRouterReturn.clear()
+        assertNull(OpenRouterReturn.address.value)
     }
 
     @Test fun expiredOrCancelledAttemptAndPastedKeyOrUrlNeverReachTheExchange() = runBlocking {
@@ -107,7 +148,7 @@ class OpenRouterSignInTest {
         val resume = CompletableDeferred<Unit>()
         val api = object : OpenRouterSignInApi {
             override suspend fun exchange(code: String, verifier: String): String = key
-            override suspend fun confirmMonthlyLimit(key: String): Boolean {
+            override suspend fun confirmLimit(key: String): Boolean {
                 checking.complete(Unit); resume.await(); return true
             }
         }
@@ -146,7 +187,7 @@ class OpenRouterSignInTest {
             override suspend fun exchange(code: String, verifier: String): String {
                 started.complete(Unit); finish.await(); return key
             }
-            override suspend fun confirmMonthlyLimit(key: String): Boolean = error("Cancelled key must be discarded")
+            override suspend fun confirmLimit(key: String): Boolean = error("Cancelled key must be discarded")
         })
         signIn.begin()
         val old = async { signIn.finish(source) }

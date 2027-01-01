@@ -1,13 +1,11 @@
 <resources>
     <string name="phone_model_title">On this phone</string>
-    <string name="phone_model_stronger">A stronger offline model</string>
     <string name="phone_model_recommended">Recommended offline model</string>
     <string name="phone_model_ready">Ready now, no download</string>
     <string name="phone_model_metadata">%1$s · %2$s · %3$s</string>
     <string name="phone_model_speed">Estimated speed: %1$s tokens/sec</string>
     <string name="phone_model_reference_speed">Reference estimate: %1$s tokens/sec on CPU (not measured on this phone).</string>
     <string name="phone_model_wifi">Wi-Fi only</string>
-    <string name="phone_model_unavailable">Not available in this build.</string>
     <string name="phone_model_confirm">Download on this phone?</string>
     <string name="phone_model_confirm_detail">%1$s needs %2$s of storage for its text model. License: %3$s. The download uses Hugging Face.</string>
     <string name="phone_model_installed">Installed models</string>
@@ -17,4 +15,10 @@
     <string name="phone_model_browse">Browse Hugging Face</string>
     <string name="phone_model_consent_save_failed">Couldn’t save your choice. Tap Check to try again.</string>
     <string name="phone_model_inventory_error">Couldn’t read installed models. Reopen Settings to try again.</string>
+    <string name="phone_model_wifi_default">Downloads over Wi-Fi unless you change it.</string>
+    <string name="phone_model_downloaded">Downloaded and ready. It answers without the internet.</string>
+    <string name="phone_model_use">Use this model</string>
+    <string name="phone_model_cancel">Cancel download</string>
+    <string name="phone_model_imported">Model imported. Choose it under Installed models.</string>
+    <string name="phone_model_import_failed">Couldn’t import this file. Check that it’s a supported GGUF model and that there’s enough free storage.</string>
 </resources>

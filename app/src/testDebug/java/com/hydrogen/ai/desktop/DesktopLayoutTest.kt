@@ -103,6 +103,31 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(1, photos); assertEquals(1, picked) }
     }
 
+    @Test fun aPhotographedOfferNeedsOnlyALookAtTheFingerprint() {
+        val offer = DeskOffer.read(pairingInput(hosts = """["100.64.1.2"]"""), TEST_NOW)
+        val paired = mutableListOf<DeskAddress>()
+        show { DeskOfferReview(offer, photographed = true, onPair = { paired += it }, onReset = {}) }
+        fits("Step 2 of 2: Verify")
+        fits(offer.fingerprint)
+        fits("Check that this matches the fingerprint next to the QR code on your PC.")
+        compose.onNodeWithContentDescription("Last four characters").assertDoesNotExist()
+        // The only address is chosen already, even when it is a Tailscale one.
+        press("Pair this phone")
+        compose.runOnIdle { assertEquals(offer.addresses, paired) }
+    }
+
+    @Test fun aPastedOfferStillNeedsTheLastGroupFromThePc() {
+        val offer = DeskOffer.read(pairingInput(hosts = """["100.64.1.2","100.64.1.3"]"""), TEST_NOW)
+        val paired = mutableListOf<DeskAddress>()
+        show { DeskOfferReview(offer, photographed = false, onPair = { paired += it }, onReset = {}) }
+        compose.onNodeWithText(offer.fingerprint).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Last four characters").performScrollTo().performTextInput(offer.fingerprint.takeLast(4))
+        compose.onNodeWithText("Pair this phone").performScrollTo().assertIsNotEnabled()
+        press("Tailscale 100.64.1.3")
+        press("Pair this phone")
+        compose.runOnIdle { assertEquals(listOf("100.64.1.3"), paired.map { it.host }) }
+    }
+
     @Test fun reconnectingExplainsWhatWillHappenAndCanBeCancelled() {
         var cancelled = false
         show { DeskConnectionProgress(reconnecting = true) { cancelled = true } }

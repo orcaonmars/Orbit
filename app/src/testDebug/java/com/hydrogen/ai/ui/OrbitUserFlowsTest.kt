@@ -316,6 +316,7 @@ abstract class OrbitUserFlows {
     @Test fun pairingRejectsAnIncompleteCodeBeforeConnecting() {
         launch()
         tap("A model on your PC")
+        tap("Orbit Desktop")
         val review = compose.onNode(hasText("Review code") and hasClickAction())
         review.performScrollTo().assertIsNotEnabled()
         val field = compose.onNode(hasContentDescription("Pairing code") and hasSetTextAction())

@@ -7,7 +7,7 @@ Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and 
 1. In **Phone** on the PC, turn on **Let paired phones connect**. Keep Orbit Desktop open.
 2. Use the same trusted local network, or connect both devices to your own Tailscale network. For Tailscale, open **Network and task access** and turn on **Also accept phones on my Tailscale network**. Don’t forward a port on your router.
 3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Orbit Desktop**. Use **Photograph QR code** with a camera app you trust. Or choose **Copy as text** on the PC, transfer the code privately, paste it on the phone and tap **Review code**. The code works once and expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
-4. Compare the first three groups of the PC fingerprint on both screens. Cancel if they differ. If they match, enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
+4. Compare the PC fingerprint on both screens. Cancel if it differs. After a pasted code or a chosen image, also enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
 5. Check the phone fingerprint against the device list on your PC. Revoke any phone you don’t recognize.
 
 If a code expires, choose **Show pairing code** again. Pairing connects tasks,

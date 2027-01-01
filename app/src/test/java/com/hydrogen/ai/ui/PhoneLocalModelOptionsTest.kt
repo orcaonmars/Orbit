@@ -1,11 +1,14 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.test.assertIsEnabled
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.hydrogen.ai.ondevice.PhoneModelOffer
+import com.hydrogen.ai.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -57,7 +60,7 @@ class PhoneLocalModelOptionsTest {
         compose.runOnIdle { assertEquals(listOf(PhoneModelRequest(PhoneOffers.TWO)), requests) }
     }
 
-    @Test fun missingDownloadOwnerMakesActionHonestlyUnavailable() {
+    @Test fun nothingIsOfferedWithoutADownload() {
         compose.setContent {
             HydrogenAITheme {
                 CompositionLocalProvider(LocalPhoneHardware provides { PhoneHardware(true, 12_000_000_000L) }) {
@@ -65,12 +68,11 @@ class PhoneLocalModelOptionsTest {
                 }
             }
         }
-        compose.onNodeWithText("Qwen3.5 4B").assertExists()
-        compose.onNodeWithText("Download model").assertIsNotEnabled()
-        compose.onNodeWithText("Not available in this build.").assertExists()
+        compose.onNodeWithText("Qwen3.5 4B").assertDoesNotExist()
+        compose.onNodeWithText("Download model").assertDoesNotExist()
     }
 
-    @Test fun retailMemorySelectsFourBWithoutEnablingAnUnavailableDownload() {
+    @Test fun retailMemorySelectsFourB() {
         compose.setContent {
             HydrogenAITheme {
                 CompositionLocalProvider(LocalPhoneHardware provides {
@@ -78,11 +80,40 @@ class PhoneLocalModelOptionsTest {
                         totalMem = 11_300_000_000L
                         advertisedMem = 12_000_000_000L
                     }.toPhoneHardware(arm64 = true)
-                }) { PhoneModelRecommendation() }
+                }, LocalPhoneModelActions provides PhoneModelActions(download = {})) { PhoneModelRecommendation() }
             }
         }
         compose.onNodeWithText("Qwen3.5 4B").assertExists()
-        compose.onNodeWithText("Download model").assertIsNotEnabled()
+        compose.onNodeWithText("Download model").assertIsEnabled()
+    }
+
+    @Test fun theCardFollowsTheDownloadUntilTheModelIsInUse() {
+        val transfer = MutableStateFlow<PhoneModelTransfer>(PhoneModelTransfer.None)
+        val cancelled = mutableListOf<PhoneModelOffer>()
+        val chosen = mutableListOf<String>()
+        compose.setContent {
+            HydrogenAITheme {
+                CompositionLocalProvider(
+                    LocalPhoneHardware provides { PhoneHardware(true, 8_000_000_000L) },
+                    LocalPhoneModelActions provides PhoneModelActions(download = {}, cancel = { cancelled += it },
+                        transfer = { transfer }, select = { chosen += it }),
+                ) { PhoneModelRecommendation() }
+            }
+        }
+        transfer.value = PhoneModelTransfer.Waiting(R.string.model_transfer_waiting_wifi)
+        compose.onNodeWithText("Waiting for Wi-Fi", substring = true).assertExists()
+        compose.onNodeWithText("Download model").assertDoesNotExist()
+        transfer.value = PhoneModelTransfer.Running(500_000_000L)
+        compose.onNodeWithText("Downloaded 500 MB of", substring = true).assertExists()
+        compose.onNodeWithText("Cancel download").performClick()
+        compose.runOnIdle { assertEquals(listOf(PhoneOffers.TWO), cancelled) }
+        transfer.value = PhoneModelTransfer.Failed(R.string.model_transfer_storage)
+        compose.onNodeWithText("not enough free storage", substring = true).assertExists()
+        compose.onNodeWithText("Download model").assertIsEnabled()
+        transfer.value = PhoneModelTransfer.Ready("gguf:test")
+        compose.runOnIdle { assertTrue("Finishing a download never switches the chat", chosen.isEmpty()) }
+        compose.onNodeWithText("Use this model").performClick()
+        compose.runOnIdle { assertEquals(listOf("gguf:test"), chosen) }
     }
 
     @Test fun settingsExposeOnlyRealOperations() {
@@ -111,7 +142,8 @@ class PhoneLocalModelOptionsTest {
     @Test fun hidesTheRecommendationOnUnsupportedHardware() {
         compose.setContent {
             HydrogenAITheme {
-                CompositionLocalProvider(LocalPhoneHardware provides { PhoneHardware(false, 16_000_000_000L) }) {
+                CompositionLocalProvider(LocalPhoneHardware provides { PhoneHardware(false, 16_000_000_000L) },
+                    LocalPhoneModelActions provides PhoneModelActions(download = {})) {
                     PhoneModelRecommendation()
                 }
             }

@@ -160,6 +160,22 @@ class EmptyChatActionsTest {
         compose.onNodeWithText(reminder).assertDoesNotExist()
     }
 
+    @Test fun starterChipsShowOnlyWithoutRecentChatsAndOnlyFillTheMessage() {
+        val recent = mutableStateOf(emptyList<Conversation>())
+        val filled = mutableListOf<String>()
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = true, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {},
+                onUsePrompt = { filled += it }, recentChats = recent.value, onOpenChat = {})
+        }
+        val chips = listOf("Explain black holes in simple words", "Write a polite message to move a meeting",
+            "Plan three easy dinners for this week")
+        for (chip in chips) {
+            compose.onNodeWithText(chip).performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        }
+        compose.runOnIdle { assertEquals(chips, filled); recent.value = listOf(chat("one", 1L)) }
+        for (chip in chips) compose.onNodeWithText(chip).assertDoesNotExist()
+    }
+
     @Test fun noLimitIsShownWhenNothingCanTakePhotos() {
         assertEquals(0, PhotoReadingPlan.perRequest(ImageLimits.batchCap(RelayConfig(route = ProviderRoute.LOCAL_OFFLINE))))
         compose.atLargeType {

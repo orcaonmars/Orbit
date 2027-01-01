@@ -529,6 +529,7 @@ fun ChatScreen(
             }
         )
     }
+    val phoneModels = rememberPhoneModelActions(!state.isSending && !state.isDeletingLocalData, viewModel::choosePhoneModel)
     Box(Modifier.fillMaxSize()) {
         val firstAnswerChat = state.activeConversationId
         CompositionLocalProvider(
@@ -536,7 +537,8 @@ fun ChatScreen(
             LocalFirstPhoneSave provides { question, answer ->
                 viewModel.acceptFirstPhoneAnswer(firstAnswerChat, question, answer)
             },
-            LocalFirstRouterSave provides viewModel::saveFirstRouterConnection
+            LocalFirstRouterSave provides viewModel::saveFirstRouterConnection,
+            LocalPhoneModelActions provides phoneModels
         ) {
             ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
         }
@@ -607,7 +609,11 @@ fun ChatScreen(
             )
         }
     }
-    if (showSettings || desktopModelDraft != null) WithInstalledPhoneSettings(!state.isSending && !state.isDeletingLocalData) {
+    val settingsPhoneModels = phoneModels.copy(select = phoneModels.select?.let { choose ->
+        { id -> choose(id); desktopModelDraft = null; showSettings = false; browseProvidersOnOpen = false; keyPageOnOpen = false }
+    })
+    if (showSettings || desktopModelDraft != null) CompositionLocalProvider(LocalPhoneModelActions provides settingsPhoneModels) {
+    WithInstalledPhoneSettings(!state.isSending && !state.isDeletingLocalData) {
         RelaySettingsSheet(
             phoneReplyBusy = state.isSending || state.isDeletingLocalData,
             relayConfig = state.relayConfig,
@@ -651,6 +657,7 @@ fun ChatScreen(
                 switchToSaved(target)
             }
         )
+    }
     }
 
     if (showDiagnostics) {

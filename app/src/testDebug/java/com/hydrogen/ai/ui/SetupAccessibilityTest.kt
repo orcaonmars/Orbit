@@ -80,10 +80,9 @@ class SetupAccessibilityTest {
         val pc = "A model on your PC"
         // The one filled button comes first, then the other ways as a list.
         target("Get a free Gemini key", Role.Button)
-        val pcChoices = listOf(pc, "LM Studio on my PC", "Ollama on my PC")
-        val all = listOf("Sign in with OpenRouter", "OpenRouter: free models") + pcChoices + "More providers"
+        val all = listOf("OpenRouter free models", pc, "More providers")
         // A temporary chat has no PC row.
-        for (choices in listOf(all, all - pcChoices.toSet())) {
+        for (choices in listOf(all, all - pc)) {
             compose.runOnIdle { temporary.value = pc !in choices }
             val group = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
                 .fetchSemanticsNode().config
@@ -95,8 +94,7 @@ class SetupAccessibilityTest {
                 assertEquals(2, row[SemanticsProperties.Text].size) // title and hint, one action
             }
         }
-        pcChoices.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
-        compose.onNodeWithText("Use my PC").assertDoesNotExist()
+        compose.onNodeWithText(pc).assertDoesNotExist()
     }
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
@@ -104,7 +102,7 @@ class SetupAccessibilityTest {
         compose.atLargeType {
             EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
         }
-        for (title in listOf("获取免费的 Gemini 密钥", "使用 OpenRouter 登录", "OpenRouter：免费模型", "电脑上的模型", "电脑上的 LM Studio", "电脑上的 Ollama", "更多服务商")) {
+        for (title in listOf("获取免费的 Gemini 密钥", "OpenRouter 免费模型", "电脑上的模型", "更多服务商")) {
             target(title, Role.Button)
             compose.onNodeWithText(title, useUnmergedTree = true).assertTextFits()
         }
