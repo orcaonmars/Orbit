@@ -22,12 +22,16 @@ import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.ReplyPricing
 import com.hydrogen.ai.network.RoutingChatBackend
 import com.hydrogen.ai.network.StreamDelta
+import kotlin.coroutines.CoroutineContext
+import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -162,6 +166,25 @@ class PcModelBackendTest {
         assertEquals("One two three", seen.toString())
         assertEquals(ProviderErrorCategory.INTERRUPTED, result.error.category)
         assertTrue(result.unsafeToRepeat)
+    }
+
+    /** A busy phone: each step starts up to 4 ms late, so a dropped link can overtake a word that is on its way. */
+    private object Busy : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = Dispatchers.IO.dispatch(context) {
+            Thread.sleep(Random.nextLong(5))
+            block.run()
+        }
+    }
+
+    @Test fun aWordHandedOverAsTheLinkDropsIsNotLost() = repeat(40) { round ->
+        withPc(scenario = {
+            val run = read("models.chat").also { reply() }.string("run")
+            repeat(5) { event(run, "\"delta\":\"$it \"") }
+        }) { backend ->
+            val seen = StringBuilder()
+            withContext(Busy) { backend.sendChat(question, config, null) { seen.append(it.textDelta) } }
+            assertEquals("Round $round", "0 1 2 3 4 ", seen.toString())
+        }
     }
 
     @Test fun aProblemWhileShowingAReplyIsNotBlamedOnThePc() = withPc(scenario = {

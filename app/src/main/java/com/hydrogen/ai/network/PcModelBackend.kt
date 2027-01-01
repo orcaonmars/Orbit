@@ -17,6 +17,7 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.buildJsonArray
@@ -95,7 +96,9 @@ internal class PcModelBackend(
             if (said.size > MAX_TURNS || system.length > MAX_SYSTEM || said.any { it.content.length > MAX_TEXT } ||
                 turns.toString().encodeToByteArray().size > MAX_BYTES) throw PcModelFailure(PcModelIssue.TOO_LONG)
             val run = UUID.randomUUID().toString()
-            val events = Channel<PcModelEvent>(Channel.UNLIMITED)
+            // The channel only wakes the reader. A channel can lose an item that it hands over just as the link drops.
+            val events = ConcurrentLinkedQueue<PcModelEvent>()
+            val arrived = Channel<Unit>(Channel.CONFLATED)
             suspend fun show(delta: StreamDelta) {
                 if (!request.stream) return
                 try {
@@ -125,17 +128,20 @@ internal class PcModelBackend(
                 return null
             }
             val done = try {
-                link.use({ event -> event.pcModelEvent(run)?.let { events.trySend(it) } }) { _, client ->
+                link.use({ event -> event.pcModelEvent(run)?.let { events.add(it); arrived.trySend(Unit) } }) { _, client ->
                     client.startPcModel(run, server, config.modelId, system, turns)
                     var last: PcModelEvent.Done? = null
-                    while (last == null) last = take(events.receive())
+                    while (last == null) {
+                        val event = events.poll()
+                        if (event == null) arrived.receive() else last = take(event)
+                    }
                     last
                 }
             } catch (lost: PcModelFailure) {
                 if (lost.issue != PcModelIssue.LOST) throw lost
                 // A dropped link ends the wait at once. Words that had already arrived still count.
                 var last: PcModelEvent.Done? = null
-                while (last == null) last = take(events.tryReceive().getOrNull() ?: throw lost)
+                while (last == null) last = take(events.poll() ?: throw lost)
                 last
             }
             if (written.isBlank()) {
