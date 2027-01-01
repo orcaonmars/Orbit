@@ -1,6 +1,7 @@
 package com.hydrogen.ai.desktop
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,6 +27,7 @@ import com.hydrogen.ai.ui.atLargeType
 import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.io.ByteArrayOutputStream
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -83,6 +85,34 @@ class DeskGoalLayoutTest {
         compose.runOnIdle {
             assertEquals(DeskGoalStart(form.offer!!.projects.first(), "Add a total", 2.5, null), sent.single())
         }
+    }
+
+    private fun withShot(offer: String) {
+        form.goal = "Fix it"
+        form.cap = "2"
+        form.picture = DeskGoalPicture(ByteArrayOutputStream().also {
+            Bitmap.createBitmap(90, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 85, it)
+        }.toByteArray())
+        show(offer)
+    }
+
+    @Test fun showsTheScreenshotAndTheOneModelThatReadsIt() {
+        withShot(GOAL_OFFER_LOOK)
+        compose.onNodeWithContentDescription("The screenshot that goes with this goal").performScrollTo().assertIsDisplayed()
+        fits("LM Studio: local/reader-7b, on the PC reads it and writes down what it sees.")
+        fits("Your PC gets a smaller copy. Check that it shows nothing private.")
+        draft().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(form.picture, sent.single().picture) }
+        compose.onNodeWithText("Remove screenshot").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertNull(form.picture) }
+    }
+
+    @Test fun aScreenshotNobodyCanReadHoldsTheGoalUntilItIsRemoved() {
+        withShot(GOAL_OFFER)
+        fits("None of this project’s models can read a screenshot. Remove it, or choose other models on the PC.")
+        draft().assertIsNotEnabled()
+        compose.onNodeWithText("Remove screenshot").performScrollTo().performClick()
+        draft().assertIsEnabled()
     }
 
     @Test fun aProjectWithoutModelsCanBeSeenButNotChosen() {

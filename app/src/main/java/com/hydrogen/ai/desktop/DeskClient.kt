@@ -4,6 +4,7 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -384,6 +385,7 @@ internal class DeskClient(
             put("choice", use.choice)
             put("capUsd", start.capUsd)
             start.clear?.let { put("clear", it) }
+            start.picture?.let { put("picture", Base64.getEncoder().encodeToString(it.jpeg)) }
         }
         return runCatching { receipt.jsonObject.string("run").checkedId() }.getOrNull()
             ?: throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")

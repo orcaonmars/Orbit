@@ -113,6 +113,7 @@ import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.PromptLibraryStore
 import com.hydrogen.ai.data.StartScreenStore
 import com.hydrogen.ai.desktop.DeskModelDraft
+import com.hydrogen.ai.desktop.DeskFix
 import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.model.AppearancePrefs
@@ -174,14 +175,16 @@ fun ChatScreen(
     onQuickActionConsumed: () -> Unit = {},
     onContentReady: () -> Unit = {},
     desktopAlertToken: String? = null,
-    onDesktopAlertClosed: () -> Unit = {}
+    onDesktopAlertClosed: () -> Unit = {},
+    fixPicture: String? = null,
+    onFixPictureTaken: () -> Unit = {}
 ) {
     val uiResources = LocalResources.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = com.hydrogen.ai.update.LocalUpdateCheck.current
     val crashReports = com.hydrogen.ai.data.LocalCrashReports.current
     // Someone who opened Orbit to do one thing is asked about new versions another time.
-    val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null }
+    val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null || fixPicture != null }
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
         PhotoJobDialog(prompt.review, onSend = { viewModel.confirmPhotoJob(prompt) },
@@ -247,6 +250,18 @@ fun ChatScreen(
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
+    // Read at once: Android lends the picture only to the screen it was shared with.
+    LaunchedEffect(fixPicture) {
+        val address = fixPicture ?: return@LaunchedEffect
+        val picture = withContext(Dispatchers.IO) { DeskFix.read(app, address) }
+        if (picture == null) OrbitNotices.show(uiResources.getString(R.string.fleet_fix_unread))
+        else {
+            DeskFix.waiting = picture
+            onDesktopAlertClosed()
+            showDesktop = true
+        }
+        onFixPictureTaken()
+    }
     val startScreen = remember(app) { StartScreenStore(app) }
     // Null until read, so the pairing row never shows in one place and then jumps to the other.
     var offersPairing by remember { mutableStateOf<Boolean?>(null) }
