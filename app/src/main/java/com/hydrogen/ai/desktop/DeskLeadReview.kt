@@ -1,6 +1,7 @@
 package com.hydrogen.ai.desktop
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -32,12 +33,10 @@ private const val REVIEW_TOTAL = 600_000
 // Characters that can make a line look like something else. The same rule as on the PC.
 private const val BIDI = "\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069"
 private val MISLEADING = Regex("[\\p{Cc}&&[^\\n\\r\\t]]|[$BIDI]")
-private val NOT_A_NAME = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}$BIDI]")
+internal val NOT_A_NAME = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}$BIDI]")
 
-/** Null when the result is already in the owner's branch. */
-internal fun JsonElement.leadReview(run: String): DeskLeadReview? = with(jsonObject) {
-    if (get("applied") == JsonPrimitive(true)) return null
-    require(string("run") == run)
+/** Every changed file of a reply. A file that can't be shown exactly as it is has no patch. */
+internal fun JsonObject.leadFiles(): List<DeskLeadFile> {
     var size = 0
     val files = getValue("files").jsonArray.also { require(it.size <= REVIEW_FILES) }.map { row ->
         with(row.jsonObject) {
@@ -51,6 +50,14 @@ internal fun JsonElement.leadReview(run: String): DeskLeadReview? = with(jsonObj
         }
     }
     require(size <= REVIEW_TOTAL)
+    return files
+}
+
+/** Null when the result is already in the owner's branch. */
+internal fun JsonElement.leadReview(run: String): DeskLeadReview? = with(jsonObject) {
+    if (get("applied") == JsonPrimitive(true)) return null
+    require(string("run") == run)
+    val files = leadFiles()
     // A list that can't be read is refused, not dropped: a pass must not look better than the PC says it is.
     val touched = get("touched")?.jsonArray?.also { require(it.size <= REVIEW_TOUCHED) }.orEmpty().map { row ->
         val path = row.jsonPrimitive.also { require(it.isString) }.content

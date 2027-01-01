@@ -329,6 +329,31 @@ internal class DeskClient(
         }
     }
 
+    /** The pull request work in folders this phone may use for Fleet. */
+    suspend fun pulls() = request("fleet.pulls.get").pulls()
+
+    /** What waits for the owner. The PC reads it from Git and GitHub first, which can take a while. */
+    suspend fun reviewPull(work: DeskPullWork) = pullRequest("fleet.pulls.review", PULL_GONE) { put("work", work.id) }.pullReview(work)
+
+    /** Allows exactly what was on screen. The PC compares it once more and refuses any difference. */
+    suspend fun allowPull(review: DeskPullReview) {
+        val receipt = pullRequest("fleet.pulls.allow", PULL_CHANGED) {
+            put("work", review.work)
+            put("review", checkNotNull(review.review))
+        }
+        if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(PULL_UNCONFIRMED)
+    }
+
+    private suspend fun pullRequest(type: String, denied: String, fields: JsonObjectBuilder.() -> Unit): JsonElement = try {
+        request(type, maxOf(timeoutMs, 60_000), fields)
+    } catch (refused: DeskRefusal) {
+        throw when (refused.code) {
+            "denied", "not-found" -> DeskRefusal(denied, refused.code)
+            "failed" -> if (type == "fleet.pulls.allow") DeskRefusal(PULL_UNCONFIRMED, refused.code) else refused
+            else -> refused
+        }
+    }
+
     /** Answers one request of a running agent. The answer is bound to the preview that was on screen. */
     suspend fun decideFleet(ask: FleetAsk, approve: Boolean, confirmRisk: Boolean) {
         val answer = ask.answer(approve, confirmRisk)

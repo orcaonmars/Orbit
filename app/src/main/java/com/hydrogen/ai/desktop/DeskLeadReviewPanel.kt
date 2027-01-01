@@ -108,7 +108,7 @@ internal fun DeskLeadReviewPanel(
                         }
                         if (patch != null) items(patch.lines.size, key = { "$file-$it" }) { index ->
                             val line = patch.lines[index]
-                            DeskLeadLine(line, ready) { pick(file, line.line) }
+                            DeskPatchRow(line, ready) { pick(file, line.line) }
                             if (line.line != null && place == file to line.line) box(file, line.line)
                         }
                     }
@@ -141,9 +141,9 @@ internal fun DeskLeadReviewPanel(
     }
 }
 
-/** Tapping a line of the new file starts a comment there. The file's own button does the same for the whole file. */
+/** One line of a change. With [pick], tapping a line of the new file starts a comment there. The file's own button does the same for the whole file. */
 @Composable
-private fun DeskLeadLine(line: DeskPatchLine, ready: Boolean, pick: () -> Unit) {
+internal fun DeskPatchRow(line: DeskPatchLine, ready: Boolean = false, pick: (() -> Unit)? = null) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val color = when (line.kind) {
@@ -153,7 +153,7 @@ private fun DeskLeadLine(line: DeskPatchLine, ready: Boolean, pick: () -> Unit) 
     }
     val tint = colors.changed(line.kind) ?: Color.Transparent
     Row(Modifier.fillMaxWidth().background(colors.code).background(tint)
-        .then(if (line.line == null) Modifier else Modifier.clickable(ready, uiResources.getString(R.string.fleet_lead_comment_line, line.line), onClick = pick))
+        .then(if (line.line == null || pick == null) Modifier else Modifier.clickable(ready, uiResources.getString(R.string.fleet_lead_comment_line, line.line), onClick = pick))
         .padding(horizontal = OrbitTheme.space.s)) {
         if (line.kind != '@') Text(line.line?.toString().orEmpty(), Modifier.widthIn(min = 40.dp), style = OrbitCodeStyle, color = colors.muted)
         Text(line.text, Modifier.weight(1f), style = OrbitCodeStyle, color = color)

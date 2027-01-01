@@ -32,6 +32,11 @@ When the PC allows it, the phone can answer a change that its settings agent pro
 An answer names the exact change that was on screen and is sent once. A change with a setting, value or model the phone
 doesn’t know can only be declined on the phone. Turning on Full autonomy always needs the PC.
 
+When the PC allows it, the phone can allow one waiting push or merge of a pull request. It can’t start, stop or change that work. An
+answer names exactly the files, branch and commit that were on screen and is sent once; after a lost connection the phone never repeats it. The
+phone offers no yes when a file is missing, has hidden or misleading characters, or the PC sends a kind of merge that the phone doesn’t know. Titles,
+branch names and files are shown as plain text, and the page can’t be captured in a screenshot.
+
 ## Chat sync with your PC
 
 Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats go straight to the paired PC over the same encrypted

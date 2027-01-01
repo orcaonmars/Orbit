@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_pulls_item">#%1$d %2$s</string>
+    <string name="pc_pulls_place">%1$s · %2$s</string>
+    <string name="pc_pulls_list">%1$d of %2$d in this list</string>
+    <string name="pc_pulls_attempt">Attempt %1$d of %2$d</string>
+    <string name="pc_pulls_stopped">Stopped</string>
+    <string name="pc_pulls_step_waiting">Waiting</string>
+    <string name="pc_pulls_step_checks">Waiting for its checks</string>
+    <string name="pc_pulls_step_fixing">A task on your PC is fixing it</string>
+    <string name="pc_pulls_step_review">A change is waiting for you</string>
+    <string name="pc_pulls_step_pushing">Pushing</string>
+    <string name="pc_pulls_step_asking">Waiting for you to allow the merge</string>
+    <string name="pc_pulls_step_merging">Merging</string>
+    <string name="pc_pulls_step_confirming">Merged. Waiting for the checks of its target branch</string>
+    <string name="pc_pulls_step_merged">Merged</string>
+    <string name="pc_pulls_step_passed">Checks passed</string>
+    <string name="pc_pulls_step_other">Look at your PC for the current step</string>
+    <string name="pc_pulls_open_push">Review the change</string>
+    <string name="pc_pulls_open_merge">Review the merge</string>
+    <string name="pc_pulls_off">This waits for you on the PC. To answer from here, turn on “Allow pushes and merges from my paired phone” on its Phone page.</string>
+    <string name="pc_pulls_push_into">Files changed: %1$d. Into %2$s, %3$s → %4$s</string>
+    <string name="pc_pulls_merge_into">Merges %1$s into %2$s, commit %3$s</string>
+    <string name="pc_pulls_method_squash">Merged as one commit</string>
+    <string name="pc_pulls_method_merge">Merged with a merge commit</string>
+    <string name="pc_pulls_method_rebase">Merged as separate commits</string>
+    <string name="pc_pulls_no_checks">This pull request has no checks, so nothing tested it.</string>
+    <string name="pc_pulls_deletes">GitHub deletes the branch %1$s after the merge.</string>
+    <string name="pc_pulls_conflicts">Solves conflicts with %1$s in:</string>
+    <string name="pc_pulls_touched">This also changes files that decide what the checks do. Read them yourself before you rely on a pass:</string>
+    <string name="pc_pulls_on_pc">Part of this can’t be shown or allowed here. Finish it on your PC.</string>
+    <string name="pc_pulls_push">Push this change</string>
+    <string name="pc_pulls_merge">Merge this pull request</string>
+    <string name="pc_pulls_push_question">Push to %1$s?</string>
+    <string name="pc_pulls_merge_question">Merge #%1$d into %2$s?</string>
+    <string name="pc_pulls_push_help">Your PC pushes exactly this change to GitHub now, without asking there. Its checks then run again.</string>
+    <string name="pc_pulls_merge_help">Your PC merges exactly this commit on GitHub now, without asking there. Orbit can’t undo a merge.</string>
+    <string name="pc_pulls_push_now">Push</string>
+    <string name="pc_pulls_merge_now">Merge</string>
+    <string name="pc_pulls_allowed">Your PC took your answer.</string>
+    <string name="pc_pulls_changed">This changed, or allowing it from the phone was turned off on your PC. Open it again.</string>
+    <string name="pc_pulls_gone">This is no longer waiting for you. Check the pull request on your PC.</string>
+    <string name="pc_pulls_unconfirmed">Your answer couldn’t be confirmed. Check the pull request on your PC.</string>
+</resources>

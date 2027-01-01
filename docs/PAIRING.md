@@ -88,6 +88,16 @@ You can also answer changes to automatic switching between providers and the mos
 know about you, and your lists of apps and blocked commands. **Stays** marks a setting that doesn’t change but matters for the rest.
 You can only ask for a change, or edit one, on the PC. Tap refresh on **Projects** to look for a new one.
 
+## See and allow work on pull requests
+
+With an Orbit Desktop version that works on GitHub pull requests, **Fleet** shows that work for folders you share for Fleet: merges that wait
+for checks, fixes of failed checks and lists merged in order. You can see the current step and why something stopped.
+
+To answer from the phone, turn on **Allow pushes and merges from my paired phone** on the PC’s **Phone** page. It is off by default.
+**Review the change** then shows every file of a fix or conflict solution, and **Review the merge** shows what goes where. The PC pushes or
+merges right after your second yes, without asking there. If something changed in between, the PC refuses and you open it again. Anything
+the phone can’t show in full, or that may hold a key, waits for you on the PC. Starting, stopping or sending back this work also stays there.
+
 ## Work on a shared project
 
 On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.
