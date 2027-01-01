@@ -25,9 +25,12 @@ internal object TinyPhoneWeights {
         fun array(name: String, type: Int, size: Int, body: (Int) -> Unit) {
             key(name, 9); keys.int(type); keys.long(size.toLong()); repeat(size, body)
         }
+        // Orbit doesn't save a speed measured over less than a millisecond. The first answer is a single word, so its model
+        // needs enough arithmetic, all of it with zeros, to take longer than that on any computer.
+        val feedForward = if (finite) 262_144 else 16
         str("general.architecture", "llama"); str("general.name", "Orbit ChatML fixture")
         uint("general.file_type", 0); uint("llama.context_length", 4096); uint("llama.embedding_length", 8)
-        uint("llama.block_count", 1); uint("llama.feed_forward_length", 16); uint("llama.attention.head_count", 1)
+        uint("llama.block_count", 1); uint("llama.feed_forward_length", feedForward); uint("llama.attention.head_count", 1)
         uint("llama.attention.head_count_kv", 1); uint("llama.rope.dimension_count", 8)
         key("llama.attention.layer_norm_rms_epsilon", 6); keys.float(0.00001f)
         str("tokenizer.ggml.model", "llama")
@@ -42,8 +45,8 @@ internal object TinyPhoneWeights {
             "output.weight" to intArrayOf(8,tokens.size), "blk.0.attn_norm.weight" to intArrayOf(8),
             "blk.0.attn_q.weight" to intArrayOf(8,8), "blk.0.attn_k.weight" to intArrayOf(8,8),
             "blk.0.attn_v.weight" to intArrayOf(8,8), "blk.0.attn_output.weight" to intArrayOf(8,8),
-            "blk.0.ffn_norm.weight" to intArrayOf(8), "blk.0.ffn_gate.weight" to intArrayOf(8,16),
-            "blk.0.ffn_up.weight" to intArrayOf(8,16), "blk.0.ffn_down.weight" to intArrayOf(16,8)
+            "blk.0.ffn_norm.weight" to intArrayOf(8), "blk.0.ffn_gate.weight" to intArrayOf(8,feedForward),
+            "blk.0.ffn_up.weight" to intArrayOf(8,feedForward), "blk.0.ffn_down.weight" to intArrayOf(feedForward,8)
         )
         val header = ByteArrayOutputStream()
         val h = LE(header)
@@ -52,7 +55,8 @@ internal object TinyPhoneWeights {
         for ((name, dims) in tensors) {
             while (body.size() % 32 != 0) body.write(0)
             h.string(name); h.int(dims.size); dims.forEach { h.long(it.toLong()) }; h.int(0); h.long(body.size().toLong())
-            repeat(dims.fold(1, Int::times)) { i ->
+            val values = dims.fold(1, Int::times)
+            if (dims.size == 2 && ".ffn_" in name) body.write(ByteArray(values * 4)) else repeat(values) { i ->
                 data.float(when {
                     dims.size == 1 -> 1f
                     // Only this second fixture changes the "a" embedding to axis 1; that axis selects EOS.
