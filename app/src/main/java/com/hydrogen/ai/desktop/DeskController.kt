@@ -100,6 +100,14 @@ internal class DeskController(
         private set
     var settingsAnswer by mutableStateOf<Boolean?>(null)
         private set
+    /** Pull request work on the PC, and the one question of it that is on screen. */
+    var pulls by mutableStateOf(DeskPulls())
+        private set
+    var pullReview by mutableStateOf<DeskPullReview?>(null)
+        private set
+    /** True after the PC took an answer, until the next action. */
+    var pullAllowed by mutableStateOf(false)
+        private set
     /** The new goal on screen, or null when its page is closed. */
     var goalForm by mutableStateOf<DeskGoalForm?>(null)
         private set
@@ -440,6 +448,64 @@ internal class DeskController(
         }
     }
 
+    /** Like the settings above, a refusal here never hides the tasks. */
+    private suspend fun DeskClient.readPulls() {
+        pulls = if (info?.pullRequests != true) DeskPulls() else try {
+            pulls()
+        } catch (_: DeskRefusal) {
+            DeskPulls()
+        }
+        val shown = pullReview
+        if (shown != null && (!pulls.mayAllow || pulls.works.none(shown::matches))) pullReview = null
+    }
+
+    fun openPull(work: DeskPullWork) {
+        if (!showingFleet || !pulls.mayAllow || work.asks == null || work !in pulls.works) return
+        submit {
+            if (problem != null) return@submit
+            val current = pulls.works.find { it.id == work.id && it.asks == work.asks && it.current.number == work.current.number }
+            if (current == null) {
+                problem = PULL_GONE
+                return@submit
+            }
+            val review = try {
+                reviewPull(current)
+            } catch (refusal: DeskRefusal) {
+                readPulls()
+                throw refusal
+            }
+            if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            pullReview = review
+        }
+    }
+
+    fun closePull(review: DeskPullReview) {
+        if (pullReview === review) pullReview = null
+    }
+
+    /** Allows exactly what is on screen, once. A refusal needs a fresh look. */
+    fun allowPull(review: DeskPullReview) {
+        if (review.review == null || pullReview !== review) return
+        submit {
+            if (problem != null) return@submit
+            if (pullReview !== review) {
+                problem = PULL_CHANGED
+                return@submit
+            }
+            pullReview = null
+            uncertain = true
+            try {
+                allowPull(review)
+            } catch (refusal: DeskRefusal) {
+                readPulls()
+                throw refusal
+            }
+            uncertain = false
+            pullAllowed = true
+            readPulls()
+        }
+    }
+
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
@@ -453,8 +519,11 @@ internal class DeskController(
             fleetAnswered = false
             lead = null
             leadReview = null
+            pulls = DeskPulls()
+            pullReview = null
             throw refusal
         }
+        readPulls()
         readSettings()
     }
 
@@ -501,6 +570,9 @@ internal class DeskController(
         tasks = emptyList()
         settingsProposal = null
         settingsAnswer = null
+        pulls = DeskPulls()
+        pullReview = null
+        pullAllowed = false
         showingFleet = false
         goalForm = null
         fleetAnswered = false
@@ -554,6 +626,7 @@ internal class DeskController(
         busy = true
         problem = null
         settingsAnswer = null
+        pullAllowed = false
         previousTaskNotListed = false
         if (!channel.trySend(operation).isSuccess) busy = false
     }
@@ -629,6 +702,8 @@ internal class DeskController(
             fleetItems = emptyList()
             lead = null
             leadReview = null
+            pulls = DeskPulls()
+            pullReview = null
             if (open) refreshFleet()
             else {
                 tasks = tasks()

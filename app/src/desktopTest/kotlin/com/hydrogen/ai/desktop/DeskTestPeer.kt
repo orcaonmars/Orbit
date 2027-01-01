@@ -46,6 +46,7 @@ internal class DeskTestPeer : AutoCloseable {
         chatSync: Boolean = false,
         pcModels: Boolean = false,
         settingsApprovals: Boolean = false,
+        pullRequests: Boolean = false,
         /** Close before replying, as a PC that no longer knows this phone does. */
         hangUp: Boolean = false,
         /** Send the first part of the reply, then drop the connection, as a lost network does. */
@@ -109,7 +110,7 @@ internal class DeskTestPeer : AutoCloseable {
                     val lead = if (fleetLead) ""","fleetLead":true,"fleetLeadPicks":$leadPicks,"fleetLeadSteer":$leadSteer,"fleetLeadUpdate":$leadSteer""" else ""
                     val start = if (leadStart) ""","fleetLeadStart":true,"fleetLeadPicture":$leadPicture""" else ""
                     val decide = if (fleetDecide) ""","fleetDecide":true""" else ""
-                    val chats = (if (chatSync) ""","chatSync":true""" else "") + (if (settingsApprovals) ""","settingsApprovals":true""" else "") + if (pcModels) ""","pcModels":true""" else ""
+                    val chats = (if (chatSync) ""","chatSync":true""" else "") + (if (settingsApprovals) ""","settingsApprovals":true""" else "") + (if (pcModels) ""","pcModels":true""" else "") + if (pullRequests) ""","pullRequests":true""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
                     val programs = if (programReview) ""","fleetLeadProgramReview":true""" else ""
                     val result = """{"protocol":1$programs$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""

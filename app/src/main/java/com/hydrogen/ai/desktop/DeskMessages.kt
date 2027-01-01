@@ -26,6 +26,8 @@ internal data class DeskInfo(
     val fleetDecide: Boolean = false,
     /** True while the PC lets this phone answer its settings agent. */
     val settingsApprovals: Boolean = false,
+    /** The PC can show its work on GitHub pull requests. */
+    val pullRequests: Boolean = false,
     /** The PC can sync chats. The owner still has to turn it on there. */
     val chatSync: Boolean = false,
     val fleetLeadProgramReview: Boolean = false,
@@ -194,7 +196,8 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         fleetLeadStart = get("fleetLeadStart") == JsonPrimitive(true),
         fleetLeadPicture = get("fleetLeadStart") == JsonPrimitive(true) && get("fleetLeadPicture") == JsonPrimitive(true),
         fleetDecide = get("fleetDecide") == JsonPrimitive(true),
-        settingsApprovals = get("settingsApprovals") == JsonPrimitive(true)
+        settingsApprovals = get("settingsApprovals") == JsonPrimitive(true),
+        pullRequests = get("pullRequests") == JsonPrimitive(true)
     )
 }
 

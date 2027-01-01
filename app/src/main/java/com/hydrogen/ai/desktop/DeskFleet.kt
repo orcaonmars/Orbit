@@ -343,6 +343,9 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
         { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
         { file, line, note -> controller.commentLead(leadReview, file, line, note) },
         { task, note, output -> controller.sendBackLead(leadReview, task, note, output) })
+    controller.pullReview?.let { shown ->
+        DeskPullPanel(shown, ready, controller.problem, { controller.closePull(shown) }) { controller.allowPull(shown) }
+    }
     controller.goalForm?.let { form ->
         DeskGoalPanel(form, session, ready, hasRun = leadRun != null, dismiss = controller::closeGoal, openRun = controller::openLeadRun,
             retry = { controller.rereadGoal(form) }) { start -> if (session === controller.draftSession) controller.startGoal(form, start) }
@@ -364,6 +367,11 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
         }
         if (controller.canStartGoal && !creating) OrbitButton(uiResources.getString(R.string.fleet_goal_new), controller::openGoal,
             Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary, enabled = ready)
+        if (!creating) {
+            if (controller.pullAllowed) Text(uiResources.getString(R.string.pc_pulls_allowed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text)
+            controller.pulls.shown.forEach { work -> DeskPullCard(work, controller.pulls.mayAllow, ready && controller.problem == null) { controller.openPull(work) } }
+        }
     }
     val leadCard: @Composable (DeskLeadRun) -> Unit = { run ->
         DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
