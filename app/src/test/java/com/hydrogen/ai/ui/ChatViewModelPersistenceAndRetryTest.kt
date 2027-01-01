@@ -745,6 +745,60 @@ class ChatViewModelPersistenceAndRetryTest {
     }
 
     @Test
+    fun aSlowDiskNeverHoldsUpTheWordsOfAReplyInALongHistory() = runTest(testDispatcher) {
+        val root = Files.createTempDirectory("hydrogen-vm-slow-disk").toFile()
+        try {
+            val text = "Words about the harbour and the early ferry. ".repeat(23_000)
+            val old = (0 until 20).map { i -> Conversation("old$i", "Old $i", 1L, 2L + i, modelId = "gemini-2.5-flash",
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
+                messages = listOf(ChatMessage("m$i", "m$i", MessageRole.USER, text, 1L))) }
+            assertTrue(old.sumOf { it.messages.single().content.length } > 20_000_000)
+            val files = FileConversationStore(root, testDispatcher)
+            files.saveConversations(old)
+            val saves = mutableListOf<Long>()
+            var writing = 0
+            val slow = object : ConversationStore by files {
+                override suspend fun saveConversations(conversations: List<Conversation>) {
+                    assertEquals("Saves never overlap", 1, ++writing)
+                    saves += testScheduler.currentTime
+                    kotlinx.coroutines.delay(1_500)
+                    files.saveConversations(conversations)
+                    writing--
+                }
+            }
+            var streamed = 0L
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = RelayHealthResult.Reachable(true, "ok")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                    val start = testScheduler.currentTime
+                    repeat(200) { i ->
+                        kotlinx.coroutines.delay(50)
+                        onStreamDelta(StreamDelta(textDelta = "$i "))
+                    }
+                    streamed = testScheduler.currentTime - start
+                    return ChatDispatchResult.Success((0 until 200).joinToString("") { "$it " }, config.modelId, wasStreamed = true)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(slow, FakeConfigStore(testConfig()), creds, backend) { testScheduler.currentTime }
+            advanceUntilIdle()
+            saves.clear()
+            vm.updateDraft("Tell me more")
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals("Only the 200 waits of 50 ms, none for the disk", 10_000L, streamed)
+            // The question, one save about every 2 s of the 10 s, and the finished reply.
+            assertTrue("${saves.size} saves", saves.size in 6..8)
+            saves.drop(1).dropLast(1).zipWithNext { a, b -> assertTrue("$saves", b - a >= 1_900) }
+            val stored = files.loadConversations()
+            assertEquals(20, stored.size)
+            assertEquals(vm.uiState.value.activeConversation!!.messages.last().content, stored.first().messages.last().content)
+            assertEquals(MessageStatus.COMPLETED, stored.first().messages.last().status)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun temporaryChatStreamingNeverCheckpointsToStorage() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-temp-checkpoint").toFile()
         val holdForever = CompletableDeferred<Unit>()
@@ -831,11 +885,14 @@ class ChatViewModelPersistenceAndRetryTest {
                     failWrites = true
                     now = 3_500L
                     repeat(100) { onStreamDelta(StreamDelta(textDelta = "x")) }
+                    // Saving no longer holds the words up, so let the attempt run.
+                    repeat(50) { kotlinx.coroutines.yield() }
                     // Only the first attempt in this time window may hit the failed store.
                     val attemptedBeforeRecovery = saveCount
                     failWrites = false
                     now = 6_000L
                     onStreamDelta(StreamDelta(textDelta = " recovered"))
+                    repeat(50) { kotlinx.coroutines.yield() }
                     recoverySaveIncrement = saveCount - attemptedBeforeRecovery
                     checkpointed.complete(Unit)
                     hold.await()

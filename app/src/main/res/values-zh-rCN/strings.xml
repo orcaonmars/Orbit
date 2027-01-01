@@ -69,7 +69,10 @@
     <string name="studio_profile_and_settings">个人资料与设置</string>
     <string name="studio_settings_privacy_hint">查看和删除已存储的数据</string>
     <string name="studio_settings_backup">备份对话</string>
-    <string name="studio_settings_backup_hint">将对话文本和版本存为 JSON，不包含文件、草稿、临时对话或密钥。</string>
+    <string name="studio_settings_backup_hint">将对话文本和版本存为 JSON。不包含照片和文件，也不包含草稿、临时对话或密钥。</string>
+    <string name="old_chats_file">导出旧的对话文件</string>
+    <string name="old_chats_file_hint">Orbit 无法读取其全部内容，因此保留了它。上次更改：%1$s。</string>
+    <string name="old_chats_file_saved">旧的对话文件已保存。</string>
     <string name="studio_settings_restore">恢复对话</string>
     <string name="studio_settings_restore_hint">从备份文件载入对话，现有对话会保留。</string>
     <string name="restore_nothing_title">没有可恢复的内容</string>
@@ -1282,7 +1285,7 @@
     <string name="ui_this_share_code_is_incomplete_in_orbit_desktop_choose">分享码不完整。请在 Orbit Desktop 中重新选择「复制分享码」，并复制全部内容。</string>
     <string name="ui_your_chats_changed_choose_the_file_again_to_review">对话已有变化。请重新选择文件，以核对最新数量。</string>
 
-    <string name="ui_backup_exceeds_20_mb_save_chats_as_markdown_for">备份超过 20 MB。若只是查阅，可以改为将对话保存为 Markdown。</string>
+    <string name="ui_backup_too_large">备份太大。单个对话最多 20 MB，全部对话最多 200 MB。若只是查阅，可以改为将对话保存为 Markdown。</string>
     <string name="ui_backup_expired_start_a_new_backup">备份请求已过期，请重新开始备份。</string>
     <string name="ui_chats_backed_up">对话已备份。</string>
     <string name="ui_choose_a_different_backup_location">请为备份选择其他位置。</string>
@@ -1900,7 +1903,7 @@
     <string name="locale_orbit_couldn_t_safely_read_your_unsent_drafts">Orbit 无法安全读取未发送的草稿。原文件未更改。</string>
     <string name="locale_saved_chats_and_messages_couldn_t_be_read">有 %1$d 个已保存的对话和 %2$d 条消息无法读取，未予载入。副本保留在此手机上。</string>
     <string name="locale_saved_chats_couldn_t_be_read_and_were">有 %1$d 个已保存的对话无法读取，未予载入。副本保留在此手机上。</string>
-    <string name="locale_your_chats_file_is_too_large_to_read">对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。</string>
+    <string name="locale_orbit_couldn_t_read_all_of_your_saved">Orbit 无法读取全部已保存的对话。旧的对话文件已保留，可以在设置中导出。</string>
     <string name="locale_your_saved_chats_came_from_a_newer_version">已保存的对话来自较新版本的 Orbit。请更新 Orbit 后再保存更改。原文件未更改。</string>
     <string name="locale_your_unsent_draft_file_is_too_large_to">未发送的草稿文件过大，无法读取。原文件未更改，但暂时无法保存新草稿。</string>
     <string name="locale_your_unsent_drafts_came_from_a_newer_orbit">未发送的草稿来自较新版本的 Orbit。请更新 Orbit 后再保存草稿。原文件未更改。</string>
@@ -2500,7 +2503,7 @@
     <string name="chat_sync_stop">停止与电脑同步</string>
     <string name="privacy_card_pc_sync">Orbit 打开时，你选择的对话会与电脑保持一致，传输过程加密。</string>
     <string name="online_backup">在线备份</string>
-    <string name="online_backup_hint">存到你自己的 WebDAV 文件夹，在手机上加密</string>
+    <string name="online_backup_hint">存到你自己的 WebDAV 文件夹，在手机上加密。不包含照片和文件。</string>
     <string name="online_backup_note">只有在你点按「立即备份」时，才会把加密的对话保存到 WebDAV 文件夹。</string>
     <string name="online_backup_note_details">例如 Nextcloud 或家用服务器上的文件夹。其中会保留最新的备份和上一份备份。</string>
     <string name="online_backup_address">文件夹地址</string>

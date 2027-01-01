@@ -158,6 +158,7 @@ internal fun ChatPagesHost(
                 onPasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) },
                 onRestore = restoreBackup,
                 onExportMarkdown = onExportMarkdown,
+                oldChats = rememberOldChats(),
                 backEnabled = !leaving,
                 onDismiss = pages::closeSettings
             )

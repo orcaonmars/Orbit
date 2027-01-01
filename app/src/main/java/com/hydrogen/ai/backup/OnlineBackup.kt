@@ -130,6 +130,8 @@ internal class OnlineBackup(
             is ChatBackupFile.Failure -> return@work OnlineNote.Chats(made.notice)
             is ChatBackupFile.Ready -> withContext(Dispatchers.Default) { made.open().use { SealedBackup.seal(it, folder.sealKey()) } }
         }
+        // Past this, the copy could be written but never read back.
+        if (file.size > WebDavFolder.MAX_BYTES) return@work OnlineNote.Chats(BackupNotice.TOO_LARGE)
         val remote = folder.remote()
         val latest = remote.read(BackupCopy.LATEST.file)
         val worth = latest != null && withContext(Dispatchers.Default) { worthKeeping(latest.bytes, folder.sealKey()) }
@@ -147,7 +149,7 @@ internal class OnlineBackup(
 
     /** False for what an upload that broke off left behind. It must never take the place of the good backup before it. */
     private fun worthKeeping(bytes: ByteArray, own: SealedBackup.Key): Boolean = try {
-        if (SealedBackup.fits(bytes, own)) SealedBackup.open(bytes, own, ChatBackupCodec.MAX_IMPORT_BYTES)
+        if (SealedBackup.fits(bytes, own)) SealedBackup.check(bytes, own)
         true
     } catch (_: SealedBackup.Locked) {
         false
@@ -178,7 +180,7 @@ internal class OnlineBackup(
                 }
             }
             try {
-                opened = withContext(Dispatchers.Default) { SealedBackup.open(sealed, key, ChatBackupCodec.MAX_IMPORT_BYTES) }
+                opened = withContext(Dispatchers.Default) { SealedBackup.open(sealed, key, ChatBackupCodec.MAX_BACKUP_BYTES) }
             } catch (locked: SealedBackup.Locked) {
                 if (password != null) _state.update { it.copy(asksFor = copy) }
                 throw locked

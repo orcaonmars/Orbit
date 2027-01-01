@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
         pendingDesktopAlert = if (savedInstanceState == null) alerts.knownToken(intent)
             else savedInstanceState.getString(DESKTOP_ALERT_TOKEN)?.takeIf { alerts.lookup(it) != null }
 
-        val conversationStore = FileConversationStore(File(filesDir, "hydrogen_chats"))
+        val conversationStore = FileConversationStore(File(filesDir, FileConversationStore.FOLDER))
         val configStore = SharedPrefsRelayConfigStore(applicationContext)
         val initialConfig = configStore.loadConfig()
         val credentialStore = CompositeRelayCredentialStore(

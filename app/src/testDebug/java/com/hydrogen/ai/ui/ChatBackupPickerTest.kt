@@ -83,8 +83,7 @@ class ChatBackupPickerTest {
         }
         assertEquals("Chats backed up.", latestNotice())
         assertEquals(1, launches)
-        val read = ChatBackupCodec.readText(output.toByteArray().inputStream()) as ChatBackupCodec.ReadResult.Success
-        val result = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        val result = ChatBackupCodec.decode(output.toByteArray().inputStream()) as ChatBackupCodec.DecodeResult.Success
         assertEquals("fixture", result.conversations.single().messages.single().content)
     }
 
@@ -94,7 +93,7 @@ class ChatBackupPickerTest {
         BackupNotice.REPLY_RUNNING to "Wait for the reply to finish or tap Stop before backing up.",
         BackupNotice.NOTHING_TO_SAVE to "No saved messages to back up yet.",
         BackupNotice.NOT_PORTABLE to "Orbit couldn’t verify this backup. Save individual chats as Markdown.",
-        BackupNotice.TOO_LARGE to "Backup exceeds 20 MB. Save chats as Markdown for reading instead.",
+        BackupNotice.TOO_LARGE to "This backup is too large. One chat can hold 20 MB and all chats 200 MB. Save chats as Markdown for reading instead.",
         BackupNotice.OUT_OF_MEMORY to "Not enough memory for a backup. Close other apps and try again.",
         BackupNotice.PICKER_UNAVAILABLE to "Couldn’t open the file picker. Try again.",
         BackupNotice.LOCATION_REFUSED to "Choose a different backup location.",
@@ -112,7 +111,7 @@ class ChatBackupPickerTest {
         BackupNotice.REPLY_RUNNING to "请等回复完成，或点「停止」，再备份。",
         BackupNotice.NOTHING_TO_SAVE to "还没有已保存的消息可备份。",
         BackupNotice.NOT_PORTABLE to "Orbit 没能验证这份备份。请将对话逐条另存为 Markdown。",
-        BackupNotice.TOO_LARGE to "备份超过 20 MB。若只是查阅，可以改为将对话保存为 Markdown。",
+        BackupNotice.TOO_LARGE to "备份太大。单个对话最多 20 MB，全部对话最多 200 MB。若只是查阅，可以改为将对话保存为 Markdown。",
         BackupNotice.OUT_OF_MEMORY to "内存不足，无法备份。请关闭其他应用后再试。",
         BackupNotice.PICKER_UNAVAILABLE to "无法打开文件选择器，请重试。",
         BackupNotice.LOCATION_REFUSED to "请为备份选择其他位置。",
