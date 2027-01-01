@@ -18,6 +18,7 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         LEAD_DENIED -> R.string.fleet_lead_problem_denied
         LEAD_REVIEW_OLD -> R.string.fleet_lead_problem_review_old
         LEAD_REVIEW_OFF -> R.string.fleet_lead_problem_review_off
+        LEAD_RETRY_DENIED -> R.string.fleet_lead_problem_retry
         LEAD_GONE -> R.string.fleet_lead_problem_gone
         LEAD_UNCONFIRMED -> R.string.fleet_lead_problem_unconfirmed
         "Choose an image of just the QR code, up to 16 MB." -> R.string.locale_choose_an_image_of_just_the_qr_code

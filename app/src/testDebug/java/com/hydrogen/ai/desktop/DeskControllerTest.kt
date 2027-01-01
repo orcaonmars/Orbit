@@ -1893,6 +1893,82 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun guidesOpenWorkTriesAgainAndHasFilesRedone() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
+                val firstDone = running.replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
+                val failed = firstDone.replace("\"running\"", "\"failed\"").replace("\"state\":\"waiting\"", "\"state\":\"failed\"").replace("\"full\":", "\"canRetry\":true,\"full\":")
+                val ready = running.replace("\"running\"", "\"ready\"").replace("\"state\":\"waiting\"", "\"state\":\"done\"").replace("\"full\":", "\"canReview\":true,\"full\":")
+                val clash = ready.replace("\"full\":", "\"clash\":[\"src/a.md\"],\"full\":")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true, leadSteer = true) {
+                        fun act(expected: String) = assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                        openLeadList(running)
+                        act("""{"run":"run-1","action":"steer","note":"Keep it short"}""")
+                        reply()
+                        leadList(running)
+                        act("""{"run":"run-1","action":"steer","task":2,"note":"Use CSV"}""")
+                        reply()
+                        leadList(firstDone)
+                        leadList(failed)
+                        act("""{"run":"run-1","action":"retry"}""")
+                        deny()
+                        leadList(failed)
+                        act("""{"run":"run-1","action":"retry","note":"Smaller steps"}""")
+                        reply()
+                        leadList(ready)
+                        read("fleet.lead.review")
+                        deny()
+                        leadList(clash)
+                        act("""{"run":"run-1","action":"update"}""")
+                        reply()
+                        leadList(running)
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                var sent = 0
+                fun run() = checkNotNull(controller.lead)
+                controller.guideLead(run(), null, " ") { sent++ }
+                controller.retryLead(run(), "") { sent++ }
+                controller.updateLead(run())
+                assertFalse(controller.busy)
+                controller.guideLead(run(), null, " Keep it short ") { sent++ }
+                until { !controller.busy }
+                assertEquals(1, sent)
+                val open = run()
+                controller.guideLead(open, open.tasks[1], "Use CSV") { sent++ }
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "done" }
+                assertEquals(2, sent)
+                // The first task finished meanwhile. Its note must not reach the other one.
+                controller.guideLead(open, open.tasks[0], "Only the first") { sent++ }
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                assertEquals(2, sent)
+                controller.refresh()
+                until { !controller.busy && controller.lead?.phase == "failed" }
+                controller.retryLead(run(), "") { sent++ }
+                until { !controller.busy }
+                assertEquals(LEAD_RETRY_DENIED, controller.problem)
+                controller.retryLead(run(), "Smaller steps") { sent++ }
+                until { !controller.busy && controller.lead?.phase == "ready" }
+                assertEquals(3, sent)
+                controller.openLeadReview(run())
+                until { !controller.busy && controller.lead?.clash?.isNotEmpty() == true }
+                // The run names the files, so the refusal adds nothing.
+                assertNull(controller.problem)
+                assertNull(controller.leadReview)
+                controller.updateLead(run())
+                until { !controller.busy && controller.lead?.phase == "running" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->
