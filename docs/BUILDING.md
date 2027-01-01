@@ -224,6 +224,9 @@ push or pull request. Set three repository secrets first, in **Settings → Secr
 - `ORBIT_SIGNING_ALIAS`: the key alias, such as `orbit`
 - `ORBIT_SIGNING_PASS`: the key password
 
+The job that reads them runs in the `release` environment. To have every run wait for your approval, open **Settings →
+Environments → release**, add yourself as a required reviewer and allow only the `main` branch. The secrets can then move there.
+
 Enter the `versionName` from `app/build.gradle.kts` (for example `1.2.0`). The run stops before building if a secret is
 missing, the version differs or tag `vX.Y.Z` exists. It runs the JVM tests and lint and builds the release APK with the
 key, which exists only for that job. The run stops if the APK isn't signed with the same certificate as earlier releases. A
