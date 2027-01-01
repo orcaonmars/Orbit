@@ -655,7 +655,10 @@ class ChatViewModel(
     internal fun saveDraftNow() { viewModelScope.launch { persistDrafts() } }
 
     /** Accept the share before the first screen can rotate, but apply it only after restoring history. */
-    internal fun receiveShare(shared: SharedContent, read: suspend (Int) -> AttachmentImportResult) {
+    internal fun receiveShare(
+        shared: SharedContent, importFiles: suspend (target: String, uris: List<String>) -> Unit = { _, _ -> },
+        read: suspend (Int) -> AttachmentImportResult
+    ) {
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val state = uiState.first { !it.isLoading }
             val target = state.activeConversationId ?: return@launch
@@ -674,6 +677,7 @@ class ChatViewModel(
             if (parts.isNotEmpty()) {
                 _uiState.update { it.copy(notice = it.notice ?: "Shared: " + parts.joinToString(", ") + ".") }
             }
+            if (shared.fileUris.isNotEmpty()) importFiles(target, shared.fileUris)
         }
     }
 

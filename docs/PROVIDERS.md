@@ -1,7 +1,12 @@
 # Connect a model on Android
 
 On a new install, tap **Get a free Gemini key** on the first screen. Google’s key page opens; copy the key, come back and
-tap **Paste key**. For any other provider, use the steps below.
+tap **Paste key**. A phone that can run a model itself offers that download instead; the Gemini key is then under **More providers**.
+
+**OpenRouter free models** signs you in through the browser, which brings you back to Orbit. If it doesn’t, choose **Use a
+one-time code instead**. Orbit only saves the key when its limit is $1 or less.
+
+For any other provider, use the steps below.
 
 1. Open **Settings → Models and providers**. If a connection is open, tap
    **All providers**. Choose the provider that issued your key. Tap **See all

@@ -21,6 +21,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -31,6 +32,9 @@ import kotlinx.serialization.json.put
  */
 internal class PcModelBackend(
     private val link: PcModelLink,
+    /** A model can load for minutes before its first word. Once it writes, a long silence means the link is gone. */
+    private val firstWordMs: Long = 5 * 60_000L,
+    private val silenceMs: Long = 120_000L,
     private val explain: (PcModelFailure) -> String
 ) : ChatBackend {
     private fun error(failure: PcModelFailure) = ProviderError(
@@ -79,10 +83,10 @@ internal class PcModelBackend(
         val thoughts = StringBuilder()
         try {
             val server = PcServer.ofUrl(config.baseUrl) ?: throw PcModelFailure(PcModelIssue.MODEL_GONE)
-            val history = request.messages.filterNot { it.comparison }
-            if (request.attachments.isNotEmpty() || history.any { it.attachments.isNotEmpty() } ||
-                request.tools.isNotEmpty() || request.toolRounds.isNotEmpty() || request.hostedSearch != null
-            ) throw PcModelFailure(PcModelIssue.TEXT_ONLY)
+            if (request.tools.isNotEmpty() || request.toolRounds.isNotEmpty() || request.hostedSearch != null) {
+                throw PcModelFailure(PcModelIssue.TEXT_ONLY)
+            }
+            val history = textOnlyHistory(request.messages.filterNot { it.comparison }) ?: throw PcModelFailure(PcModelIssue.TEXT_ONLY)
             val (rules, said) = history.filter { it.content.isNotBlank() }.partition { it.role == MessageRole.SYSTEM }
             val system = rules.joinToString("\n\n") { it.content }
             if (said.lastOrNull()?.role != MessageRole.USER) throw PcModelFailure(PcModelIssue.EMPTY)
@@ -132,9 +136,14 @@ internal class PcModelBackend(
                 link.use({ event -> event.pcModelEvent(run)?.let { events.add(it); arrived.trySend(Unit) } }) { _, client ->
                     client.startPcModel(run, server, config.modelId, system, turns)
                     var last: PcModelEvent.Done? = null
+                    var heard = false
                     while (last == null) {
                         val event = events.poll()
-                        if (event == null) arrived.receive() else last = take(event)
+                        if (event != null) {
+                            heard = true
+                            last = take(event)
+                        } else withTimeoutOrNull(if (heard) silenceMs else firstWordMs) { arrived.receive() }
+                            ?: throw PcModelFailure(PcModelIssue.LOST)
                     }
                     last
                 }

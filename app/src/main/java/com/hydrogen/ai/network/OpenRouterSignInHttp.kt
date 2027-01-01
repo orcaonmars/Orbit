@@ -7,6 +7,7 @@ import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -14,7 +15,8 @@ import kotlinx.serialization.json.put
 
 internal interface OpenRouterSignInApi {
     suspend fun exchange(code: String, verifier: String): String?
-    suspend fun confirmMonthlyLimit(key: String): Boolean
+    /** Whether the key can spend at most $1 before its limit resets, or in total when it never resets. */
+    suspend fun confirmLimit(key: String): Boolean
 }
 
 /** Fixed provider origin; no redirects, model requests or raw response diagnostics. */
@@ -31,13 +33,18 @@ internal class OpenRouterSignInHttp(
         return (result["key"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 
-    override suspend fun confirmMonthlyLimit(key: String): Boolean {
+    override suspend fun confirmLimit(key: String): Boolean {
         val result = request("key", key = key) ?: throw IOException()
         val data = result["data"] as? JsonObject ?: throw IOException()
         val amount = (data["limit"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()
-        val reset = (data["limit_reset"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        return amount != null && amount.signum() >= 0 && amount <= java.math.BigDecimal.ONE && reset == "monthly"
+        val reset = when (val value = data["limit_reset"]) {
+            null, JsonNull -> true
+            else -> (value as? JsonPrimitive)?.takeIf { it.isString }?.content in RESETS
+        }
+        return amount != null && amount.signum() >= 0 && amount <= java.math.BigDecimal.ONE && reset
     }
+
+    private companion object { val RESETS = setOf("daily", "weekly", "monthly") }
 
     private suspend fun request(path: String, payload: JsonObject? = null, key: String? = null): JsonObject? =
         withContext(Dispatchers.IO) {

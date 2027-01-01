@@ -20,6 +20,9 @@ them changed. Deleting the copies of a finished run needs its own yes for that e
 and Orbit never sends a goal twice on its own. Speech for a goal becomes text through the phone’s own recognizer; the
 audio doesn’t go to the PC.
 
+Files, photos and words that another app shares with Orbit, and text you select and send to **Ask Orbit**, only go into the
+message box. Nothing is sent until you press Send, and Orbit never opens its own private files for another app.
+
 **Fix on my PC** in Android’s share sheet takes one picture and opens the goal page with it. Orbit draws the picture again in
 a smaller size, which leaves out hidden details such as the location, and keeps it in memory only. The page shows the picture
 and names the one model that reads it. Nothing is sent until you press **Draft a plan**. What the model saw is part of the

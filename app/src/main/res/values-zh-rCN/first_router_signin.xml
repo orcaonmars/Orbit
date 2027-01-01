@@ -1,15 +1,19 @@
 <resources>
     <string name="first_router_sign_in">使用 OpenRouter 登录</string>
-    <string name="first_router_summary">使用你的账号和免费模型，每月支出上限设为 1 美元。</string>
-    <string name="first_router_instructions">在 OpenRouter 中将限额设为 1 美元，并选择每月重置。授权 Orbit 后，在这里粘贴一次性授权码。</string>
+    <string name="first_router_instructions">在 OpenRouter 中保留 1 美元的限额并授权 Orbit，然后在这里粘贴一次性授权码。</string>
     <string name="first_router_no_browser">无法打开登录页面。请确认手机上有可用的浏览器，然后重试。</string>
     <string name="first_router_save_failed">未能保存此密钥。请重新登录后再试。</string>
     <string name="first_router_unavailable">未能向 OpenRouter 确认访问权限，请检查网络连接后重试。</string>
-    <string name="first_router_limit">请将此密钥的限额设为不超过 1 美元，并选择每月重置。确认限额后才会保存密钥。</string>
+    <string name="first_router_limit">请将此密钥的限额设为不超过 1 美元。确认限额后才会保存密钥。</string>
     <string name="first_router_restart_note">此授权码无法使用。请重新登录以获取新的授权码。</string>
     <string name="first_router_restart">重新登录</string>
     <string name="first_router_settings">打开密钥设置</string>
-    <string name="first_router_recheck">检查每月限额</string>
+    <string name="first_router_recheck">重新检查限额</string>
     <string name="first_router_code">一次性授权码</string>
     <string name="first_router_connect">连接 OpenRouter</string>
+    <string name="first_router_intro">登录后即可用自己的账号使用免费模型。请保留 1 美元的限额，这样在限额重置前，此密钥的支出不会超过这个数。</string>
+    <string name="first_router_waiting">请在浏览器中完成登录。返回后 Orbit 会自动连接。</string>
+    <string name="first_router_paste_key">改为粘贴密钥</string>
+    <string name="first_router_open_again">重新打开登录页面</string>
+    <string name="first_router_use_code">改用一次性授权码</string>
 </resources>

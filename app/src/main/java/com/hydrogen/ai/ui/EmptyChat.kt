@@ -4,6 +4,8 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonSize
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitNotices
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import android.content.res.Resources
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
@@ -104,23 +106,15 @@ private class OnboardingRow(val title: Int, val detail: Int, val icon: ImageVect
 
 /** The other ways to start, as neutral rows in one card. Only the button above them has the accent. */
 @Composable
-private fun OnboardingRows(
-    onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?,
-    onLocalPreset: (ProviderPreset) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier
-) {
+private fun OnboardingRows(onOpenRouter: () -> Unit, onPc: (() -> Unit)?, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val shape = LocalOrbitShapeTokens.current.l
     val rows = listOfNotNull(
-        OnboardingRow(R.string.first_router_sign_in, R.string.first_router_summary, OrbitIcons.Key, onSignIn),
         OnboardingRow(R.string.setup_openrouter, R.string.setup_openrouter_detail, OrbitIcons.Key, onOpenRouter),
         // A temporary chat can't move to the PC.
-        onDesktop?.let { OnboardingRow(R.string.setup_pc, R.string.setup_pc_detail, OrbitIcons.Computer, it) },
-        onDesktop?.let { OnboardingRow(R.string.first_pc_lm_studio, R.string.first_pc_lm_hint, OrbitIcons.Computer,
-            { onLocalPreset(ProviderPreset.LM_STUDIO) }) },
-        onDesktop?.let { OnboardingRow(R.string.first_pc_ollama, R.string.first_pc_ollama_hint, OrbitIcons.Computer,
-            { onLocalPreset(ProviderPreset.OLLAMA) }) },
-        OnboardingRow(R.string.ui_more_providers, R.string.ui_openai_anthropic_local_models_and_more, OrbitIcons.Cloud, onMore)
+        onPc?.let { OnboardingRow(R.string.setup_pc, R.string.setup_pc_detail, OrbitIcons.Computer, it) },
+        OnboardingRow(R.string.ui_more_providers, R.string.setup_more_detail, OrbitIcons.Cloud, onMore)
     )
     Column(
         modifier.clip(shape).background(orbit.surface).border(BorderStroke(1.dp, orbit.line), shape).semantics {
@@ -130,14 +124,49 @@ private fun OnboardingRows(
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
-            if (row.title == R.string.setup_pc) {
-                Text(uiResources.getString(R.string.first_pc_heading),
-                    Modifier.padding(start = OrbitTheme.space.l, top = OrbitTheme.space.s).semantics { heading() },
-                    style = MaterialTheme.typography.labelMedium, color = orbit.muted)
-            }
             OrbitListRow(uiResources.getString(row.title), row.onClick, leadingIcon = row.icon, showChevron = true,
                 subtitle = uiResources.getString(row.detail),
                 modifier = Modifier.semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) })
+        }
+    }
+}
+
+/** The three ways to use a model on the PC, in one sheet. */
+@Composable
+private fun PcModelSheet(onDesktop: () -> Unit, onLocalPreset: (ProviderPreset) -> Unit, onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
+    fun pick(open: () -> Unit) { onDismiss(); open() }
+    OrbitPanel(onDismiss = onDismiss) {
+        Column {
+            OrbitPanelTitle(uiResources.getString(R.string.setup_pc), uiResources.getString(R.string.ui_close), onDismiss)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = OrbitTheme.space.l)) {
+                OrbitListRow("Orbit Desktop", { pick(onDesktop) }, leadingIcon = OrbitIcons.Computer, showChevron = true,
+                    subtitle = uiResources.getString(R.string.first_pc_desktop_hint))
+                OrbitListRow("LM Studio", { pick { onLocalPreset(ProviderPreset.LM_STUDIO) } }, leadingIcon = OrbitIcons.Computer,
+                    showChevron = true, subtitle = uiResources.getString(R.string.first_pc_lm_hint))
+                OrbitListRow("Ollama", { pick { onLocalPreset(ProviderPreset.OLLAMA) } }, leadingIcon = OrbitIcons.Computer,
+                    showChevron = true, subtitle = uiResources.getString(R.string.first_pc_ollama_hint))
+            }
+        }
+    }
+}
+
+/** First questions for someone with no chats yet. A tap only fills the message box. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StarterChips(onUsePrompt: (String) -> Unit) {
+    val uiResources = LocalResources.current
+    val orbit = OrbitTheme.colors
+    val spacing = LocalOrbitSpacing.current
+    val shape = LocalOrbitShapeTokens.current.l
+    FlowRow(Modifier.fillMaxWidth().padding(top = spacing.l), horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        for (prompt in listOf(R.string.starter_explain, R.string.starter_write, R.string.starter_plan).map(uiResources::getString)) {
+            Row(Modifier.heightIn(min = spacing.touch).clip(shape).border(BorderStroke(1.dp, orbit.line), shape)
+                .clickable(role = Role.Button) { onUsePrompt(prompt) }.padding(horizontal = spacing.m, vertical = spacing.s),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(prompt, style = MaterialTheme.typography.bodyMedium, color = orbit.text)
+            }
         }
     }
 }
@@ -451,6 +480,7 @@ internal fun EmptyChatPlaceholder(
                 // Nothing here sends anything.
                 Column(modifier = Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()) {
                     if (onPickImages != null) PhotoDropRow(onPickImages)
+                    if (recentChats.isEmpty()) StarterChips(onUsePrompt)
                     if (recentChats.isNotEmpty() && onOpenChat != null) {
                         Spacer(Modifier.height(spacing.xl))
                         Text(
@@ -552,11 +582,9 @@ internal fun EmptyChatPlaceholder(
                     PhoneFirstRunEntry(onHosted = { question ->
                         if (question.isNotBlank()) onUsePrompt(question)
                         onOpenSettings()
-                    }) { phoneIsPrimary ->
+                    }) {
                         OrbitButton(uiResources.getString(R.string.setup_gemini), onClick = { onSetupProvider(ProviderPreset.GOOGLE_GEMINI) },
-                            modifier = Modifier.fillMaxWidth(), size = OrbitButtonSize.L,
-                            style = if (phoneIsPrimary) com.hydrogen.ai.ui.components.OrbitButtonStyle.Secondary
-                                else com.hydrogen.ai.ui.components.OrbitButtonStyle.Primary)
+                            modifier = Modifier.fillMaxWidth(), size = OrbitButtonSize.L)
                         Text(
                             text = uiResources.getString(R.string.setup_gemini_detail),
                             style = MaterialTheme.typography.bodySmall,
@@ -565,15 +593,11 @@ internal fun EmptyChatPlaceholder(
                             modifier = Modifier.padding(top = spacing.s, bottom = spacing.l).fillMaxWidth()
                         )
                     }
-                    FirstRouterSignIn { signIn ->
-                        OnboardingRows(
-                            onSignIn = signIn,
-                            onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
-                            onDesktop = onOpenDesktop.takeUnless { temporary },
-                            onLocalPreset = onSetupProvider,
-                            onMore = onOpenSettings
-                        )
+                    var showPc by rememberSaveable { mutableStateOf(false) }
+                    FirstRouterSignIn(onPasteKey = { onSetupProvider(ProviderPreset.OPENROUTER) }) { signIn ->
+                        OnboardingRows(onOpenRouter = signIn, onPc = { showPc = true }.takeUnless { temporary }, onMore = onOpenSettings)
                     }
+                    if (showPc && !temporary) PcModelSheet(onOpenDesktop, onSetupProvider, onDismiss = { showPc = false })
                 }
                 if (onOpenPrivacy != null) {
                     TextButton(onClick = onOpenPrivacy, modifier = Modifier.heightIn(min = spacing.touch)) {

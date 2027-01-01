@@ -18,10 +18,13 @@ import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.voice.LiveTurn
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -67,7 +70,8 @@ class LiveTurnsTest {
         until("start") { !vm.uiState.value.isLoading }
     }
     @After fun stop() {
-        vm.viewModelScope.cancel()
+        // Cancelled work still passes through the main thread once, so that has to be over before it goes away.
+        runBlocking { withTimeout(10_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
         main.shutdownNow()
     }
