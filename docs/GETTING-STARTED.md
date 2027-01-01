@@ -2,7 +2,7 @@
 
 1. [Install Orbit](INSTALL.md) from GitHub or with Obtainium.
 2. To look before setting anything up, tap **See an example** on the first screen. It is made up, works offline and needs no key or photo access.
-3. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
+3. [Choose a provider](PROVIDERS.md). Use its own API key, [run a model on your phone](PHONE-MODELS.md), or connect one on your PC. Never paste credentials into a chat.
 4. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
 5. To steer tasks, [pair Orbit Desktop](PAIRING.md#pair-a-pc).
 
@@ -10,7 +10,7 @@
 
 ## Offline chat
 
-Download a model into LM Studio or Ollama first. Local inference can run without internet; model downloads, hosted providers, web search and remote connections cannot. Keep hosted provider relay and web search off when working offline. Android uses the model on a reachable computer, not on the phone itself.
+[Download a model to your phone](PHONE-MODELS.md), or into LM Studio or Ollama on a PC that the phone can reach. Model downloads, online providers and web search need the internet, so turn web search off when you work offline.
 
 ## Obtainium
 

@@ -2,7 +2,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
 </p>
 
-<p align="center"><b>Open-source Android chat for any model, including one on your PC.</b></p>
+<p align="center"><b>Open-source Android chat for any model, including one on your PC or phone.</b></p>
 
 <p align="center">
   <a href="https://github.com/orcaonmars/Orbit/releases/latest">Download</a> · <a href="docs/INSTALL.md">Install guide</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a> · <a href="README.zh-CN.md">简体中文</a>
@@ -35,7 +35,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Compares answers.** Ask up to four models in the same chat.
 - **Turns receipts into a table.** Check it against your photos, then save it as CSV.
 - **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/PAIRING.md#pair-a-pc) to start tasks, approve plans and review finished work.
-- **Draws formulas and diagrams** on the phone, without internet.
+- **Works without internet** with [a model on the phone](docs/PHONE-MODELS.md), and draws formulas and diagrams there too.
 - **Brings your chats along** from ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>

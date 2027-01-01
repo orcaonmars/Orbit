@@ -2,7 +2,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
 </p>
 
-<p align="center"><b>开源的 Android 聊天应用，可以使用任何模型，包括你电脑上的模型。</b></p>
+<p align="center"><b>开源的 Android 聊天应用，可以使用任何模型，包括你电脑或手机上的模型。</b></p>
 
 <p align="center">
   <a href="https://github.com/orcaonmars/Orbit/releases/latest">下载</a> · <a href="docs/INSTALL.md">安装指南（英文）</a> · <a href="docs/README.md">使用文档（英文）</a> · <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/README.zh-CN.md">Orbit Desktop</a> · <a href="README.md">English</a>
@@ -35,7 +35,7 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 - **比较回答。** 在同一个对话里询问最多四个模型。
 - **把收据整理成表格。** 对照照片核对，再保存为 CSV。
 - **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/PAIRING.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
-- **绘制公式和图表**，在手机上完成，不需要联网。
+- **不联网也能用**，[在手机上运行模型（英文）](docs/PHONE-MODELS.md)，公式和图表也在手机上绘制。
 - **带上已有的对话**，可从 ChatGPT、Claude、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
