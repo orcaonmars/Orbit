@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Backups from RikkaHub, Kelivo, Chatbox and Cherry Studio, and a ChatGPT export that is still zipped.
+ * Backups from RikkaHub, Kelivo, Chatbox and Cherry Studio, and a ChatGPT or Claude export that is still zipped.
  *
  * An archive is copied to a private folder first, because its index is at its end and a database can only be opened as a
  * file. The copy is deleted when reading ends, and before the next import if the app was closed in between.
@@ -99,7 +99,7 @@ internal object AppBackups {
         private val found = ChatHistoryFile.Found(existing, now)
 
         fun read(): ChatHistoryFile.Preview {
-            val chatGpt = entries.keys.filter { Regex("""(.*/)?conversations(-\d+)?\.json""").matches(it) }.sorted()
+            val export = entries.keys.filter { Regex("""(.*/)?conversations(-\d+)?\.json""").matches(it) }.sorted()
             when {
                 "rikka_hub.db" in entries -> database(ImportedChats.RIKKAHUB, "rikka_hub.db", ::rikkaHub)
                 "database/kelivo.db" in entries -> database(ImportedChats.KELIVO, "database/kelivo.db", ::kelivo)
@@ -112,26 +112,11 @@ internal object AppBackups {
                 "metadata.json" in entries && small("metadata.json")["appName"].text == "Cherry Studio" ->
                     throw Unsupported(ImportedChats.CHERRY)
                 "manifest.json" in entries && small("manifest.json")["format"].text == "chatbox-backup" -> chatbox()
-                chatGpt.isNotEmpty() -> return parts(chatGpt)
+                // ChatGPT or Claude. A large export comes in numbered parts.
+                export.isNotEmpty() -> for (name in export) open(name) { ChatHistoryFile.read(it, found, now, checkActive) }
                 else -> throw IllegalArgumentException()
             }
             return found.preview()
-        }
-
-        /** A large ChatGPT export comes in numbered parts. A chat found in an earlier part counts as already here. */
-        private fun parts(names: List<String>): ChatHistoryFile.Preview {
-            val chats = mutableListOf<Conversation>()
-            var duplicates = 0
-            var skipped = 0
-            for (name in names) {
-                val part = open(name) { ChatHistoryFile.read(it, existing + chats, now, checkActive) }
-                chats += part.chats
-                duplicates += part.duplicates
-                skipped += part.skipped
-                limit(chats.size <= 5_000 && chats.sumOf { it.messages.size } <= 50_000 &&
-                    chats.sumOf { chat -> chat.messages.sumOf { it.content.length } } <= 10_000_000)
-            }
-            return ChatHistoryFile.Preview(chats, duplicates, skipped, app = ImportedChats.CHATGPT)
         }
 
         private fun <T> open(name: String, read: (InputStream) -> T): T = zip.getInputStream(entries.getValue(name)).use(read)
