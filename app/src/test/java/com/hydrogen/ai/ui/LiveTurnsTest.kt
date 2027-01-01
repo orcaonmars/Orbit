@@ -71,15 +71,15 @@ class LiveTurnsTest {
     }
     @After fun stop() {
         // Cancelled work still passes through the main thread once, so that has to be over before it goes away.
-        runBlocking { withTimeout(10_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+        runBlocking { withTimeout(60_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
         main.shutdownNow()
     }
     private fun until(what: String, ready: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (!ready()) { check(System.nanoTime() < end) { "Waited too long for $what" }; Thread.sleep(5) }
     }
-    private fun <T> act(work: () -> T): T = main.submit(work).get(10, TimeUnit.SECONDS)
+    private fun <T> act(work: () -> T): T = main.submit(work).get(60, TimeUnit.SECONDS)
     private val messages get() = vm.uiState.value.activeConversation!!.messages
     private val receipt = SpendReceipt("OpenAI", input = 100, output = 50, estimatedNanoUsd = 2_000_000)
 

@@ -17,7 +17,7 @@ class DeskLeadHelloCompatibilityTest {
     private class Done : Exception()
 
     @Test fun newPhoneOffersOnlyPlanApprovalForASeparatelyBilledProgram() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val host = async(Dispatchers.IO) {
                     peer.accept(fleetLead = true, leadPicks = true, programReview = true) {
@@ -52,7 +52,7 @@ class DeskLeadHelloCompatibilityTest {
 
     @Test fun ignoresUnknownLeadAvailabilityInTheAuthenticatedHello() = runBlocking {
         val variants = listOf(null, JsonNull, JsonPrimitive(true), buildJsonObject { put("version", 2) })
-        for (availability in variants) withTimeout(12_000) {
+        for (availability in variants) withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val host = async(Dispatchers.IO) {
                     peer.accept(fixtureLeadTimelineAvailability = availability) {

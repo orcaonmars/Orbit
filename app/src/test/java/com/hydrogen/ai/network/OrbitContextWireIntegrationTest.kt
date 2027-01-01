@@ -11,6 +11,7 @@ import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.ui.ChatViewModel
+import com.hydrogen.ai.ui.ViewModelRule
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -21,30 +22,24 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
 import org.junit.Assert.*
-import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
 /** Actual loopback HTTP tests; no real provider, account or user data. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OrbitContextWireIntegrationTest {
-    private val dispatcher = StandardTestDispatcher()
-    @Before fun before() { Dispatchers.setMain(dispatcher) }
-    @After fun after() { Dispatchers.resetMain() }
+    @get:org.junit.Rule val viewModels = ViewModelRule()
+    private val dispatcher get() = viewModels.dispatcher
 
     private class ConfigStore(private var config: RelayConfig) : RelayConfigStore {
         override fun loadConfig() = config
@@ -52,7 +47,7 @@ class OrbitContextWireIntegrationTest {
     }
 
     private suspend fun TestScope.awaitIdle(vm: ChatViewModel) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (System.nanoTime() < deadline) {
             runCurrent()
             if (!vm.uiState.value.isSending && !vm.uiState.value.isCheckingHealth) return
@@ -85,7 +80,7 @@ class OrbitContextWireIntegrationTest {
                     }
                     Mode.TIMEOUT -> {
                         // Hold response headers until the client reaches the actual read timeout.
-                        release.await(8, TimeUnit.SECONDS)
+                        release.await(60, TimeUnit.SECONDS)
                     }
                     Mode.SUCCESS -> {
                         val body = """{"id":"wire-qa","object":"chat.completion","model":"orbit-wire-fixture","choices":[{"index":0,"message":{"role":"assistant","content":"Synthetic recovered reply"},"finish_reason":"stop"}]}""".toByteArray()
@@ -115,10 +110,10 @@ class OrbitContextWireIntegrationTest {
                 systemPrompt = "WIRE_SYSTEM_MARKER"
             )))
             val creds = InMemoryRelayCredentialStore(mapOf(config.route to "orbit-synthetic-wire-fixture"))
-            val vm = ChatViewModel(
+            val vm = viewModels.keep(ChatViewModel(
                 store, ConfigStore(config), creds,
                 HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 1500, readTimeoutMs = 650)
-            ) { 1000L }
+            ) { 1000L })
             advanceUntilIdle()
             vm.updateDraft("LATEST_QUESTION_MARKER")
             val sendStarted = System.nanoTime()

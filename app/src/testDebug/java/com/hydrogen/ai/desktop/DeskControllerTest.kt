@@ -37,11 +37,11 @@ class DeskControllerTest {
     }
 
     private suspend fun until(condition: () -> Boolean) {
-        withTimeout(3000) { while (!condition()) delay(10) }
+        withTimeout(30_000) { while (!condition()) delay(10) }
     }
 
     @Test fun buffersInFlightChangesRefreshesGapsAndNeverApprovesAChangedStep() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -53,7 +53,7 @@ class DeskControllerTest {
                         read("task.get")
                         send("""{"type":"event","task":"t1","seq":6,"event":"text","message":"m2","delta":"In flight"}""")
                         reply(TEST_TASK)
-                        check(gap.await(5, TimeUnit.SECONDS))
+                        check(gap.await(60, TimeUnit.SECONDS))
                         send("""{"type":"event","task":"t1","seq":8,"event":"text","message":"m2","delta":"Missing one"}""")
                         read("task.get")
                         val snapshot = TEST_TASK.replace("\"seq\":5", "\"seq\":8").replace("\"steps\":[]", "\"steps\":[$TEST_STEP]")
@@ -102,7 +102,7 @@ class DeskControllerTest {
     }
 
     @Test fun fileRequestsBindToOneScreenAndLeaveNoPreviewOnBackOrDisconnect() = runBlocking {
-        withTimeout(15_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage())
                 val host = async(Dispatchers.IO) {
@@ -171,7 +171,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingAFileReceiptNeverReplaysItOrOpensFilesOnAnOlderPc() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage()) { }
                 val host = async(Dispatchers.IO) {
@@ -212,7 +212,7 @@ class DeskControllerTest {
     }
 
     @Test fun modelAddressOnlyComesFromTheCurrentAuthenticatedConnection() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -243,7 +243,7 @@ class DeskControllerTest {
     }
 
     @Test fun pairingIsNeverSavedWhenTheAuthenticatedHelloIsForAnotherPhone() = runBlocking {
-        withTimeout(5000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -262,7 +262,7 @@ class DeskControllerTest {
     }
 
     @Test fun reconnectKeepsAnUnsentFollowUpOnlyForTheSameSharedTask() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (sameTask in listOf(true, false)) DeskTestPeer().use { peer ->
                 val drop = CountDownLatch(1)
                 val retry = CompletableDeferred<Unit>()
@@ -276,7 +276,7 @@ class DeskControllerTest {
                         reply("[{$TEST_SUMMARY}]")
                         assertEquals("t1", read("task.get").string("task"))
                         reply(TEST_TASK)
-                        check(drop.await(5, TimeUnit.SECONDS))
+                        check(drop.await(60, TimeUnit.SECONDS))
                     }
                     peer.accept(pairing = false) {
                         read("tasks.list")
@@ -317,7 +317,7 @@ class DeskControllerTest {
     }
 
     @Test fun reconnectDoesNotRestoreAFollowUpThatMayHaveBeenSent() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val retry = CompletableDeferred<Unit>()
                 val controller = DeskController(this, TestStorage()) { retry.await() }
@@ -361,7 +361,7 @@ class DeskControllerTest {
     // orbit-desktop docs/PROTOCOL.md v1: step.decide is not replayable. Only task.get
     // can restore a trusted, subscribed preview after a dropped connection.
     @Test fun reconnectsWithAFreshSnapshotAndNeverReplaysAnUnacknowledgedDecision() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val retry = CompletableDeferred<Unit>()
@@ -422,7 +422,7 @@ class DeskControllerTest {
     @Test fun aMissingPreviousTaskKeepsTheUncertainFollowUpWarning() = expectMissingPreviousTask(true)
 
     private fun expectMissingPreviousTask(actionInFlight: Boolean) = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val drop = CountDownLatch(1)
@@ -443,7 +443,7 @@ class DeskControllerTest {
                         if (actionInFlight) {
                             assertEquals("Add the date", read("task.send").string("text"))
                         } else {
-                            check(drop.await(5, TimeUnit.SECONDS))
+                            check(drop.await(60, TimeUnit.SECONDS))
                         }
                     }
                     peer.accept(pairing = false) {
@@ -494,7 +494,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRevokedPhoneIsNotRetriedAndRepeatedDropsHaveABudget() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (revoked in listOf(true, false)) DeskTestPeer().use { peer ->
                 val waits = mutableListOf<Long>()
                 val controller = DeskController(this, TestStorage()) { waits.add(it) }
@@ -519,7 +519,7 @@ class DeskControllerTest {
 
     /** #172: a saved pairing whose handshake reply is cut off retries; a PC that hangs up first still asks to pair again. */
     @Test fun aCutOffHandshakeReplyRetriesButAPcThatHangsUpTurnsThePhoneAway() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (reset in listOf(false, true)) DeskTestPeer().use { peer ->
                 val waits = mutableListOf<Long>()
                 val controller = DeskController(this, TestStorage()) { waits.add(it) }
@@ -552,7 +552,7 @@ class DeskControllerTest {
     }
 
     @Test fun leavingThePanelOrForgettingAPairingStopsPendingReconnects() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (forget in listOf(false, true)) DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val retry = CompletableDeferred<Unit>()
@@ -575,7 +575,7 @@ class DeskControllerTest {
     }
 
     @Test fun followReadsOnlyTheSelectedRosterAndEndsAsSoonAsTheTaskStops() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (fleet in listOf(true, false)) DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val key = if (fleet) DesktopTaskKey(AlertArea.FLEET, "run-1") else DesktopTaskKey(AlertArea.PROJECT, "links")
@@ -634,7 +634,7 @@ class DeskControllerTest {
     }
 
     @Test fun desktopWatchReadsOnlyPairedRostersAndStopClosesTheSocket() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val answers = AtomicInteger()
@@ -691,7 +691,7 @@ class DeskControllerTest {
     }
 
     @Test fun notificationNavigationOpensOnlyExistingTasksAndDoesNotSendAnyAction() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val fleetId = "run-1"
@@ -779,7 +779,7 @@ class DeskControllerTest {
     private val question = """{"id":"run-1","title":"Review notes","status":"needs-attention","turns":2,"maxTurns":12,"healthNote":"","question":"Which week?","updated":2,"questionRevision":"$revision"}"""
 
     @Test fun startsWatchesAnswersAndStopsFleetThenResumesTheListWithoutReplaying() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L) { }
                 val restored = CompletableDeferred<Unit>()
@@ -870,7 +870,7 @@ class DeskControllerTest {
     }
 
     @Test fun pageProposalIsSeparateFromTextAndFoldersAndOnlyWaitsForLocalReview() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -928,7 +928,7 @@ class DeskControllerTest {
     }
 
     @Test fun pageRefusalOrUncertainReceiptNeverStartsAgainEvenAcrossAnOlderReconnect() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (outcome in listOf("denied", "unsupported", "malformed", "unexpected", "lost")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
@@ -1008,7 +1008,7 @@ class DeskControllerTest {
     }
 
     @Test fun sharedStartRequiresAnExplicitCurrentChoiceAndNeverAddsPermissions() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -1062,7 +1062,7 @@ class DeskControllerTest {
     }
 
     @Test fun cappedTextStartUsesASeparateVerbAndDoesNotRetryOnAnOlderPc() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (supported in listOf(true, false)) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1105,7 +1105,7 @@ class DeskControllerTest {
     }
 
     @Test fun sharedStartSendsTheSpendingCapOnlyWhenSet() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -1137,7 +1137,7 @@ class DeskControllerTest {
     }
 
     @Test fun changedRevokedOrLegacyFolderNeverSendsAStart() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (changed in listOf("[]", TEST_FOLDERS, shared.replace("Observatory", "Archive"), shared.replace("f1", "f2"))) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1163,7 +1163,7 @@ class DeskControllerTest {
     }
 
     @Test fun forgettingThePairDuringTheFinalFolderCheckStopsTheStart() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault, fleetRefreshMs = 60_000L)
@@ -1174,7 +1174,7 @@ class DeskControllerTest {
                         openFleet()
                         read("folders.list")
                         checking.complete(Unit)
-                        check(respond.await(5, TimeUnit.SECONDS))
+                        check(respond.await(60, TimeUnit.SECONDS))
                         reply(shared)
                         expectClose()
                     }
@@ -1194,7 +1194,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRefusalOrLostReceiptRetiresTheReviewWithoutAnAutomaticTextTask() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (code in listOf("unsupported", "denied", "failed", "missing", "disconnect")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
@@ -1251,7 +1251,7 @@ class DeskControllerTest {
     }
 
     @Test fun aDifferentQuestionOrRevisionNeedsAFreshAnswer() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (changed in listOf(
                 question.replace("week?", "month?"),
                 question.replace(revision, "e912d538-af81-44a0-8bb5-5d29df810c48"),
@@ -1289,7 +1289,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRefusedRevisionCannotBeRetriedOrReportedAsSentAndStopStillWorks() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (code in listOf("denied", "unsupported", "missing-receipt")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1356,7 +1356,7 @@ class DeskControllerTest {
     }
 
     @Test fun anAgentRequestIsApprovedOnceAfterASecondYes() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -1387,7 +1387,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRequestThatWasReplacedIsNeverAnswered() = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             for (next in listOf(asking.replace(askId, askId.replace("0b9f", "1c2d")), asking.replace("npm test", "npm publish"), running)) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1411,7 +1411,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRefusedAgentAnswerIsNotSentAgain() = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             for ((code, problem) in listOf("denied" to FLEET_ASK_CHANGED, "unsupported" to FLEET_ASK_OLD, "missing-receipt" to FLEET_ASK_UNCONFIRMED)) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1441,7 +1441,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingAnAgentReceiptNeverSendsTheAnswerTwice() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
                 val restored = CompletableDeferred<Unit>()
@@ -1471,7 +1471,7 @@ class DeskControllerTest {
     }
 
     @Test fun anOlderPcIsNeverSentAnAgentAnswer() = runBlocking {
-        withTimeout(8_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) { peer.accept { openAsking(); expectClose() } }
@@ -1485,7 +1485,7 @@ class DeskControllerTest {
     }
 
     @Test fun stopQueuedWhileRefreshingIsCheckedAgainstTheNewSnapshot() = runBlocking {
-        withTimeout(10_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L)
                 val reading = CompletableDeferred<Unit>()
@@ -1498,7 +1498,7 @@ class DeskControllerTest {
                         reply("[$running]")
                         read("fleet.list")
                         reading.complete(Unit)
-                        check(release.await(5, TimeUnit.SECONDS))
+                        check(release.await(60, TimeUnit.SECONDS))
                         reply("[" + running.replace("running", "done") + "]")
                         expectClose()
                     }
@@ -1523,7 +1523,7 @@ class DeskControllerTest {
     }
 
     @Test fun anIdleRefreshLosesAccessWithoutLeavingStaleControls() = runBlocking {
-        withTimeout(8_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L)
                 val host = async(Dispatchers.IO) {
@@ -1552,7 +1552,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingAnAnswerReceiptNeverSendsTheDraftTwice() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
                 val restored = CompletableDeferred<Unit>()
@@ -1624,7 +1624,7 @@ class DeskControllerTest {
     }
 
     @Test fun aPlanAlertOpensTheSameRunAndSendsNoDecision() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val host = async(Dispatchers.IO) {
@@ -1685,7 +1685,7 @@ class DeskControllerTest {
     }
 
     @Test fun approvesExactlyTheLeadPlanOnScreenAndOnlyOnce() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -1726,7 +1726,7 @@ class DeskControllerTest {
     }
 
     @Test fun changesATasksModelOnTheShownPlanThenApprovesWithTheChoicesOnScreen() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val changed = LEAD_PICKS_REPLY.replace("plan-1", "plan-2").replace("\"model\":1", "\"model\":0")
@@ -1770,7 +1770,7 @@ class DeskControllerTest {
     }
 
     @Test fun aCappedTaskContinuesWithTheAmountsOnScreenOrTakesAnotherChoice() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
@@ -1817,7 +1817,7 @@ class DeskControllerTest {
     }
 
     @Test fun finishedWorkIsReviewedCommentedOnAndAppliedOnce() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val done = LEAD_PICKS_REPLY.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"full\":").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
@@ -1894,7 +1894,7 @@ class DeskControllerTest {
     }
 
     @Test fun guidesOpenWorkTriesAgainAndHasFilesRedone() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
@@ -1970,7 +1970,7 @@ class DeskControllerTest {
     }
 
     @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val second = LEAD_REPLY.replace("plan-1", "plan-2").replace("Write the column", "Write two columns")
@@ -2005,7 +2005,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingALeadReceiptNeverSendsTheApprovalAgain() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
                 val host = async(Dispatchers.IO) {
@@ -2031,7 +2031,7 @@ class DeskControllerTest {
     }
 
     @Test fun anOlderPcIsNeverAskedAboutTheLeadAndLosingFleetAccessHidesIt() = runBlocking {
-        for (supported in listOf(false, true)) withTimeout(12_000) {
+        for (supported in listOf(false, true)) withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {

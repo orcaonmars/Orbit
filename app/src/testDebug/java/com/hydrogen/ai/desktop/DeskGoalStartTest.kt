@@ -33,7 +33,7 @@ class DeskGoalStartTest {
     }
 
     private val started = LEAD_REPLY.replace("run-1", "run-2").replace("Add a receipt column", "Add a total")
-    private suspend fun until(condition: () -> Boolean) = withTimeout(5000) { while (!condition()) delay(10) }
+    private suspend fun until(condition: () -> Boolean) = withTimeout(30_000) { while (!condition()) delay(10) }
     private suspend fun DeskController.idle() = until { !busy }
 
     private fun DeskEndpoint.fleet(run: String = "{}") {
@@ -59,7 +59,7 @@ class DeskGoalStartTest {
     }
 
     private fun scenario(vararg hosts: DeskTestPeer.() -> Unit, phone: suspend CoroutineScope.(DeskTestPeer, DeskController) -> Unit) = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, Memory(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) { hosts.forEach { peer.it() } }

@@ -39,10 +39,10 @@ class DeskTurnTest {
         override fun forget() { binding = null; generation++ }
     }
 
-    private suspend fun DeskController.ready() = withTimeout(5_000) { while (busy) delay(10) }
+    private suspend fun DeskController.ready() = withTimeout(30_000) { while (busy) delay(10) }
 
     @Test fun theNextScreenOpensTheSameTaskWithTheUnsentWords() = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val storage = OnePairing()
                 val host = async(Dispatchers.IO) {

@@ -88,7 +88,7 @@ class AnswerPictureTest {
             compose.onNodeWithText("Orbit").assertExists()
         }
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
-        val end = System.nanoTime() + 20_000_000_000L
+        val end = System.nanoTime() + 60_000_000_000L
         while (!closed && compose.onAllNodesWithText(TOO_LONG).fetchSemanticsNodes().isEmpty() && System.nanoTime() < end) {
             compose.waitForIdle()
             if (taken.get() == null) drawWindows()

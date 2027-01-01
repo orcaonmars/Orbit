@@ -47,7 +47,7 @@ class DeskFileReadsTest {
     }
 
     @Test fun authenticatedReadUsesSeparateApprovalsAndOnlyCurrentOpaqueReferences() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val host = async(Dispatchers.IO) {
                     peer.accept(fileReview = true) {

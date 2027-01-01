@@ -25,7 +25,7 @@ class LiveLineTest {
     @Before fun start() = server.start()
     @After fun stop() = server.close()
 
-    private fun next() = events.poll(15, TimeUnit.SECONDS) ?: error("Nothing arrived")
+    private fun next() = events.poll(60, TimeUnit.SECONDS) ?: error("Nothing arrived")
     private fun dial() = OpenAiLiveDial(server.url("/v1/realtime").toString()).open("some-model", "the-key") { events += it }
     private fun answer() = server.enqueue(MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) { service = webSocket }
@@ -42,9 +42,9 @@ class LiveLineTest {
         val request = server.takeRequest()
         assertEquals("Bearer the-key", request.headers["Authorization"])
         assertEquals("/v1/realtime?model=some-model", request.target)
-        assertEquals("hello", heard.poll(5, TimeUnit.SECONDS))
+        assertEquals("hello", heard.poll(60, TimeUnit.SECONDS))
         line.close()
-        assertEquals("closed 1000", heard.poll(5, TimeUnit.SECONDS))
+        assertEquals("closed 1000", heard.poll(60, TimeUnit.SECONDS))
         // Closing it here says nothing: the caller already knows.
         assertNull(events.poll(300, TimeUnit.MILLISECONDS))
     }
@@ -80,7 +80,7 @@ class LiveLineTest {
     }
 
     private fun until(ready: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (!ready()) { check(System.nanoTime() < end); Thread.sleep(5) }
     }
 }

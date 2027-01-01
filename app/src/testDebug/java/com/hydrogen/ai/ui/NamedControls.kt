@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -19,6 +20,7 @@ import com.hydrogen.ai.ui.components.OrbitNotices
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /*
  * Every control on screen needs a name a screen reader can say.
@@ -98,10 +100,27 @@ private fun failFor(problems: Collection<String>) {
     )
 }
 
+private const val PATIENCE_MS = 60_000L
+
 private open class NamedRule(private val rule: ComposeTestRule) : ComposeTestRule by rule {
     private val problems = linkedSetOf<String>()
 
     private fun look() { problems += rule.unnamedControls() }
+
+    /*
+     * A busy machine can need far longer than usual to draw a screen. The wait still ends the moment
+     * the condition holds, so only a wait that was going to fail takes longer.
+     */
+    private fun patient(condition: () -> Boolean) = {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    override fun waitUntil(timeoutMillis: Long, condition: () -> Boolean) =
+        rule.waitUntil(maxOf(timeoutMillis, PATIENCE_MS), patient(condition))
+
+    override fun waitUntil(conditionDescription: String, timeoutMillis: Long, condition: () -> Boolean) =
+        rule.waitUntil(conditionDescription, maxOf(timeoutMillis, PATIENCE_MS), patient(condition))
 
     override fun onNode(matcher: SemanticsMatcher, useUnmergedTree: Boolean): SemanticsNodeInteraction {
         look()

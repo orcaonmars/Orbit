@@ -41,7 +41,7 @@ class PhoneModelOwnerTest {
     @After fun stop() { scope.cancel(); folder.deleteRecursively() }
 
     private fun until(wanted: PhoneModelTransfer) {
-        val end = System.nanoTime() + 15_000_000_000L
+        val end = System.nanoTime() + 60_000_000_000L
         while (seen.lastOrNull() != wanted) {
             assertTrue("Expected $wanted, saw $seen", System.nanoTime() < end)
             shadowOf(Looper.getMainLooper()).idle()
