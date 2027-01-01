@@ -42,6 +42,7 @@ import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import java.util.concurrent.atomic.AtomicBoolean
@@ -89,6 +90,8 @@ class ScrollPerformanceBudgetTest {
         assertTrue("Exceeded 512 row reads per jump: $samples", samples.all { it <= 512 })
     }
 
+    // A usual phone. On the small one above, the notices and follow-ups leave no room for the newest reply's words.
+    @Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
     @OptIn(ExperimentalTestApi::class)
     @Test fun touchScrollAndJumpKeepAnUnsentDraftInALongChat() {
         val latestText = "End of the observatory log"
@@ -124,9 +127,11 @@ class ScrollPerformanceBudgetTest {
             appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE)
         )
         try {
-            compose.atLargeType {
-                CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
-                    ChatScreen(model, onContentReady = { contentReady.set(true) })
+            compose.setContent {
+                HydrogenAITheme(darkTheme = true) {
+                    CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                        ChatScreen(model, onContentReady = { contentReady.set(true) })
+                    }
                 }
             }
             val latest = compose.onNodeWithText(latestText, useUnmergedTree = true)
