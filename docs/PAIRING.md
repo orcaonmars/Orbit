@@ -79,8 +79,10 @@ This needs an Orbit Desktop version with the Fleet lead.
 
 With an Orbit Desktop version that lets your phone answer its settings agent, a waiting change appears above your projects
 and Fleet tasks. Choose **Review the change** to see each setting now and after, then **Approve** or **Decline**. A high-risk
-change needs a second yes. If the phone can’t show a change in full, or it turns on Full autonomy, approve it on the PC.
-That includes automatic switching between providers and the most it may cost per day. **Stays** marks a setting that doesn’t change but matters for the rest.
+change needs a second yes. If the phone can’t show a change in full, or only the PC may allow it, approve it on the PC. That is so for
+Full autonomy, phone access, more apps for Drive and fewer blocked commands.
+You can also answer changes to automatic switching between providers and the most it may cost per day, fonts, shortcuts, what models
+know about you, and your lists of apps and blocked commands. **Stays** marks a setting that doesn’t change but matters for the rest.
 You can only ask for a change, or edit one, on the PC. Tap refresh on **Projects** to look for a new one.
 
 ## Work on a shared project

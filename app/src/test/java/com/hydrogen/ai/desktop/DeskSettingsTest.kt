@@ -51,6 +51,25 @@ class DeskSettingsTest {
         assertTrue(one("relayAuto", "true", "true").forPc)
     }
 
+    @Test fun readsTextsListsAndNumbersOfThePc() {
+        assertEquals(DeskSettingChange(DeskSetting.Assistant, DeskSettingValue.Choice(R.string.pc_setting_none), DeskSettingValue.Words("Guide")), one("assistant", "null", "\"Guide\"").changes.single())
+        assertEquals(DeskSettingValue.Choice(R.string.pc_setting_chinese), one("language", "\"system\"", "\"zh-CN\"").changes.single().after)
+        assertEquals(DeskSettingValue.Pixels(300), one("sidebarWidth", "280", "300").changes.single().after)
+        assertEquals(DeskSettingValue.Names(listOf("Outlook")), one("driveNever", "[]", "[\"Outlook\"]").changes.single().after)
+        for (bad in listOf("null", "\"Word\"", "[1]", "[\"\"]", "[\"Word\\nExcel\"]", "[\"Wo\u202erd\"]")) assertFalse(bad, one("driveNever", "[]", bad).reviewable)
+        for ((setting, value) in listOf("tasksAtOnce" to "0", "tasksAtOnce" to "1.5", "sidebarWidth" to "0", "ownName" to "null")) assertFalse(setting, one(setting, "1", value).reviewable)
+    }
+
+    @Test fun onlyThePcLetsDriveOrTasksDoMore() {
+        val word = "[\"Word\"]"
+        val both = "[\"Word\",\"Excel\"]"
+        for ((setting, before, after) in listOf(Triple("driveOnly", word, "[]"), Triple("driveOnly", word, both), Triple("driveNever", both, word), Triple("blockedCommands", word, "[]")))
+            assertTrue(setting, one(setting, before, after).let { it.reviewable && it.forPc })
+        for ((setting, before, after) in listOf(Triple("driveOnly", "[]", word), Triple("driveOnly", both, word), Triple("driveNever", word, both), Triple("blockedCommands", "[]", word)))
+            assertFalse(setting, one(setting, before, after).forPc)
+        for (setting in listOf("phoneAccess", "phonePort", "phoneSettings")) assertFalse(setting, one(setting, "false", "true").reviewable)
+    }
+
     @Test fun fullAutonomyIsOnlyTurnedOnOnThePc() {
         assertTrue(one("fullAutonomy", "false", "true").forPc)
         assertFalse(one("fullAutonomy", "true", "false").forPc)
