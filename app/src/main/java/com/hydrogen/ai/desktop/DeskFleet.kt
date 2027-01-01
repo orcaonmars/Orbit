@@ -440,7 +440,7 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
                     controller.answerFleet(item, answer) {
                         clear()
                         sentTo = item.id
-                        sentNote = "Answer sent to your PC."
+                        sentNote = uiResources.getString(R.string.desk_answer_sent)
                     }
                 }
             }
@@ -459,7 +459,7 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
                             guidance = ""
                             steering = null
                             sentTo = item.id
-                            sentNote = "Guidance sent. The task reads it on its next turn."
+                            sentNote = uiResources.getString(R.string.desk_guidance_sent)
                         }
                     }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_send)) }
                 }

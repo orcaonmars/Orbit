@@ -809,7 +809,7 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = project.instructions.ifBlank { "None yet. Tap to say how Orbit should help in this project." },
+                text = project.instructions.ifBlank { uiResources.getString(R.string.project_no_instructions) },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (project.instructions.isBlank()) {
                     MaterialTheme.colorScheme.onSurfaceVariant

@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.components.OrbitTextField
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -55,6 +56,8 @@ fun PersonaEditorDialog(
     var starters by remember(editing) {
         mutableStateOf(List(PersonaShareCodec.MAX_STARTERS) { initial.starterPrompts.getOrElse(it) { "" } })
     }
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     var error by remember(editing) { mutableStateOf<String?>(null) }
     val sentence = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 
@@ -140,7 +143,7 @@ fun PersonaEditorDialog(
             )
         }
         (error ?: saveError)?.let {
-            OrbitProblem(it)
+            OrbitProblem(copy.message(it))
         }
         if (onImportInstead != null) {
             TextButton(onClick = onImportInstead, enabled = !saving) { Text(uiResources.getString(R.string.ui_have_a_code_import_an_assistant)) }

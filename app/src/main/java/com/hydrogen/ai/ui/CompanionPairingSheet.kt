@@ -4,6 +4,7 @@ import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -97,6 +98,8 @@ fun CompanionPairingSheet(
     var submitted by remember(savedLink, editing, baseUrl, pairingId, pairingCode) { mutableStateOf(false) }
     val pairingBusy = companionState.isCheckingHealth || companionState.isPairing || companionState.isRevoking
     val busy = pairingBusy || companionState.isWorkBusy
+    val context = LocalContext.current
+    val addressCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     val baseUrlError = CompanionPairingSheetHelper.validateBaseUrl(baseUrl)
 
     LaunchedEffect(Unit) {
@@ -157,7 +160,7 @@ fun CompanionPairingSheet(
                     label = uiResources.getString(R.string.ui_pc_address),
                     placeholder = CompanionDefaults.defaultUrl(),
                     isError = baseUrlError != null,
-                    supportingText = baseUrlError,
+                    supportingText = baseUrlError?.let(addressCopy::message),
                     singleLine = true,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
