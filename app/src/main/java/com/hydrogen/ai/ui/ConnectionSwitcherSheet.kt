@@ -300,7 +300,12 @@ fun ConnectionSwitcherSheet(
         val name = displayName(target)
         DeleteDialog(
             title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_model) else uiResources.getString(R.string.ui_delete, name),
-            body = deleteModelText(uiResources, name, inUse, replacement?.let(::displayName)),
+            // The key goes with the last model that uses it, and the text says so.
+            body = if ((!inUse || replacement != null) && takesKeyAlong(target, connections)) {
+                val server = serverOf[target.key] ?: SavedConnections.serverLabel(target)
+                deleteProviderText(uiResources, providerName(server, isLocalConnection(target), multipleLocalServers, uiResources),
+                    1, inUse, replacement?.let(::displayName))
+            } else deleteModelText(uiResources, name, inUse, replacement?.let(::displayName)),
             canDelete = !inUse || replacement != null,
             onConfirm = {
                 deletingModel = null

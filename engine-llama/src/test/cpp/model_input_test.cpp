@@ -1,4 +1,5 @@
 #include "../../main/cpp/model_input.h"
+#include "../../main/cpp/prompt_cache.h"
 #include <cassert>
 #include <cstdlib>
 #include <fcntl.h>
@@ -12,7 +13,29 @@ static void refused(int fd) {
     std::abort();
 }
 
+static void onlyTheRepeatedStartIsKept() {
+    using Tokens = std::vector<int>;
+    const Tokens held{1, 2, 3, 4};
+    assert(orbit::heldStart(Tokens{}, Tokens{1, 2}) == 0);
+    assert(orbit::heldStart(held, Tokens{}) == 0);
+    assert(orbit::heldStart(held, Tokens{1, 2, 3, 4, 5, 6}) == 4);
+    assert(orbit::heldStart(held, Tokens{1, 2, 9, 4, 5}) == 2);
+    assert(orbit::heldStart(held, Tokens{9, 2, 3, 4, 5}) == 0);
+    // The same question again still has to read its last token.
+    assert(orbit::heldStart(held, held) == 3);
+    assert(orbit::heldStart(held, Tokens{1, 2}) == 1);
+    assert(orbit::heldStart(held, Tokens{1}) == 0);
+}
+
+static void twoCoresStayFree() {
+    assert(orbit::engineThreads(0) == 2 && orbit::engineThreads(1) == 2 && orbit::engineThreads(4) == 2);
+    assert(orbit::engineThreads(5) == 3 && orbit::engineThreads(6) == 4 && orbit::engineThreads(8) == 4);
+    assert(orbit::engineThreads(4000000000u) == 4);
+}
+
 int main() {
+    onlyTheRepeatedStartIsKept();
+    twoCoresStayFree();
     char name[] = "/tmp/orbit-model-input-XXXXXX";
     const int writable = mkstemp(name);
     assert(writable >= 0);

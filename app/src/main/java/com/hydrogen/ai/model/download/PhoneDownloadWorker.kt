@@ -51,6 +51,8 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             cancelNotice(applicationContext, id)
         }
         val wifi = inputData.getBoolean("wifi", preferWifi(ref.size))
+        val part = File(directory, "${ref.sha256}.part")
+        val before = part.length()
         return try {
             val connectivity = applicationContext.getSystemService(ConnectivityManager::class.java)
             val network = connectivity?.activeNetwork ?: return retry(ref, PhoneDownloadReason.WAITING_NETWORK)
@@ -75,7 +77,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             Result.success(Data.Builder().putString("sha256", ref.sha256).build())
         } catch (_: NotEnoughDisk) { failed(PhoneDownloadReason.STORAGE) }
         catch (_: InvalidTransfer) { failed(PhoneDownloadReason.VERIFICATION) }
-        catch (_: IOException) { if (runAttemptCount < 4) retry(ref, PhoneDownloadReason.RETRY_CONNECTION)
+        catch (_: IOException) { if (runAttemptCount < 4 || part.length() > before) retry(ref, PhoneDownloadReason.RETRY_CONNECTION)
             else failed(PhoneDownloadReason.CONNECTION) }
         catch (_: SecurityException) { failed(PhoneDownloadReason.ACCESS) }
         catch (_: IllegalArgumentException) { failed(PhoneDownloadReason.ACCESS) }

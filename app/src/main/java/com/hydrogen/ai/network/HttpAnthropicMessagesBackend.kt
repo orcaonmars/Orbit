@@ -39,7 +39,8 @@ import kotlinx.serialization.json.put
 class HttpAnthropicMessagesBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
-    private val readTimeoutMs: Int = 120_000
+    private val readTimeoutMs: Int = 120_000,
+    private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : ChatBackend {
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
@@ -497,7 +498,7 @@ class HttpAnthropicMessagesBackend(
     }
 
     private fun open(url: String, method: String, key: String, baseUrl: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+        connect(URL(url)).apply {
                 instanceFollowRedirects = false
             requestMethod = method
             connectTimeout = connectTimeoutMs

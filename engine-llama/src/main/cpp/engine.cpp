@@ -3,14 +3,18 @@
 #include "metadata_text.h"
 #include "model_input.h"
 #include "generation_timing.h"
+#include "prompt_cache.h"
+#include "reply_sampler.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -19,6 +23,9 @@ std::once_flag init;
 std::atomic<bool> cancelled{false};
 std::unique_ptr<llama_model, decltype(&llama_model_free)> model(nullptr, llama_model_free);
 std::unique_ptr<llama_context, decltype(&llama_free)> ctx(nullptr, llama_free);
+// The tokens the context has read, in order. Empty whenever that is not certain.
+std::vector<llama_token> held;
+std::atomic<int> lastReused{0};
 constexpr int maxText = orbit::maxText;
 void need(bool ok, const char *code) { if (!ok) throw Err(code); }
 void check() { need(!cancelled.load(), "cancelled"); }
@@ -53,7 +60,7 @@ void decode(llama_token *tokens,int n) {
 }
 extern "C" JNIEXPORT void JNICALL JNI_FN(resetCancel)(JNIEnv*,jclass){cancelled=false;}
 extern "C" JNIEXPORT void JNICALL JNI_FN(cancel)(JNIEnv*,jclass){cancelled=true;}
-extern "C" JNIEXPORT void JNICALL JNI_FN(unload)(JNIEnv*,jclass){ctx.reset();model.reset();}
+extern "C" JNIEXPORT void JNICALL JNI_FN(unload)(JNIEnv*,jclass){held.clear();ctx.reset();model.reset();}
 extern "C" JNIEXPORT void JNICALL JNI_FN(load)(JNIEnv* e,jclass,jint descriptor,jint context) {
     try {
         need(context>=64 && context<=4096,"invalid_context"); auto file=orbit::modelInput(descriptor);
@@ -62,12 +69,12 @@ extern "C" JNIEXPORT void JNICALL JNI_FN(load)(JNIEnv* e,jclass,jint descriptor,
             llama_log_set([](ggml_log_level,const char*,void*){},nullptr);
             ggml_log_set([](ggml_log_level,const char*,void*){},nullptr);
             llama_backend_init();
-        });ctx.reset();model.reset();check();
+        });held.clear();ctx.reset();model.reset();check();
         auto mp=llama_model_default_params();mp.n_gpu_layers=0;
         mp.progress_callback=[](float,void*){return !cancelled.load();};
         model.reset(llama_model_load_from_file_ptr(file.get(),mp));check();need(model!=nullptr,"load_failed");
         auto cp=llama_context_default_params();cp.n_ctx=context;cp.n_batch=128;cp.n_ubatch=128;
-        cp.n_threads=4;cp.n_threads_batch=4;cp.abort_callback=[](void*){return cancelled.load();};
+        cp.n_threads=cp.n_threads_batch=orbit::engineThreads(std::thread::hardware_concurrency());cp.abort_callback=[](void*){return cancelled.load();};
         ctx.reset(llama_init_from_model(model.get(),cp));if(!ctx){model.reset();throw Err("load_failed");}
     } TRAP()
 }
@@ -96,10 +103,16 @@ extern "C" JNIEXPORT jbyteArray JNICALL JNI_FN(render)(JNIEnv* e,jclass,jobjectA
 extern "C" JNIEXPORT jlong JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray prompt,jint limit,jobject sink){
     try{need(ctx!=nullptr,"not_loaded");need(limit>0 && limit<=4096,"invalid");
         auto t=tokenize(read(e,prompt));int space=static_cast<int>(llama_n_ctx(ctx.get()))-static_cast<int>(t.size());need(space>0,"context_full");
-        llama_memory_clear(llama_get_memory(ctx.get()),true);
-        for(size_t i=0;i<t.size();i+=128) decode(t.data()+i,std::min<size_t>(128,t.size()-i));
-        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
-        need(sampler!=nullptr,"memory");auto cls=e->GetObjectClass(sink);auto emit=e->GetMethodID(cls,"chunk","([B)V");need(emit!=nullptr,"invalid");
+        // The next question repeats the chat so far, which the context has mostly read already.
+        auto *memory=llama_get_memory(ctx.get());size_t reused=orbit::heldStart(held,t);
+        // A reply that fails or is stopped leaves this empty, so the one after it starts over.
+        held.clear();
+        // Some models can't forget only the end of what they read.
+        if(reused==0 || !llama_memory_seq_rm(memory,0,reused,-1)){llama_memory_clear(memory,true);reused=0;}
+        lastReused=static_cast<int>(reused);
+        for(size_t i=reused;i<t.size();i+=128) decode(t.data()+i,std::min<size_t>(128,t.size()-i));
+        auto sampler=orbit::replySampler(llama_vocab_n_tokens(llama_model_get_vocab(model.get())),std::random_device{}());
+        auto cls=e->GetObjectClass(sink);auto emit=e->GetMethodID(cls,"chunk","([B)V");need(emit!=nullptr,"invalid");
         const auto *v=llama_model_get_vocab(model.get());
         // Finish any queued prompt computation before starting the output interval.
         llama_synchronize(ctx.get());
@@ -118,14 +131,15 @@ extern "C" JNIEXPORT jlong JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray 
                 if(e->ExceptionCheck())return 0;
                 timing.afterChunk();
             }
-            if(i+1<std::min<int>(limit,space))decode(&token,1);
+            if(i+1<std::min<int>(limit,space)){decode(&token,1);t.push_back(token);}
         }
+        held=std::move(t);
         return timing.finishNanos();
     }TRAP(0)
 }
 extern "C" JNIEXPORT jlongArray JNICALL JNI_FN(bench)(JNIEnv* e,jclass){
     try{need(ctx!=nullptr,"not_loaded");auto t=tokenize("Hello");auto token=t.back();
-        using Clock=std::chrono::steady_clock;auto start=Clock::now();int n=0;
+        held.clear();using Clock=std::chrono::steady_clock;auto start=Clock::now();int n=0;
         do {if(n%std::max(1u,llama_n_ctx(ctx.get())-1)==0)llama_memory_clear(llama_get_memory(ctx.get()),true);
             decode(&token,1);llama_synchronize(ctx.get());++n;
         }while(Clock::now()-start<std::chrono::seconds(10));
@@ -133,3 +147,8 @@ extern "C" JNIEXPORT jlongArray JNICALL JNI_FN(bench)(JNIEnv* e,jclass){
         auto result=e->NewLongArray(2);need(result!=nullptr,"memory");e->SetLongArrayRegion(result,0,2,sample);return result;
     }TRAP(nullptr)
 }
+// The two below are only read by the device tests.
+extern "C" JNIEXPORT jbyteArray JNICALL JNI_FN(samplers)(JNIEnv* e,jclass){
+    try{return bytes(e,orbit::describe(orbit::replySampler(4,1).get()));}TRAP(nullptr)
+}
+extern "C" JNIEXPORT jint JNICALL JNI_FN(reused)(JNIEnv*,jclass){return lastReused;}

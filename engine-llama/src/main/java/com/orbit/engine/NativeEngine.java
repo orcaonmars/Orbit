@@ -13,4 +13,7 @@ final class NativeEngine {
     static native byte[] metadata(boolean template);
     static native byte[] render(byte[][] roles, byte[][] contents, byte[] fallback);
     static native int count(byte[] prompt);
+    /** For the device tests: the parts that pick each word, and how much of the last prompt was already read. */
+    static native byte[] samplers();
+    static native int reused();
 }

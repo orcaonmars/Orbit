@@ -31,6 +31,8 @@ final class EngineDeviceChecks {
         result.putInt("uid", Process.myUid());
         result.putBoolean("privatePreferences", readable(new File(root,"shared_prefs/orbit-engine-boundary.fixture")));
         result.putBoolean("privateChat", readable(new File(root,"files/hydrogen_chats/.engine-boundary.fixture")));
+        result.putString("samplers", new String(NativeEngine.samplers(), java.nio.charset.StandardCharsets.UTF_8));
+        result.putInt("reused", NativeEngine.reused());
         Message reply = Message.obtain(null, EngineWire.OK, message.arg1, 0);
         reply.setData(result);
         try { message.replyTo.send(reply); } catch (RemoteException disconnected) { /* Test disconnected. */ }
