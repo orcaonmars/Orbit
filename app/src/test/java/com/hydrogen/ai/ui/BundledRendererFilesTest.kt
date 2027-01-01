@@ -25,7 +25,7 @@ class BundledRendererFilesTest {
         assertTrue(File(assets, "diagram/mermaid.min.js").readText().contains("Third-party notices for mermaid"))
         for ((name, sum) in mapOf(
             "mermaid.min.js" to "be71bdc13d30dc23c11479d3bbed7b94ded88b5ecd84b4c6e11ccc8a17006f7d",
-            "chart.js" to "a631d8f5a6e1c36e2e2032bddd6f03a522b98c7c62a1c0189f16100dfb994c91"
+            "chart.js" to "8f59db7f4ad83836d4475a97a95928fbf3a462cc6f4fa9c9f7c775c06d845952"
         )) {
             assertEquals(name, sum, sha256(File(assets, "diagram/$name")))
             assertTrue(name, source.contains(sum))
@@ -40,9 +40,9 @@ class BundledRendererFilesTest {
         val folder = File(assets, "visual")
         val source = File(folder, "SOURCE.txt").readText()
         for ((name, sum) in mapOf(
-            "chart.js" to "25a30833765dbf96f1d805ce9d6c23fc2d0f3fa2d209b0985e9053816e37eac7",
-            "three.js" to "fbd3da371e934eddeac136d6cfafe8773ad50b7ac9a9cc4f38f523cc10741cc9",
-            "katex.js" to "260c569770744afe4d167907f79621516a6f70d339880b4ba533e365780f49dd"
+            "chart.js" to "c27e1d341e43e0f0792b109c151bb8646d53498b7c656076848445ebf84687aa",
+            "three.js" to "65fa7e39c1856c965380c6a97c6cad2ad36c8fef1ba4b42213637047639f3450",
+            "katex.js" to "a9add3afe61dc8d7e69c0910a8adfd617fdc2fca8c0454a0e6696216b041fa6f"
         )) {
             assertEquals(name, sum, sha256(File(folder, name)))
             assertTrue(name, source.contains(sum))
@@ -56,17 +56,17 @@ class BundledRendererFilesTest {
         assertTrue(frame.contains("if (!event.error && String(event.message).startsWith('ResizeObserver loop')) return;"))
         assertEquals(setOf("SOURCE.txt", "chart.js", "three.js", "katex.js", "frame.js"), folder.list()!!.toSet())
         val notices = File(assets, "licenses/visuals.txt").readText()
-        for (name in listOf("chart.js 4.6.3", "three 0.187.0", "katex 0.19.1", "@kurkle/color 0.6.6")) assertTrue(name, notices.contains("$name (MIT)"))
+        for (name in listOf("chart.js 4.6.4", "three 0.188.0", "katex 0.19.2", "@kurkle/color 0.6.6")) assertTrue(name, notices.contains("$name (MIT)"))
     }
 
     @Test fun theWordScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "86697c6885bf57bf6677bb7a1ac9c9107ee1df9c0a159f839f59d1fd75d52a92"
+        val sum = "bff4fd7cd0f390459523bfea1826590c19bca35183065c01ea86ea02b8353a72"
         assertEquals(sum, sha256(File(folder, "word.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         assertEquals(setOf("SOURCE.txt", "page.html", "word.js", "office.html", "office.js"), folder.list()!!.toSet())
         val notices = File(assets, "licenses/word.txt").readText()
-        for (name in listOf("docx 9.17.0", "fflate 0.8.4", "nanoid 6.0.2")) assertTrue(name, notices.contains("$name (MIT)"))
+        for (name in listOf("docx 9.21.0", "fflate 0.8.4", "nanoid 6.0.2")) assertTrue(name, notices.contains("$name (MIT)"))
         val policy = File(folder, "page.html").readText().substringAfter("Content-Security-Policy\" content=\"").substringBefore('"')
         assertEquals("default-src 'none'; script-src https://orbit-document.invalid/word.js; base-uri 'none'; form-action 'none'; " +
             "require-trusted-types-for 'script'", policy)
@@ -80,7 +80,7 @@ class BundledRendererFilesTest {
 
     @Test fun theOfficeScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "3f12947bc105065f0f9ed93ac3bdd09eeaaf1ef7750872ef711b4249015f4799"
+        val sum = "3be3f6175fbd7f3956a26ad8ef85a49a4b4f4c5cae352916c4a8a27565ac0df4"
         assertEquals(sum, sha256(File(folder, "office.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         val notices = File(assets, "licenses/office.txt").readText()
