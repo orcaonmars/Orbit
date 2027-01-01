@@ -348,8 +348,9 @@ internal object SseStreamReader {
             val assembled = if (!terminal || isTruncated || isFiltered) emptyList() else
                 pendingTools.mapNotNull { (index, pending) ->
                     val name = pending.name.toString()
-                    val arguments = pending.arguments.toString()
-                    // Never surface a half-assembled request or fabricate missing arguments.
+                    // The request is complete here, so no arguments at all means "none". Some servers write that as an empty text.
+                    val arguments = pending.arguments.toString().ifBlank { "{}" }
+                    // Never surface a half-assembled request.
                     val valid = runCatching { Json.parseToJsonElement(arguments) is JsonObject }.getOrDefault(false)
                     if (name.isBlank() || !valid) null
                     else ToolCallRecord(pending.id ?: "call_stream_$index", name, arguments, chatSignatures = pending.signatures)
