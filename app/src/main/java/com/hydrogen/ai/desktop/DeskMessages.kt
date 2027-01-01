@@ -32,7 +32,9 @@ internal data class DeskInfo(
     /** The PC takes guidance for a lead run that is under way, and tries unfinished work again. */
     val fleetLeadSteer: Boolean = false,
     /** The PC can redo finished files that the owner's branch changed too. */
-    val fleetLeadUpdate: Boolean = false
+    val fleetLeadUpdate: Boolean = false,
+    /** The PC can lend its models. The owner still has to turn it on there. */
+    val pcModels: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -183,6 +185,7 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
         fileReview = get("fileReview") == JsonPrimitive(true),
         chatSync = get("chatSync") == JsonPrimitive(true),
+        pcModels = get("pcModels") == JsonPrimitive(true),
         fleetLead = get("fleetLead") == JsonPrimitive(true),
         fleetLeadProgramReview = get("fleetLeadProgramReview") == JsonPrimitive(true),
         fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true),

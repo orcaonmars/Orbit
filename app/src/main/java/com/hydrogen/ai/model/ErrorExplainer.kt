@@ -29,6 +29,11 @@ object ErrorExplainer {
         val svc = serviceName ?: wording(resources, R.string.ui_the_service, "the provider")
         val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1\$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the provider's website")
         val keyStep = keyPage?.let { wording(resources, R.string.ui_you_can_make_a_new_key_at, "You can make a new key at %1\$s.", hostOf(it)) }
+        if (error.sourceLayer == ProviderError.PC_LINK) return listOf(
+            wording(resources, R.string.pc_models_step_awake, "Check that the PC is awake with Orbit and LM Studio or Ollama open."),
+            wording(resources, R.string.pc_models_step_switch, "In Orbit on the PC, open Phone and check that “Let paired phones chat with these models” is on."),
+            wording(resources, R.string.pc_models_step_away, "Away from home, connect both devices to Tailscale and pair with the PC’s Tailscale address.")
+        )
         return when (error.category) {
             ProviderErrorCategory.UNCONFIGURED -> listOf(
                 wording(resources, R.string.ui_open_models_and_providers, "Open Models and providers."),

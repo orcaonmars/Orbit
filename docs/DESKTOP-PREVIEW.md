@@ -10,10 +10,23 @@ Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and 
 4. Compare the first three groups of the PC fingerprint on both screens. Cancel if they differ. If they match, enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
 5. Check the phone fingerprint against the device list on your PC. Revoke any phone you don’t recognize.
 
-If a code expires, choose **Show pairing code** again. Pairing connects tasks,
-not a model server. **Local model server** can suggest the PC’s home Wi-Fi
-address, but you must check it and [set up Ollama](OLLAMA.md) separately.
-The encrypted pairing session does not protect plain HTTP model requests.
+If a code expires, choose **Show pairing code** again.
+
+## Chat with the PC's models
+
+1. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. It is off by default and needs an Orbit
+   Desktop version that has it.
+2. Open Ollama, or open LM Studio and turn on its local server.
+3. On Android, tap the model name at the top of a chat and choose a model under your PC’s name.
+
+The chat travels over the encrypted pairing and Orbit keeps no copy on the PC. The model gets text only: no photos, files or tools. Stopping
+a reply or losing the connection also stops the model. The PC must be awake with Orbit open.
+
+**Away from home**, connect both devices to your Tailscale network. The phone uses the address you chose when you paired, so
+pair with the PC’s Tailscale address. That address also works at home while Tailscale is on.
+
+**Local model server** on the Orbit Desktop screen is a different way: it suggests the PC’s home Wi-Fi address for a direct connection
+that you [set up yourself](OLLAMA.md). The pairing does not protect plain HTTP requests to that address.
 
 ## Manage Fleet
 

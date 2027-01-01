@@ -14,7 +14,7 @@ import java.security.MessageDigest
  */
 object CredentialBinding {
     fun forConfig(config: RelayConfig): String? {
-        if (config.route == ProviderRoute.LOCAL_OFFLINE) return null
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return null
         val url = ProviderPresets.normalizeBaseUrl(config.effectiveBaseUrl)
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null

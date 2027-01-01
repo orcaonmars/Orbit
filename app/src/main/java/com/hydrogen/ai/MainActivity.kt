@@ -124,7 +124,8 @@ class MainActivity : ComponentActivity() {
             googleAiStudioBackend = HttpGoogleAiStudioBackend(imageLoader = imageLoader),
             anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader),
             localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext,
-                com.hydrogen.ai.network.NanoChatBackend.create(applicationContext, (application as OrbitApp).chatVisible))
+                com.hydrogen.ai.network.NanoChatBackend.create(applicationContext, (application as OrbitApp).chatVisible)),
+            pcBackend = com.hydrogen.ai.network.PcModelBackend.create(applicationContext)
         )
         val companionClient = HttpCompanionClient()
         val companionSessionStore = AndroidKeystoreCompanionSessionStore(applicationContext)

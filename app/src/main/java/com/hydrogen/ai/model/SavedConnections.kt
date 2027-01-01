@@ -43,7 +43,8 @@ object SavedConnections {
 
     /** The connection [config] describes, or null when it is not usable yet (nothing to switch back to). */
     fun from(config: RelayConfig, hasKey: Boolean, nowEpochMs: Long): SavedConnection? {
-        if (config.route == ProviderRoute.LOCAL_OFFLINE || !config.isConfigured) return null
+        // Phone and PC models have their own lists in the menu, read from the phone and the PC each time.
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL || !config.isConfigured) return null
         return sanitize(
             SavedConnection(
                 route = config.route,
@@ -68,7 +69,7 @@ object SavedConnections {
     }
 
     private fun sanitize(connection: SavedConnection): SavedConnection? {
-        if (connection.route == ProviderRoute.LOCAL_OFFLINE) return null
+        if (connection.route == ProviderRoute.LOCAL_OFFLINE || connection.route == ProviderRoute.PC_MODEL) return null
         val baseUrl = when (connection.route) {
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL
             else -> ProviderPresets.normalizeBaseUrl(connection.baseUrl)

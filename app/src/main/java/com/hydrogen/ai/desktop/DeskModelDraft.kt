@@ -37,10 +37,11 @@ internal class DeskModelDraft private constructor(
 }
 
 @Composable
-internal fun DeskModelServers(host: String?, onChoose: (DeskModelDraft) -> Unit) {
+internal fun DeskModelServers(host: String?, pairedModels: Boolean = false, onChoose: (DeskModelDraft) -> Unit) {
     val uiResources = LocalResources.current
     var expanded by remember(host) { mutableStateOf(false) }
     DeskCard {
+        if (pairedModels) DeskHint(uiResources.getString(R.string.pc_models_desk_hint))
         OrbitButton(if (expanded) uiResources.getString(R.string.ui_hide_server_addresses) else uiResources.getString(R.string.ui_local_model_server),
             { expanded = !expanded }, Modifier.fillMaxWidth().semantics {
                 stateDescription = if (expanded) uiResources.getString(R.string.ui_expanded) else uiResources.getString(R.string.ui_collapsed)
