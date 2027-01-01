@@ -4,6 +4,8 @@ The **Publish release** workflow puts the part for its version into the release,
 Write 3 to 8 bullets for each version, under **Added** and **Fixed**, with the same bullets in both languages. Say what someone
 can do now, not how it was built. CI checks the version in `app/build.gradle.kts`.
 
+Put the most important bullets first: stores show only the first 500 characters. After a change, run `python .github/scripts/store_text.py`.
+
 ## 1.2.0
 
 ### Added

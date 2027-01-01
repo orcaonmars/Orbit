@@ -4,6 +4,7 @@
   python scripts/capture_screens.py           draws them and updates the README, page and store pictures
   python scripts/capture_screens.py --check   draws them and only compares; fails if a file would change
   python scripts/capture_screens.py --demo    draws only the README's ten-second fares demo; needs ffmpeg
+  python scripts/capture_screens.py --export-fares FOLDER   saves the 200 made-up fares in a new folder
 
 You need the Android build setup in docs/BUILDING.md. No phone, emulator, account or internet service is used.
 Every screen, in English and Chinese, dark and light, is also left in the folder printed at the end.
@@ -28,7 +29,7 @@ def outside_folder():
     return folder
 
 
-def draw(out, build, demo):
+def draw(out, build, demo=False, fares=False):
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "gradlew"]
     with tempfile.TemporaryDirectory() as folder:
         options = []
@@ -45,8 +46,11 @@ def draw(out, build, demo):
         command = [*wrapper, *options, "--console=plain", ":app:testDebugUnitTest", "--rerun", "--tests", "*DemoCaptures*"]
         env = {**os.environ, "ORBIT_CAPTURE_DIR": str(out)}
         env.pop("ORBIT_CAPTURE_DEMO", None)
+        env.pop("ORBIT_CAPTURE_FARES", None)
         if demo:
             env["ORBIT_CAPTURE_DEMO"] = "1"
+        if fares:
+            env["ORBIT_CAPTURE_FARES"] = "1"
         return subprocess.run(command, cwd=ROOT, env=env).returncode
 
 
@@ -72,16 +76,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; fail if a picture is out of date")
     parser.add_argument("--demo", action="store_true", help="draw only the fares demo; needs ffmpeg")
+    parser.add_argument("--export-fares", type=Path, metavar="FOLDER", help="save the 200 made-up fares in a new folder")
     options = parser.parse_args()
     check = options.check
+    if options.export_fares and (check or options.demo or options.export_fares.exists()):
+        sys.exit("Use --export-fares alone, with a folder that does not exist yet.")
     if options.demo and not shutil.which("ffmpeg"):
         sys.exit("Install ffmpeg first. It turns the drawn steps into the animation.")
     build = outside_folder() if " " in str(ROOT) else None
     out = (build or ROOT / "app/build") / "demo-captures"
     if out.exists():
         shutil.rmtree(out)
-    if draw(out, build, options.demo):
+    if draw(out, build, options.demo, bool(options.export_fares)):
         sys.exit("The pictures were not finished, so nothing in the repository changed. See the test output above.")
+    if options.export_fares:
+        shutil.copytree(out / "fares", options.export_fares)
+        print(f"Saved {len(list(options.export_fares.iterdir()))} fares in {options.export_fares}")
+        return
     if options.demo:
         animate(out)
 
