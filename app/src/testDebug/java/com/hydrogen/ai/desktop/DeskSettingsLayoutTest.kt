@@ -82,6 +82,17 @@ class DeskSettingsLayoutTest {
         compose.onAllNodesWithText("More of each chat goes to the next provider without a question.").assertCountEquals(0)
     }
 
+    @Test fun showsListsNumbersAndEmptyValuesInWords() {
+        show(SETTINGS_MORE)
+        fits("Now: No entries")
+        fits("Becomes: \n• git push *\n• npm publish")
+        fits("Now: 2")
+        fits("Now: Default")
+        fits("Becomes: 15 px")
+        fits("Now: None")
+        fits("More tasks at once can use your paid models faster.")
+    }
+
     @Test fun aSmallChangeTakesOnePressAndBackDecidesNothing() {
         show(SETTINGS_LOW)
         fits("Becomes: 110%")
