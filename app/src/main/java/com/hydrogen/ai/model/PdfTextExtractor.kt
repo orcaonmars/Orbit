@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
 import java.util.zip.Inflater
 import kotlin.math.abs
 
@@ -118,7 +119,28 @@ object PdfTextExtractor {
     private class Stream(val dict: String, val start: Int, val end: Int, val terminated: Boolean)
 
     /** One font's code -> Unicode mapping; [cmap] is null when the font has no ToUnicode. */
-    private class FontInfo(val cmap: Map<Int, String>?, val codeBytes: Int, val composite: Boolean)
+    private class FontInfo(val cmap: Map<Int, String>?, val codeBytes: Int, val composite: Boolean, val charset: Charset? = null)
+
+    /**
+     * Chinese, Japanese and Korean programs often name one of these encodings and leave out the ToUnicode map.
+     * The bytes are then ordinary text in a character set that Java knows.
+     */
+    private val ENCODINGS = listOf(
+        Regex("Uni(GB|CNS|JIS|JIS2004|KS)-(UCS2|UTF16)-(HW-)?[HV]") to "UTF-16BE",
+        Regex("GBK2K-[HV]") to "GB18030",
+        Regex("(GBK-EUC|GBKp-EUC|GBpc-EUC|GB-EUC)-[HV]") to "GBK",
+        Regex("(ETen-B5|ETenms-B5|B5pc)-[HV]") to "Big5",
+        Regex("(90ms|90msp|90pv)-RKSJ-[HV]") to "windows-31j,Shift_JIS",
+        Regex("EUC-[HV]") to "EUC-JP",
+        Regex("(KSCms-UHC|KSCms-UHC-HW)-[HV]") to "MS949,EUC-KR",
+        Regex("(KSC-EUC|KSCpc-EUC)-[HV]") to "EUC-KR"
+    )
+
+    private fun charsetOf(fontDict: String): Charset? {
+        val encoding = Regex("/Encoding\\s*/([A-Za-z0-9-]+)").find(fontDict)?.groupValues?.get(1) ?: return null
+        val name = ENCODINGS.firstOrNull { (pattern, _) -> pattern.matches(encoding) }?.second ?: return null
+        return name.split(',').firstNotNullOfOrNull { runCatching { Charset.forName(it) }.getOrNull() }
+    }
 
     private class Document(val bytes: ByteArray) {
         // ISO-8859-1 maps each byte to one char, so string indices are byte offsets.
@@ -238,7 +260,7 @@ object PdfTextExtractor {
                 ?.let { streamOf(it) }?.let { String(it, Charsets.ISO_8859_1) }
             val codeBytes = cmapText?.let { Regex("begincodespacerange\\s*<([0-9A-Fa-f]+)>").find(it) }
                 ?.groupValues?.get(1)?.length?.div(2)?.coerceIn(1, 4) ?: if (composite) 2 else 1
-            FontInfo(cmapText?.let { parseCMap(it) }?.takeIf { it.isNotEmpty() }, codeBytes, composite)
+            FontInfo(cmapText?.let { parseCMap(it) }?.takeIf { it.isNotEmpty() }, codeBytes, composite, charsetOf(dict))
         }
 
         private fun parseCMap(text: String): Map<Int, String> {
@@ -284,6 +306,7 @@ object PdfTextExtractor {
             }
             return sb.toString()
         }
+        font?.charset?.let { return String(bytes, it) }
         if (font?.composite == true) return "\uFFFD".repeat(maxOf(1, bytes.size / 2)) // glyph ids, no map
         if (bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0xFE && (bytes[1].toInt() and 0xFF) == 0xFF) {
             return String(bytes, 2, (bytes.size - 2) and 1.inv(), Charsets.UTF_16BE)
@@ -358,7 +381,7 @@ object PdfTextExtractor {
         /**
          * Emits text, starting a new line when the baseline moved. On the same line, a horizontal move
          * adds a space only when it leaves a real gap: Chrome and Word split words into kerned runs and
-         * write their own space glyphs. Glyph widths are estimated at 0.6 em.
+         * write their own space glyphs. Glyph widths are estimated at 0.6 em, or 1 em for a Chinese, Japanese or Korean character.
          */
         private fun emit(bytes: ByteArray) {
             val text = decodeString(bytes, font)
@@ -375,7 +398,7 @@ object PdfTextExtractor {
             moved = false
             lastY = y
             out.text(text)
-            curX += text.length * fontSize * 0.6
+            curX += text.sumOf { if (it.code >= 0x2E80) 1.0 else 0.6 } * fontSize
             endX = curX
         }
 
