@@ -61,13 +61,22 @@ internal object SealedBackup {
 
     fun keyFor(sealed: ByteArray, password: String): Key = header(sealed).let { key(password, it.salt, it.rounds) }
 
-    fun open(sealed: ByteArray, key: Key, limit: Int): ByteArray {
+    /** Throws unless [sealed] is whole and [key] opens it. The seal covers every byte, so nothing needs unpacking. */
+    fun check(sealed: ByteArray, key: Key) {
+        unseal(sealed, key)
+    }
+
+    private fun unseal(sealed: ByteArray, key: Key): ByteArray {
         header(sealed)
-        val packed = try {
+        return try {
             cipher(Cipher.DECRYPT_MODE, key, sealed.copyOf(HEADER)).doFinal(sealed, HEADER, sealed.size - HEADER)
         } catch (_: GeneralSecurityException) {
             throw Locked()
         }
+    }
+
+    fun open(sealed: ByteArray, key: Key, limit: Int): ByteArray {
+        val packed = unseal(sealed, key)
         val out = ByteArrayOutputStream()
         GZIPInputStream(packed.inputStream()).use { input ->
             val buffer = ByteArray(64 * 1024)

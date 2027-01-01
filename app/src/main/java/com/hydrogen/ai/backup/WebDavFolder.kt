@@ -98,8 +98,8 @@ internal class WebDavFolder(private val base: URL, user: String, password: Strin
         }
 
     companion object {
-        /** Above the largest chat backup, sealed. */
-        const val MAX_BYTES = 24_000_000
+        /** A sealed backup is packed, so this holds far more chat text than its size. Several copies are in memory at once. */
+        const val MAX_BYTES = 64_000_000
 
         /** HTTPS only, like tool servers: this address gets a password. Nothing may follow the folder's path. */
         fun address(text: String): URL? = mcpAddress(text)?.takeIf { it.query == null }?.let { url ->

@@ -87,11 +87,7 @@ private suspend fun ChatViewModel.restoreBackup(
     }
     val (merged, fuller, preview) = try {
         val decoded = withContext(Dispatchers.IO) {
-            when (val document = open()?.use(ChatBackupCodec::readText)) {
-                is ChatBackupCodec.ReadResult.Success -> ChatBackupCodec.decode(document.text)
-                is ChatBackupCodec.ReadResult.Failure -> ChatBackupCodec.DecodeResult.Failure(document.reason)
-                null -> ChatBackupCodec.DecodeResult.Failure(readError)
-            }
+            open()?.use(ChatBackupCodec::decode) ?: ChatBackupCodec.DecodeResult.Failure(readError)
         }
         when (decoded) {
             is ChatBackupCodec.DecodeResult.Failure -> return decoded.reason

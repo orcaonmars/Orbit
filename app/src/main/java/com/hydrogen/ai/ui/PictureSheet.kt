@@ -198,7 +198,7 @@ private fun SavePictureButton(photo: AttachmentManifestItem) {
             val saved = try {
                 withContext(Dispatchers.IO) {
                     val bytes = resolveLocalAttachmentFile(photo.localUri)?.readBytes()
-                    bytes != null && ChatBackupFile.Ready(listOf(bytes)).writeVerified(
+                    bytes != null && ChatBackupFile.Ready(bytes).writeVerified(
                         output = { ensureActive(); context.contentResolver.openOutputStream(uri, "wt") },
                         readBack = { context.contentResolver.openInputStream(uri) }
                     )

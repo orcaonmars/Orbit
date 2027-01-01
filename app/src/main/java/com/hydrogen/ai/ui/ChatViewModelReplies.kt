@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 // What a reply does to its chat: streamed text, the final result, a stop.
 
@@ -111,9 +113,37 @@ private suspend fun ChatViewModel.showStreamDelta(
     if (charsSinceCheckpoint > 0 && checkpointDue) {
         // Bound attempts too: a full disk must not trigger another write for every incoming token.
         streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, previousContentLength)
-        if (persistLiveHistory()) {
-            streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, contentLength)
+        checkpoint(assistantMessageId)
+    }
+}
+
+/**
+ * Saves the reply so far without holding up its words. Words that come due while a save runs wait for the next one, which
+ * writes the newest state. So a slow disk means fewer saves, never a line of them.
+ */
+private fun ChatViewModel.checkpoint(replyId: String) = viewModelScope.launch {
+    nextCheckpoint = replyId
+    if (checkpointing) return@launch
+    checkpointing = true
+    try {
+        while (true) {
+            val id = nextCheckpoint ?: break
+            nextCheckpoint = null
+            saveCheckpoint(id)
         }
+    } finally {
+        checkpointing = false
+    }
+}
+
+private suspend fun ChatViewModel.saveCheckpoint(replyId: String) = historySaveLock.withLock {
+    val state = _uiState.value
+    // A finished or stopped reply saves itself.
+    if (!streamCheckpoints.containsKey(replyId) || state.isDeletingLocalData) return@withLock
+    val length = state.conversations.firstNotNullOfOrNull { chat -> chat.messages.firstOrNull { it.id == replyId } }
+        ?.content?.length ?: return@withLock
+    if (persistConversations(state.conversations)) {
+        streamCheckpoints.computeIfPresent(replyId) { _, last -> last.copy(contentLength = length) }
     }
 }
 

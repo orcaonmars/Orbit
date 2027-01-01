@@ -90,8 +90,15 @@ class ConversationFileCodecTest {
         assertEquals(listOf("Plan a weekend in Lisbon with a table"), decoded.conversations.map { it.title })
     }
 
-    @Test fun aHalfWrittenFileIsReportedUnreadable() {
-        val decoded = ConversationFileCodec.decode(v01.take(v01.length / 2), json)
+    @Test fun aHalfWrittenFileKeepsTheChatsBeforeTheBreak() {
+        val decoded = ConversationFileCodec.decode(v01.dropLast(20), json)
+        assertEquals(ChatsLoadProblem(recoveryLimited = true), decoded.problem)
+        assertEquals(ConversationFileCodec.decode(v01, json).conversations.take(1), decoded.conversations)
+        assertTrue(decoded.problem!!.notice.endsWith("Your old chats file was kept. You can export it in Settings."))
+    }
+
+    @Test fun aFileThatBreaksOffInItsFirstChatIsReportedUnreadable() {
+        val decoded = ConversationFileCodec.decode(v01.take(v01.indexOf("\"messages\"") + 30), json)
         assertEquals(ChatsLoadProblem(unreadable = true), decoded.problem)
         assertTrue(decoded.conversations.isEmpty())
     }

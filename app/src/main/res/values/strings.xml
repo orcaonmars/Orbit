@@ -72,7 +72,10 @@
     <string name="studio_profile_and_settings">Profile and settings</string>
     <string name="studio_settings_privacy_hint">See what\'s stored and delete it</string>
     <string name="studio_settings_backup">Back up chats</string>
-    <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>
+    <string name="studio_settings_backup_hint">Save chat text and versions as JSON. Photos and files aren’t included, nor are drafts, temporary chats or keys.</string>
+    <string name="old_chats_file">Export old chats file</string>
+    <string name="old_chats_file_hint">Kept because Orbit couldn’t read all of it. Last changed %1$s.</string>
+    <string name="old_chats_file_saved">Old chats file saved.</string>
     <string name="studio_settings_restore">Restore chats</string>
     <string name="studio_settings_restore_hint">Load chats from a backup file. Your current chats stay.</string>
     <string name="restore_nothing_title">Nothing to restore</string>
@@ -1305,7 +1308,7 @@
     <string name="ui_this_share_code_is_incomplete_in_orbit_desktop_choose">This share code is incomplete. In Orbit Desktop, choose Copy share code again and copy all of it.</string>
     <string name="ui_your_chats_changed_choose_the_file_again_to_review">Your chats changed. Choose the file again to review the latest count.</string>
 
-    <string name="ui_backup_exceeds_20_mb_save_chats_as_markdown_for">Backup exceeds 20 MB. Save chats as Markdown for reading instead.</string>
+    <string name="ui_backup_too_large">This backup is too large. One chat can hold 20 MB and all chats 200 MB. Save chats as Markdown for reading instead.</string>
     <string name="ui_backup_expired_start_a_new_backup">Backup expired. Start a new backup.</string>
     <string name="ui_chats_backed_up">Chats backed up.</string>
     <string name="ui_choose_a_different_backup_location">Choose a different backup location.</string>
@@ -1934,7 +1937,7 @@
     <string name="locale_orbit_couldn_t_safely_read_your_unsent_drafts">Orbit couldn\'t safely read your unsent drafts. The original is unchanged.</string>
     <string name="locale_saved_chats_and_messages_couldn_t_be_read">%1$d saved chats and %2$d messages couldn\'t be read and were left out. A copy is kept on this phone.</string>
     <string name="locale_saved_chats_couldn_t_be_read_and_were">%1$d saved chats couldn\'t be read and were left out. A copy is kept on this phone.</string>
-    <string name="locale_your_chats_file_is_too_large_to_read">Your chats file is too large to read. The original is unchanged, but new changes can\'t be saved for now.</string>
+    <string name="locale_orbit_couldn_t_read_all_of_your_saved">Orbit couldn\'t read all of your saved chats. Your old chats file was kept. You can export it in Settings.</string>
     <string name="locale_your_saved_chats_came_from_a_newer_version">Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged.</string>
     <string name="locale_your_unsent_draft_file_is_too_large_to">Your unsent draft file is too large to read. The original is unchanged, but new drafts can\'t be saved for now.</string>
     <string name="locale_your_unsent_drafts_came_from_a_newer_orbit">Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.</string>
@@ -2573,7 +2576,7 @@
     <string name="chat_sync_stop">Stop syncing with PC</string>
     <string name="privacy_card_pc_sync">While Orbit is open, the chats you chose are kept the same on your PC, encrypted on the way.</string>
     <string name="online_backup">Online backup</string>
-    <string name="online_backup_hint">To your own WebDAV folder, encrypted on this phone</string>
+    <string name="online_backup_hint">To your own WebDAV folder, encrypted on this phone. Photos and files aren’t included.</string>
     <string name="online_backup_note">Saves your encrypted chats to a WebDAV folder, only when you tap Back up now.</string>
     <string name="online_backup_note_details">For example on Nextcloud or a home server. The folder keeps the latest backup and the one before it.</string>
     <string name="online_backup_address">Folder address</string>

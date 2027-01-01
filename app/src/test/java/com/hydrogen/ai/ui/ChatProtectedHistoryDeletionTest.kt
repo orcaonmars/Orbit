@@ -19,7 +19,7 @@ class ChatProtectedHistoryDeletionTest {
     private val dispatcher = StandardTestDispatcher()
     @Before fun before() { Dispatchers.setMain(dispatcher) }
     @After fun after() { Dispatchers.resetMain() }
-    private suspend fun TestScope.exercise(raw: String) {
+    private suspend fun TestScope.exercise(raw: String, protectedFromSaves: Boolean) {
         val root = Files.createTempDirectory("orbit-protected-delete").toFile()
         try {
             val primary = File(root, "conversations.json").apply { writeText(raw) }
@@ -32,8 +32,13 @@ class ChatProtectedHistoryDeletionTest {
             val vm = ChatViewModel(store, config, InMemoryRelayCredentialStore(), backend) { 1000L }
             advanceUntilIdle()
             assertNotNull(store.lastLoadProblem())
-            assertEquals(raw, primary.readText())
-            try { store.saveConversations(emptyList()); fail("Ordinary saves must remain protected") } catch (_: IOException) { }
+            if (protectedFromSaves) {
+                assertEquals(raw, primary.readText())
+                try { store.saveConversations(emptyList()); fail("Ordinary saves must remain protected") } catch (_: IOException) { }
+            } else {
+                assertEquals(raw, FileConversationStore.keptCopies(root).single().readText())
+                store.saveConversations(emptyList())
+            }
             var completed: Boolean? = null
             vm.deleteAllLocalData(onFinished = { completed = it })
             advanceUntilIdle()
@@ -48,9 +53,9 @@ class ChatProtectedHistoryDeletionTest {
         } finally { root.deleteRecursively() }
     }
     @Test fun explicitDeleteCanClearANewerSchemaWithoutAllowingOrdinaryOverwrites() = runTest(dispatcher) {
-        exercise("{\"schemaVersion\":2,\"conversations\":[]}")
+        exercise("{\"schemaVersion\":2,\"conversations\":[]}", protectedFromSaves = true)
     }
-    @Test fun explicitDeleteCanClearAResourceLimitedDamagedHistory() = runTest(dispatcher) {
-        exercise("not JSON " + "x".repeat(2 * 1024 * 1024))
+    @Test fun explicitDeleteAlsoClearsTheKeptCopyOfALargeDamagedHistory() = runTest(dispatcher) {
+        exercise("not JSON " + "x".repeat(2 * 1024 * 1024), protectedFromSaves = false)
     }
 }

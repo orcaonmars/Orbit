@@ -108,31 +108,20 @@ class FileConversationStore(
                 ?.let { ChatsLoadProblem(newerSchemaVersion = it) }
             return ConversationFileCodec.Decoded(envelope.conversations, problem)
         } catch (_: SerializationException) {
-            // Damaged files still get the established per-chat/per-message salvage path below.
+            // Damaged files still get the per-chat and per-message salvage below.
         } catch (_: IOException) {
             return ConversationFileCodec.Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
         } catch (_: StackOverflowError) {
-            return limitedRecovery()
+            // One chat nests too deeply. The others are still read below.
         } catch (_: OutOfMemoryError) {
-            // Do not try another allocation-heavy decoder or permit a blank snapshot to erase the original.
-            return limitedRecovery()
+            // All chats at once were too much. One at a time needs far less.
         }
-        // Recovery builds a JSON tree; unlike normal typed streaming, bound its extra allocations explicitly.
-        if (storeFile.length() > MAX_RECOVERY_TREE_BYTES) return limitedRecovery()
-        val raw = try {
-            storeFile.readText(Charsets.UTF_8)
-        } catch (_: Exception) {
-            null
-        }
-        return if (raw == null) {
+        return try {
+            storeFile.inputStream().use { ConversationFileCodec.decode(it, json) }
+        } catch (_: IOException) {
             ConversationFileCodec.Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
-        } else {
-            ConversationFileCodec.decode(raw, json)
         }
     }
-
-    private fun limitedRecovery() = ConversationFileCodec.Decoded(emptyList(),
-        ChatsLoadProblem(unreadable = true, recoveryLimited = true))
 
     /** Keep the primary in place if copying fails; a rename can strand salvaged chats across a restart. */
     private fun preserveDamagedPrimary(): Boolean {
@@ -184,9 +173,15 @@ class FileConversationStore(
         }
     }
 
-    private companion object {
-        const val KEPT_PREFIX = "conversations.unreadable-"
-        const val MAX_RECOVERY_TREE_BYTES = 2L * 1024 * 1024
+    companion object {
+        /** The folder inside the app's files. */
+        const val FOLDER = "hydrogen_chats"
+        private const val KEPT_PREFIX = "conversations.unreadable-"
+
+        /** Chats files that could not be read whole, newest first. Empty for nearly everyone. */
+        fun keptCopies(storageDir: File): List<File> =
+            storageDir.listFiles { file -> file.isFile && file.name.startsWith(KEPT_PREFIX) && file.name.endsWith(".json") }
+                .orEmpty().sortedByDescending { it.lastModified() }
     }
 
     override suspend fun saveConversations(conversations: List<Conversation>) {
@@ -206,7 +201,6 @@ class FileConversationStore(
                 if (newerSchemaVersion != null) {
                     throw IOException("Cannot replace chats from newer schema $newerSchemaVersion")
                 }
-                if (loadProblem?.recoveryLimited == true) throw IOException("Cannot replace chats requiring bounded recovery")
                 if (unpreservedDamagedPrimary) {
                     // Retry when the device can write again, without losing the original bytes.
                     if (!preserveDamagedPrimary()) {
@@ -239,7 +233,7 @@ class FileConversationStore(
     private fun writeSnapshot(conversations: List<Conversation>) {
         val snapshot = ConversationEnvelope(ConversationFileCodec.SCHEMA_VERSION,
             conversations.sortedByDescending { it.updatedAtEpochMs })
-        if (replaceFile != null) SafeFileReplace.writeStream(storeFile, replaceFile) { json.encodeToStream(snapshot, it) }
-        else SafeFileReplace.writeStream(storeFile) { json.encodeToStream(snapshot, it) }
+        if (replaceFile != null) SafeFileReplace.writeStream(storeFile, replaceFile, durable = true) { json.encodeToStream(snapshot, it) }
+        else SafeFileReplace.writeStream(storeFile, durable = true) { json.encodeToStream(snapshot, it) }
     }
 }

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.decode
 import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -27,7 +28,7 @@ class ChatBackupExportTest {
     private val session = ChatBackupExport({ current }) { 1L }
 
     @Test fun validationHappensBeforeThePickerAndNeverCreatesAnOversizedDocument() = runTest {
-        val large = message.copy(content = "好".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 1))
+        val large = message.copy(content = "好".repeat(ChatBackupCodec.MAX_CHAT_BYTES / 3 + 1))
         current = current.copy(conversations = listOf(chat.copy(messages = listOf(large))))
         var launches = 0
         val failure = session.begin { launches++ }

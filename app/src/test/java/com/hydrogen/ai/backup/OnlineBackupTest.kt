@@ -1,5 +1,6 @@
 package com.hydrogen.ai.backup
 
+import com.hydrogen.ai.data.decode
 import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.mcp.McpVault
