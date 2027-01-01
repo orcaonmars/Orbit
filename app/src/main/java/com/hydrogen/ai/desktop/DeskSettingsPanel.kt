@@ -56,6 +56,9 @@ internal fun Resources.settingValue(value: DeskSettingValue): String = when (val
     is DeskSettingValue.Dollars -> getString(R.string.pc_setting_dollars, String.format(Locale.US, "%.2f", value.cents / 100.0))
     DeskSettingValue.NoPaidModels -> getString(R.string.pc_setting_no_paid)
     is DeskSettingValue.Words -> value.text.ifBlank { getString(R.string.pc_setting_no_words) }
+    is DeskSettingValue.Names -> value.items.joinToString("\n", prefix = "\n") { "• $it" }
+    is DeskSettingValue.Count -> String.format(Locale.getDefault(), "%d", value.value)
+    is DeskSettingValue.Pixels -> getString(R.string.pc_setting_pixels, value.value)
     is DeskSettingValue.Models -> if (value.models.size == 1) settingModel(value.models.single())
         else value.models.withIndex().joinToString("\n") { (index, model) -> getString(R.string.pc_setting_model_place, index + 1, settingModel(model)) }
 }
@@ -77,6 +80,10 @@ internal fun Resources.settingAllows(proposal: DeskSettingsProposal): List<Strin
         // Off can also mean that the PC asks again, and then nothing new is allowed.
         val asks = proposal.after(DeskSetting.RelayAuto) == DeskSettingValue.Toggle(false) || proposal.after(DeskSetting.Relay) == DeskSettingValue.Off
         return@mapNotNull getString(R.string.pc_setting_allows_relay_away).takeIf { after == DeskSettingValue.Toggle(false) && !asks }
+    }
+    if (setting == DeskSetting.TasksAtOnce) {
+        val more = ((after as? DeskSettingValue.Count)?.value ?: 0) > ((before as? DeskSettingValue.Count)?.value ?: 0)
+        return@mapNotNull getString(R.string.pc_setting_allows_tasks).takeIf { more }
     }
     if (setting == DeskSetting.RelayCarry) {
         // While the PC asks before each switch, the owner sees what goes along.

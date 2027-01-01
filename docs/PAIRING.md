@@ -79,8 +79,10 @@ This needs an Orbit Desktop version with the Fleet lead.
 
 With an Orbit Desktop version that lets your phone answer its settings agent, a waiting change appears above your projects
 and Fleet tasks. Choose **Review the change** to see each setting now and after, then **Approve** or **Decline**. A high-risk
-change needs a second yes. If the phone can’t show a change in full, or it turns on Full autonomy, approve it on the PC.
-That includes automatic switching between providers and the most it may cost per day. **Stays** marks a setting that doesn’t change but matters for the rest.
+change needs a second yes. If the phone can’t show a change in full, or only the PC may allow it, approve it on the PC. That is so for
+Full autonomy, phone access, more apps for Drive and fewer blocked commands.
+You can also answer changes to automatic switching between providers and the most it may cost per day, fonts, shortcuts, what models
+know about you, and your lists of apps and blocked commands. **Stays** marks a setting that doesn’t change but matters for the rest.
 You can only ask for a change, or edit one, on the PC. Tap refresh on **Projects** to look for a new one.
 
 ## Work on a shared project
@@ -139,32 +141,3 @@ the version arrows also let you switch paths.
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.
-
-## Implementation notes
-
-- The [phone link](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md) uses Noise IK for authentication and ZXing to read QR codes. The link uses TCP, normally on
-  port 18813. The phone checks the pinned PC key and its own device ID before it saves the pairing in Android
-  Keystore-backed storage. Only one PC is saved at a time. The app stores no task history or pairing code with the key.
-  **Delete all local data** also removes the pairing.
-- The phone accepts the server's flat event format and the nested format in the protocol document. A gap in the event
-  sequence triggers a fresh snapshot. Before a decision, the app checks a fresh copy of the step against the preview
-  on screen. Protocol v1 has no atomic preview hash, so the PC must still reject obsolete steps.
-- Unit tests cover the protocol with a test vector and a loopback responder:
-  `bash gradlew :app:testDebugUnitTest --tests '*Desk*'`.
-- A device test covers the real UI, a generated QR code, the TCP session, storage, approvals, stop, reconnect and
-  erasure with a synthetic peer. It needs a disposable debug emulator and no real computer:
-
-  ```sh
-  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
-    -Porbit.testRunner=com.hydrogen.ai.DesktopInstrumentation
-  # Install both APKs on the same disposable emulator, then run
-  adb -s <disposable-emulator> shell am instrument -w -e disposableSynthetic true \
-    com.hydrogen.ai.test/com.hydrogen.ai.DesktopInstrumentation
-  ```
-
-  The test passes when its output includes `ORBIT_DESKTOP_PASS` and it writes `files/desktop-receipt.json`. It runs
-  no commands on a real computer.
-
-Physical camera capture, a live Electron build, roaming between networks, Tailscale, and pairing with a physical phone
-are not covered by these tests. Test them with a disposable project, and check the PC's approval and revocation
-behavior. Never record pairing codes or task contents in a test log.

@@ -21,14 +21,17 @@ private const val SETTINGS_ROW_LIMIT = 11
 /** The reading fonts of Orbit Desktop. Their names are its values. This phone only names them. */
 private enum class DeskReadingFont(val label: Int) { Sans(R.string.pc_setting_sans), Serif(R.string.pc_setting_serif) }
 
-internal enum class DeskSettingKind { Switch, Choice, Zoom, Seconds, Dollars, Words, Model, Models }
+internal enum class DeskSettingKind { Switch, Choice, Zoom, Seconds, Dollars, Words, Names, Count, Pixels, Model, Models }
 
 /**
  * The settings of Orbit Desktop this phone can show in full. Anything else is decided on the PC.
+ * What only the PC may allow, such as phone access, isn't listed here either.
  * [allows] says in Orbit's own words what turning a switch on allows, never in the model's.
  */
 internal enum class DeskSetting(
-    val id: String, val label: Int, val kind: DeskSettingKind, val choices: Map<String, Int> = emptyMap(), val allows: Int? = null
+    val id: String, val label: Int, val kind: DeskSettingKind, val choices: Map<String, Int> = emptyMap(), val allows: Int? = null,
+    /** What an empty text or list, or a size of 0, means. */
+    val empty: Int? = null
 ) {
     Theme("theme", R.string.pc_setting_theme, DeskSettingKind.Choice, mapOf("system" to R.string.pc_setting_system,
         "dark" to R.string.pc_setting_night, "light" to R.string.pc_setting_paper, "midnight" to R.string.pc_setting_midnight)),
@@ -46,6 +49,19 @@ internal enum class DeskSetting(
     Spellcheck("spellcheck", R.string.pc_setting_spelling, DeskSettingKind.Switch),
     VimKeys("vimKeys", R.string.pc_setting_vim, DeskSettingKind.Switch),
     Sidebar("sidebarCollapsed", R.string.pc_setting_sidebar, DeskSettingKind.Switch),
+    Language("language", R.string.pc_setting_language, DeskSettingKind.Choice, mapOf("system" to R.string.pc_setting_system,
+        "en" to R.string.pc_setting_english, "zh-CN" to R.string.pc_setting_chinese)),
+    InterfaceFont("interfaceFont", R.string.pc_setting_interface_font, DeskSettingKind.Words, empty = R.string.pc_setting_default),
+    CodeFont("codeFont", R.string.pc_setting_code_font, DeskSettingKind.Words, empty = R.string.pc_setting_default),
+    CodeSize("codeSize", R.string.pc_setting_code_size, DeskSettingKind.Pixels, empty = R.string.pc_setting_default),
+    SidebarWidth("sidebarWidth", R.string.pc_setting_sidebar_width, DeskSettingKind.Pixels),
+    QuickAsk("quickAsk", R.string.pc_setting_quick_ask, DeskSettingKind.Switch),
+    QuickAskKey("quickAskKey", R.string.pc_setting_quick_ask_key, DeskSettingKind.Words),
+    SnipToAsk("snipToAsk", R.string.pc_setting_snip, DeskSettingKind.Switch),
+    SnipKey("snipKey", R.string.pc_setting_snip_key, DeskSettingKind.Words),
+    OwnName("ownName", R.string.pc_setting_own_name, DeskSettingKind.Words, empty = R.string.pc_setting_none),
+    AboutOwner("aboutOwner", R.string.pc_setting_about_owner, DeskSettingKind.Words, empty = R.string.pc_setting_none),
+    Assistant("assistant", R.string.pc_setting_assistant, DeskSettingKind.Words, empty = R.string.pc_setting_none),
     ReplyStyle("replyStyle", R.string.pc_setting_reply_style, DeskSettingKind.Words),
     ModelOrder("modelOrder", R.string.pc_setting_model_order, DeskSettingKind.Models),
     Memory("useMemory", R.string.pc_setting_memory, DeskSettingKind.Switch),
@@ -57,11 +73,19 @@ internal enum class DeskSetting(
     RelayCarry("relayCarry", R.string.pc_setting_relay_carry, DeskSettingKind.Choice, mapOf("light" to R.string.pc_setting_carry_light,
         "balanced" to R.string.pc_setting_carry_balanced, "full" to R.string.pc_setting_carry_full)),
     RelayCache("relayCache", R.string.pc_setting_relay_cache, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_relay_cache),
+    AutoContinue("autoContinue", R.string.pc_setting_auto_continue, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_continue),
     Stall("stallSeconds", R.string.pc_setting_stall, DeskSettingKind.Seconds),
     Resend("resendHosted", R.string.pc_setting_resend, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_resend),
     Reads("approveReads", R.string.pc_setting_reads, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_reads),
     Pages("browsePages", R.string.pc_setting_pages, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_pages),
     Drive("driveTasks", R.string.pc_setting_drive, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_drive),
+    DriveOnly("driveOnly", R.string.pc_setting_drive_only, DeskSettingKind.Names, empty = R.string.pc_setting_any_app),
+    DriveNever("driveNever", R.string.pc_setting_drive_never, DeskSettingKind.Names, empty = R.string.pc_setting_no_entries),
+    DriveTray("driveTray", R.string.pc_setting_drive_tray, DeskSettingKind.Switch),
+    DriveShortcut("driveShortcut", R.string.pc_setting_drive_shortcut, DeskSettingKind.Switch),
+    BlockedCommands("blockedCommands", R.string.pc_setting_blocked, DeskSettingKind.Names, empty = R.string.pc_setting_no_entries),
+    TasksAtOnce("tasksAtOnce", R.string.pc_setting_tasks_at_once, DeskSettingKind.Count),
+    Updates("checkUpdates", R.string.pc_setting_updates, DeskSettingKind.Switch, allows = R.string.pc_setting_allows_updates),
     Autonomy("fullAutonomy", R.string.pc_setting_autonomy, DeskSettingKind.Switch)
 }
 
@@ -78,6 +102,10 @@ internal sealed interface DeskSettingValue {
     data class Dollars(val cents: Int) : DeskSettingValue
     data object NoPaidModels : DeskSettingValue
     data class Words(val text: String) : DeskSettingValue
+    /** Each entry on its own line. One that holds a line break could look like two, so it isn't read. */
+    data class Names(val items: List<String>) : DeskSettingValue
+    data class Count(val value: Int) : DeskSettingValue
+    data class Pixels(val value: Int) : DeskSettingValue
     /** A null entry is a model that was removed on the PC. */
     data class Models(val models: List<DeskSettingModel?>) : DeskSettingValue
 }
@@ -85,6 +113,18 @@ internal sealed interface DeskSettingValue {
 internal data class DeskSettingChange(val setting: DeskSetting, val before: DeskSettingValue, val after: DeskSettingValue) {
     /** The PC also names what stays the same when the change means something else because of it. */
     val stays get() = before == after
+    /** Full autonomy, more apps for Drive and fewer blocked commands need a yes on the PC. */
+    val forPc get(): Boolean {
+        val old = (before as? DeskSettingValue.Names)?.items.orEmpty()
+        val new = (after as? DeskSettingValue.Names)?.items.orEmpty()
+        return when (setting) {
+            DeskSetting.Autonomy -> after == DeskSettingValue.Toggle(true)
+            DeskSetting.DriveNever, DeskSetting.BlockedCommands -> !new.containsAll(old)
+            // An empty list means any app.
+            DeskSetting.DriveOnly -> old.isNotEmpty() && (new.isEmpty() || !old.containsAll(new))
+            else -> false
+        }
+    }
 }
 
 /**
@@ -98,8 +138,7 @@ internal data class DeskSettingsProposal(
     val changed get() = changes.count { !it.stays }
     /** The value a setting has once this is approved, or null when the PC didn't name it. */
     fun after(setting: DeskSetting) = changes.firstOrNull { it.setting == setting }?.after
-    /** Turning on Full autonomy needs the PC's own warning. */
-    val forPc get() = !reviewable || changes.any { it.setting == DeskSetting.Autonomy && it.after == DeskSettingValue.Toggle(true) }
+    val forPc get() = !reviewable || changes.any { it.forPc }
 }
 
 private val HIDDEN = Regex("[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}&&[^\\n\\t]]")
@@ -128,7 +167,14 @@ private fun DeskSetting.value(raw: JsonElement?, models: Map<String, DeskSetting
             else plain?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it > 0 && it <= 100_000 }?.let { usd ->
                 Math.round(usd * 100).toInt().takeIf { it > 0 && Math.abs(it / 100.0 - usd) < 1e-9 }?.let { DeskSettingValue.Dollars(it) }
             }
-        DeskSettingKind.Words -> raw.text(SETTINGS_TEXT_LIMIT)?.let { DeskSettingValue.Words(it) }
+        DeskSettingKind.Words -> if (raw == JsonNull && this == DeskSetting.Assistant) DeskSettingValue.Choice(empty!!)
+            else raw.text(SETTINGS_TEXT_LIMIT)?.let { if (it.isEmpty() && empty != null) DeskSettingValue.Choice(empty) else DeskSettingValue.Words(it) }
+        DeskSettingKind.Names -> (raw as? JsonArray)?.takeIf { it.size <= 200 }?.map { it.text(300)?.takeIf { name -> name.isNotBlank() && '\n' !in name } }
+            ?.takeIf { null !in it }?.let { if (it.isEmpty()) DeskSettingValue.Choice(empty!!) else DeskSettingValue.Names(it.filterNotNull()) }
+        DeskSettingKind.Count -> plain?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..1_000 }?.let { DeskSettingValue.Count(it.toInt()) }
+        DeskSettingKind.Pixels -> plain?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 0..10_000 }?.let {
+            if (it > 0) DeskSettingValue.Pixels(it.toInt()) else empty?.let { label -> DeskSettingValue.Choice(label) }
+        }
         DeskSettingKind.Model -> if (raw == JsonNull) DeskSettingValue.Off.takeIf { old }
             else raw?.let(::model)?.takeIf { it.second }?.let { DeskSettingValue.Models(listOf(it.first)) }
         DeskSettingKind.Models -> when (raw) {

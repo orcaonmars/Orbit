@@ -25,13 +25,24 @@ concurrency:
 
 jobs:
   build:
+    # The signing secrets. A person has to approve this job once the environment asks for a review.
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+
+      # The tests ran on this commit already. Running them here again would only hold up the release.
+      - name: Check that CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/require_ci.py
 
       - name: Check the version, tag and signing secrets
         shell: bash
@@ -84,12 +95,6 @@ jobs:
         shell: bash
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' < /dev/null
-
-      - name: Run the JVM tests and lint
-        shell: bash
-        run: |
-          bash gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8' --no-build-cache --max-workers=2 --console=plain \
-            :app:testDebugUnitTest :app:lintDebug
 
       - name: Write the signing key for this job only
         shell: bash

@@ -1,6 +1,6 @@
 # Use Ollama or LM Studio on your PC from Orbit on Android
 
-**The easiest way is a [paired PC](DESKTOP-PREVIEW.md#chat-with-the-pcs-models).** It is encrypted, works at home and away, and
+**The easiest way is a [paired PC](PAIRING.md#chat-with-the-pcs-models).** It is encrypted, works at home and away, and
 you don’t open the model server to your network. It carries text only.
 
 Without Orbit Desktop, the phone can also send requests straight to the server, as described below for Ollama. Use this
@@ -46,7 +46,7 @@ use USB instead.
 
 In **Models and providers**, choose **More: local servers and custom → Ollama**.
 Enter the PC address in **Server URL**, for example `http://192.168.1.20:11434`.
-Replace the example with your PC’s actual address. On a [paired phone](DESKTOP-PREVIEW.md#pair-a-pc)
+Replace the example with your PC’s actual address. On a [paired phone](PAIRING.md#pair-a-pc)
 you can also choose **Orbit Desktop → Local model server → Set up Ollama**.
 That fills in a suggested address. Verify it on the PC. A request to such an address
 doesn’t use the encrypted pairing connection.

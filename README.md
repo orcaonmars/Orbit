@@ -34,7 +34,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Reads 200 screenshots in one message.** Tap **photo 37** in the answer to open that exact photo and check it.
 - **Compares answers.** Ask up to four models in the same chat.
 - **Turns receipts into a table.** Check it against your photos, then save it as CSV.
-- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start tasks, approve plans and review finished work.
+- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/PAIRING.md#pair-a-pc) to start tasks, approve plans and review finished work.
 - **Draws formulas and diagrams** on the phone, without internet.
 - **Brings your chats along** from ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 
@@ -55,7 +55,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 
 ## Help and contributing
 
-Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). Read how Orbit handles your data in [Privacy](PRIVACY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
 
 ## License
 
