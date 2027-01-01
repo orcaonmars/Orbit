@@ -90,7 +90,8 @@ private val decisionText = mapOf(
     "fix-started" to R.string.fleet_lead_log_fix_started, "sent-back" to R.string.fleet_lead_log_sent_back,
     "no-changes" to R.string.fleet_lead_log_no_changes, "undone" to R.string.fleet_lead_log_undone,
     "whole-accepted" to R.string.fleet_lead_log_whole_accepted, "whole-rejected" to R.string.fleet_lead_log_whole_rejected,
-    "whole-unreviewed" to R.string.fleet_lead_log_whole_unreviewed
+    "whole-unreviewed" to R.string.fleet_lead_log_whole_unreviewed, "steered" to R.string.fleet_lead_log_steered,
+    "tried-again" to R.string.fleet_lead_log_tried_again, "updated" to R.string.fleet_lead_log_updated
 )
 
 /** A word from a newer PC is shown as it came. */
@@ -107,7 +108,8 @@ internal fun exactDollars(micros: Long) = BigDecimal.valueOf(micros, 6).stripTra
 @Composable
 internal fun DeskLeadCard(
     run: DeskLeadRun, session: Any, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit = { _, _ -> },
-    allow: (DeskLeadTask, DeskLeadRaise) -> Unit = { _, _ -> }, review: () -> Unit = {}, act: (DeskLeadAction, String, () -> Unit) -> Unit
+    allow: (DeskLeadTask, DeskLeadRaise) -> Unit = { _, _ -> }, review: () -> Unit = {},
+    guide: ((DeskLeadTask?, String, () -> Unit) -> Unit)? = null, retry: ((String, () -> Unit) -> Unit)? = null, update: (() -> Unit)? = null, act: (DeskLeadAction, String, () -> Unit) -> Unit
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
@@ -160,7 +162,20 @@ internal fun DeskLeadCard(
         if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
         if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
         checkText[run.check]?.takeIf { run.phase == "ready" }?.let { DeskHint(uiResources.getString(it)) }
-        if (run.canReview) OrbitButton(uiResources.getString(R.string.fleet_lead_review_open), review, enabled = ready)
+        if (run.notes.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+            Text(uiResources.getString(R.string.fleet_lead_notes), style = type.labelMedium, color = colors.muted)
+            run.notes.forEach { DeskHint(if (it.task == null) it.text else uiResources.getString(R.string.fleet_lead_task, it.task, it.text)) }
+        }
+        if (run.canReview && run.clash.isNotEmpty() && update != null) {
+            OrbitProblem(uiResources.getString(R.string.fleet_lead_clash), warning = true)
+            run.clash.forEach { DeskHint(it) }
+            DeskHint(uiResources.getString(R.string.fleet_lead_clash_help))
+            OrbitButton(uiResources.getString(R.string.fleet_lead_update), update, enabled = ready)
+        }
+        if (run.canReview) OrbitButton(uiResources.getString(R.string.fleet_lead_review_open), review, enabled = ready,
+            style = if (run.clash.isNotEmpty() && update != null) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary)
+        if (guide != null && run.guidable.isNotEmpty()) key(session, run.id) { DeskLeadGuide(run, session, ready, guide) }
+        if (retry != null && run.canRetry) key(session, run.id) { DeskLeadRetry(run, session, ready, retry) }
         if (reviewing) {
             // Any listed model can still be given a task or a check later, so every provider on the list counts.
             val readers = (listOf(run.provider to runsOnPc(run.provider, run.model)) + run.models.map { it.provider to it.onPc }).distinct()
@@ -196,6 +211,55 @@ internal fun DeskLeadCard(
             }
         }
         if (run.log.isNotEmpty()) DeskLeadLog(run)
+    }
+}
+
+/** Guidance for all unfinished work or one task. It asks no model by itself. */
+@Composable
+private fun DeskLeadGuide(run: DeskLeadRun, session: Any, ready: Boolean, send: (DeskLeadTask?, String, () -> Unit) -> Unit) {
+    val uiResources = LocalResources.current
+    var open by remember { mutableStateOf(false) }
+    var number by remember { mutableStateOf<Int?>(null) }
+    var note by remember { mutableStateOf("") }
+    if (!open) {
+        OrbitButton(uiResources.getString(R.string.fleet_lead_guide), { open = true }, enabled = ready, style = OrbitButtonStyle.Secondary)
+        return
+    }
+    val task = run.guidable.find { it.number == number }
+    // The chosen task can finish while the owner writes. Its note never goes to the others instead.
+    val gone = number != null && task == null
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+        DeskHeading(uiResources.getString(R.string.fleet_lead_guide))
+        DeskHint(uiResources.getString(R.string.fleet_lead_guide_help))
+        Box {
+            var choosing by remember { mutableStateOf(false) }
+            OrbitButton(when {
+                gone -> uiResources.getString(R.string.fleet_lead_guide_gone)
+                task == null -> uiResources.getString(R.string.fleet_lead_guide_all)
+                else -> uiResources.getString(R.string.fleet_lead_task, task.number, task.name)
+            }, { choosing = true }, enabled = ready, style = OrbitButtonStyle.Secondary)
+            OrbitMenu(choosing, { choosing = false }) {
+                (listOf(null) + run.guidable).forEach { item ->
+                    OrbitMenuItem({ Text(if (item == null) uiResources.getString(R.string.fleet_lead_guide_all) else uiResources.getString(R.string.fleet_lead_task, item.number, item.name)) },
+                        { choosing = false; number = item?.number },
+                        trailingIcon = if (item?.number == number) ({ Icon(OrbitIcons.Check, null) }) else null, enabled = ready)
+                }
+            }
+        }
+        DeskDraftField(session, DeskDraft.LeadGuide, run.id to number, note, ready) { note = it }
+        OrbitButton(uiResources.getString(R.string.fleet_lead_guide_send), { send(task, note) { note = ""; open = false; number = null } }, enabled = ready && !gone && note.isNotBlank())
+    }
+}
+
+/** Another try for what a run that ended left open. */
+@Composable
+private fun DeskLeadRetry(run: DeskLeadRun, session: Any, ready: Boolean, send: (String, () -> Unit) -> Unit) {
+    val uiResources = LocalResources.current
+    var note by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+        DeskHint(uiResources.getString(if (run.planless) R.string.fleet_lead_retry_plan_help else R.string.fleet_lead_retry_help))
+        DeskDraftField(session, DeskDraft.LeadRetry, run.id, note, ready) { note = it }
+        OrbitButton(uiResources.getString(R.string.fleet_lead_retry), { send(note) { note = "" } }, enabled = ready, style = OrbitButtonStyle.Secondary)
     }
 }
 

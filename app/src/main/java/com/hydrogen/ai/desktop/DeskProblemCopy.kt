@@ -18,6 +18,7 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         LEAD_DENIED -> R.string.fleet_lead_problem_denied
         LEAD_REVIEW_OLD -> R.string.fleet_lead_problem_review_old
         LEAD_REVIEW_OFF -> R.string.fleet_lead_problem_review_off
+        LEAD_RETRY_DENIED -> R.string.fleet_lead_problem_retry
         LEAD_GONE -> R.string.fleet_lead_problem_gone
         SETTINGS_GONE -> R.string.pc_settings_gone
         SETTINGS_UNCONFIRMED -> R.string.pc_settings_unconfirmed

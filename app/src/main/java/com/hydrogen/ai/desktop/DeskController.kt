@@ -935,6 +935,28 @@ internal class DeskController(
         leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { raiseLeadCap(reviewed, task, raise) }
     }
 
+    /** Guide work that is under way. The task must still take it, so a note never reaches other work instead. */
+    fun guideLead(reviewed: DeskLeadRun, task: DeskLeadTask?, note: String, sent: () -> Unit) {
+        if (!showingFleet || info?.fleetLeadSteer != true || note.isBlank() || note.length > LEAD_NOTE_LIMIT) return
+        val still = { run: DeskLeadRun -> if (task == null) run.guidable.isNotEmpty() else run.guidable.any { it.number == task.number } }
+        if (!still(reviewed)) return
+        leadStep(reviewed, sent, still) {
+            val run = checkNotNull(lead)
+            guideLead(run, task?.let { chosen -> run.guidable.first { it.number == chosen.number } }, note)
+        }
+    }
+
+    fun retryLead(reviewed: DeskLeadRun, note: String, sent: () -> Unit) {
+        if (!showingFleet || info?.fleetLeadSteer != true || !reviewed.canRetry || note.length > LEAD_NOTE_LIMIT) return
+        leadStep(reviewed, sent, { it.canRetry && it.phase == reviewed.phase }) { retryLead(reviewed, note) }
+    }
+
+    /** Have workers redo exactly the files that were on screen. */
+    fun updateLead(reviewed: DeskLeadRun) {
+        if (!showingFleet || info?.fleetLeadUpdate != true || !reviewed.canReview || reviewed.clash.isEmpty()) return
+        leadStep(reviewed, {}, { it.canReview && it.clash == reviewed.clash }) { updateLead(reviewed) }
+    }
+
     /** Read every change of the finished run. This decides nothing. */
     fun openLeadReview(reviewed: DeskLeadRun) {
         if (!showingFleet || !reviewed.canReview) return
@@ -949,6 +971,8 @@ internal class DeskController(
                 reviewLead(current)
             } catch (refusal: DeskRefusal) {
                 if (refusal.code != "fleet-disabled") refreshFleet()
+                // The run now names the files that stand in the way, which says more than the refusal.
+                if (info?.fleetLeadUpdate == true && lead?.id == current.id && lead?.clash?.isNotEmpty() == true) return@submit
                 throw refusal
             }
             if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)

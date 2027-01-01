@@ -232,6 +232,32 @@ class DeskLeadTest {
         assertFalse(picks { it.replace("plan-review", "ready") }.canReview)
     }
 
+    @Test fun readsGuidanceAnotherTryAndTheFilesInTheWay() {
+        val run = checkNotNull(read { it.replace("plan-review", "running").replace("\"log\":", "\"notes\":[{\"text\":\"Keep it short\"},{\"text\":\"Use CSV\",\"task\":2}],\"log\":")
+            .replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"") })
+        assertEquals(listOf(DeskLeadNote("Keep it short", null), DeskLeadNote("Use CSV", 2)), run.notes)
+        assertEquals(listOf(2), run.guidable.map { it.number })
+        assertFalse(run.canRetry)
+        assertTrue(run.clash.isEmpty())
+        assertTrue(checkNotNull(read()).guidable.isEmpty())
+        val clash = checkNotNull(read { it.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"canRetry\":true,\"clash\":[\"src/a.md\"],\"full\":") })
+        assertEquals(listOf("src/a.md"), clash.clash)
+        assertTrue(clash.canRetry)
+    }
+
+    @Test fun anotherTryMakesANewPlanOnlyWhenNoneWasApproved() {
+        val stopped = { text: String -> text.replace("plan-review", "stopped").replace("\"state\":\"waiting\"", "\"state\":\"skipped\"") }
+        assertTrue(checkNotNull(read(stopped)).planless)
+        assertFalse(checkNotNull(read { stopped(it).replaceFirst("\"attempt\":0", "\"attempt\":1") }).planless)
+        assertFalse(checkNotNull(read { stopped(it).replace("\"kind\":\"plan-drafted\"", "\"kind\":\"plan-approved\"") }).planless)
+    }
+
+    @Test fun aPlanWithOtherGuidanceIsAnotherPlan() {
+        assertNotEquals(checkNotNull(read()).plan, checkNotNull(read { it.replace("\"log\":", "\"notes\":[{\"text\":\"Use CSV\"}],\"log\":") }).plan)
+        // Text that isn't shown whole leaves the decision to the PC.
+        assertTrue(checkNotNull(read { it.replace("\"log\":", "\"notes\":[{\"text\":\"" + "x".repeat(501) + "\"}],\"log\":") }).reviewOnPc)
+    }
+
     @Test fun refusesAMalformedRun() {
         for ((from, to) in listOf("\"number\":2" to "\"number\":1", "\"turns\":20" to "\"turns\":\"20\"", "\"capUsd\":2" to "\"capUsd\":-1",
             "\"run\":\"run-1\"" to "\"run\":\"../run\"", "\"full\":false" to "\"full\":\"no\"")) {

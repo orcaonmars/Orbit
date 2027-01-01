@@ -38,6 +38,8 @@ internal class DeskTestPeer : AutoCloseable {
         fileReview: Boolean = false,
         fleetLead: Boolean = false,
         leadPicks: Boolean = false,
+        /** A PC that takes guidance, tries again and redoes files the owner's branch changed. */
+        leadSteer: Boolean = false,
         leadStart: Boolean = false,
         fleetDecide: Boolean = false,
         chatSync: Boolean = false,
@@ -103,7 +105,7 @@ internal class DeskTestPeer : AutoCloseable {
                     val advertised = if (wrongHelloId) "unexpected" else phoneId
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
-                    val lead = if (fleetLead) ""","fleetLead":true,"fleetLeadPicks":$leadPicks""" else ""
+                    val lead = if (fleetLead) ""","fleetLead":true,"fleetLeadPicks":$leadPicks,"fleetLeadSteer":$leadSteer,"fleetLeadUpdate":$leadSteer""" else ""
                     val start = if (leadStart) ""","fleetLeadStart":true""" else ""
                     val decide = if (fleetDecide) ""","fleetDecide":true""" else ""
                     val chats = (if (chatSync) ""","chatSync":true""" else "") + (if (settingsApprovals) ""","settingsApprovals":true""" else "") + if (pcModels) ""","pcModels":true""" else ""

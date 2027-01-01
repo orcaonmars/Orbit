@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 internal const val LEAD_NOTE_LIMIT = 500
 internal const val LEAD_CHANGED = "This run changed. Review its latest plan or status."
 internal const val LEAD_DENIED = "Your PC didn’t accept this. Refresh, then review the latest plan or check the run there."
+internal const val LEAD_RETRY_DENIED = "Your PC can’t try this again from here. Open the Fleet lead tab there."
 internal const val LEAD_GONE = "That run is no longer on your PC, or its folder isn’t shared."
 internal const val LEAD_UNCONFIRMED = "Your PC didn’t confirm this. Check the run there before trying again."
 
@@ -64,10 +65,14 @@ internal data class DeskLeadDecision(
     val seq: Long, val at: Long, val by: String, val kind: String, val task: Int?, val detail: String
 )
 
+/** What the owner added while the work was under way. Without a task it is for everything unfinished. */
+internal data class DeskLeadNote(val text: String, val task: Int?)
+
 /** Everything an approval covers. Two equal plans show the owner the same thing. */
 internal data class DeskLeadPlan(
     val revision: String?, val goal: String, val folder: String, val commit: String, val provider: String, val model: String,
-    val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any?>>, val models: List<DeskLeadModel>
+    val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any?>>, val models: List<DeskLeadModel>,
+    val notes: List<DeskLeadNote>
 )
 
 /** The PC’s own words, always last in its problem text. */
@@ -90,8 +95,21 @@ internal data class DeskLeadRun(
      * The part of [spentUsd] the PC only holds because its real cost is unknown. Zero means part of the cost is unknown
      * and nothing is held for it. Null means the PC doesn’t say, which older PCs never do, so it is no promise either way.
      */
-    val unknownUsd: Double? = null
+    val unknownUsd: Double? = null,
+    /** The owner's guidance so far, oldest first. */
+    val notes: List<DeskLeadNote> = emptyList(),
+    /** The run ended with unfinished tasks and can go on with them. */
+    val canRetry: Boolean = false,
+    /** Files the owner's branch changed too. The result can’t be applied before a worker redid them. */
+    val clash: List<String> = emptyList()
 ) {
+    /** Tasks that still take guidance. */
+    val guidable get() = if (phase == "running" || phase == "interrupted")
+        tasks.filter { it.state in setOf("waiting", "asking", "capped", "running") } else emptyList()
+
+    /** No plan was approved, so trying again starts with a new one. Stop marks the tasks of a declined plan as skipped too. */
+    val planless get() = branch.isBlank() && tasks.none { it.attempt > 0 } && log.none { it.kind == "plan-approved" }
+
     /** What went wrong. The PC ends it with [COST_OPEN] for older apps, which the cost line here says itself when [unknownUsd] is 0. */
     val shownProblem get() = if (capUsd != null && unknownUsd == 0.0) problem.removeSuffix(COST_OPEN).trimEnd() else problem
 
@@ -101,7 +119,7 @@ internal data class DeskLeadRun(
     val programs get() = tasks.any { it.program != null }
 
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
-        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why, it.program, it.done) }, models)
+        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why, it.program, it.done) }, models, notes)
 
     val stage get() = when (phase) {
         "planning", "running" -> RunStage.RUNNING
@@ -205,6 +223,9 @@ internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
         }
     }
     require(tasks.distinctBy { it.number }.size == tasks.size)
+    val notes = (view["notes"] as? JsonArray).orEmpty().also { require(it.size <= 3000) }.map { row ->
+        with(row.jsonObject) { DeskLeadNote(shown(string("text"), LEAD_NOTE_LIMIT), if ("task" in this) count("task", 1..12) else null) }
+    }
     val phase = note(view.string("phase"), 32)
     if (view["reviewOnPc"] == JsonPrimitive(true) || ("programCosts" in view && tasks.none { it.program != null })) whole = false
     val revision = view.optionalText("revision").takeIf {
@@ -221,6 +242,8 @@ internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
         tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
-        phase == "ready" && tasks.none { it.program != null } && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd")
+        phase == "ready" && tasks.none { it.program != null } && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd"),
+        notes, view["canRetry"] == JsonPrimitive(true),
+        (view["clash"] as? JsonArray).orEmpty().also { require(it.size <= 50) }.map { note(it.jsonPrimitive.also { path -> require(path.isString) }.content, 300) }
     )
 }

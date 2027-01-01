@@ -413,6 +413,31 @@ internal class DeskClient(
         }
     }
 
+    /** Guides one task, or all unfinished work without one. Workers read it before their next step. */
+    suspend fun guideLead(run: DeskLeadRun, task: DeskLeadTask?, note: String) {
+        require(run.guidable.isNotEmpty() && (task == null || task in run.guidable) && note.isNotBlank() && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run) {
+            put("action", "steer")
+            if (task != null) put("task", task.number)
+            put("note", note.trim())
+        }
+    }
+
+    /** Goes on with the unfinished tasks. The PC refuses when that could bill a cut-off request twice. */
+    suspend fun retryLead(run: DeskLeadRun, note: String) {
+        require(run.canRetry && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run, LEAD_RETRY_DENIED) {
+            put("action", "retry")
+            if (note.isNotBlank()) put("note", note.trim())
+        }
+    }
+
+    /** Has workers redo the files that the owner's branch changed too. The branch itself stays as it is. */
+    suspend fun updateLead(run: DeskLeadRun) {
+        require(run.canReview && run.clash.isNotEmpty())
+        leadRequest(run) { put("action", "update") }
+    }
+
     /** Names the amounts that were on screen. The PC refuses if continuing would now need more. */
     suspend fun raiseLeadCap(run: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
         require(run.raiseFor(task) == raise)
