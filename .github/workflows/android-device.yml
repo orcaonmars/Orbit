@@ -142,7 +142,7 @@ jobs:
 
       - name: Retain only the cropped picker screenshots
         if: ${{ steps.first_offline_answer.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: offline-picker-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
@@ -236,7 +236,7 @@ jobs:
 
       - name: Retain device results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-device-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
@@ -268,7 +268,7 @@ jobs:
 
       - name: Retain the cold launch report
         if: ${{ always() && !cancelled() && hashFiles('device-results/cold-launch.json') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cold-launch-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
