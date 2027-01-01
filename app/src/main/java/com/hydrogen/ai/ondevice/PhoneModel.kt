@@ -7,6 +7,9 @@ internal interface PhoneModel : AutoCloseable {
     suspend fun status(): PhoneModelStatus
     fun download(): Flow<PhoneDownload>
     suspend fun answer(prompt: String): PhoneAnswer
+
+    /** Models that can time generation report its elapsed nanoseconds on a completed answer only. */
+    suspend fun answerWithTiming(prompt: String, onGenerated: (Long) -> Unit): PhoneAnswer = answer(prompt)
 }
 
 internal enum class PhoneModelStatus { AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE }

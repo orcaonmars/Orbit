@@ -1,0 +1,4 @@
+<resources>
+    <string name="phone_speed_test_saved">Speed test saved</string>
+    <string name="phone_speed_test_empty">No speed result. Try again when the model is ready.</string>
+</resources>

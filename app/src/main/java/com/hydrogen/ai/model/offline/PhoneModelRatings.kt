@@ -27,15 +27,21 @@ internal data class PhoneModelRating(val speed: PhoneWordSpeed?, val quality: In
 
 /** One decision for the catalog and the installed list. Quality is a capacity heuristic, not a benchmark. */
 internal object PhoneModelRatings {
-    private val quantFormat = Regex("""I?Q([1234568])(?:_[A-Z0-9]+)*""")
-
     private fun bits(quant: String?): Int? {
         val name = quant?.takeIf { it.length <= 64 }?.trim()?.uppercase(Locale.ROOT) ?: return null
         return when (name) {
-            "F32", "FP32" -> 32
+            // Conventional formats recognized by the pinned runtime, grouped by nominal
+            // precision for estimation. A plausible-looking filename suffix is not a format.
+            "Q1_0", "IQ1_S", "IQ1_M" -> 1
+            "Q2_0", "Q2_K", "Q2_K_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ2_M", "TQ1_0", "TQ2_0" -> 2
+            "Q3_K_S", "Q3_K_M", "Q3_K_L", "IQ3_XXS", "IQ3_XS", "IQ3_S", "IQ3_M" -> 3
+            "Q4_0", "Q4_1", "Q4_K_S", "Q4_K_M", "IQ4_NL", "IQ4_XS" -> 4
+            "Q5_0", "Q5_1", "Q5_K_S", "Q5_K_M" -> 5
+            "Q6_K" -> 6
+            "Q8_0" -> 8
             "F16", "FP16", "BF16" -> 16
-            "TQ1_0", "TQ2_0" -> 2
-            else -> quantFormat.matchEntire(name)?.groupValues?.get(1)?.toInt()
+            "F32", "FP32" -> 32
+            else -> null
         }
     }
 

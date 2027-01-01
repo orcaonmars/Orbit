@@ -69,6 +69,12 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 check(file.delete())
                 store.put(InstalledModel("", label, hash, installed.length(), "Test fixture", "F32", 5_000))
                 ui.click(choose)
+                val ratings = PhonePickerRatingJourney(ui, ctx.resources, label)
+                ratings.beforeFirstAnswer(leaveSettings = {
+                    check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+                    ui.waitFor(choose)
+                    check(!SharedPrefsRelayConfigStore(ctx).loadConfig().isConfigured)
+                }, captureSettings = { capture(activity, "offline-picker-settings.png") })
                 var row: AccessibilityNodeInfo? = ui.waitFor(label, scroll = true) {
                     it.text?.toString()?.lineSequence()?.any { part -> part == label } == true
                 }
@@ -172,6 +178,33 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                     throw IllegalStateException("Restored question not found: $snapshot", missing)
                 }
                 ui.click(label)
+                check(ModelStore(ctx.filesDir).list().single { it.sha256 == hash }.measuredWordsPerSecond?.let {
+                    it.isFinite() && it > 0
+                } == true) { "The completed native answer did not save a measured word rate" }
+                val conversations = FileConversationStore(File(ctx.filesDir, "hydrogen_chats"))
+                val beforeBenchmark = runBlocking { conversations.loadConversations().associate { it.id to it.messages } }
+                ratings.afterReopening(
+                    readRate = { store.list().single { it.sha256 == hash }.measuredWordsPerSecond },
+                    seedAndReopen = { sentinel ->
+                        check(store.recordWordsPerSecond(hash, sentinel))
+                        check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+                        // Observe the restored chat before reopening, not a stale model row in the closing sheet.
+                        ui.waitFor("restored message after closing the picker") { node ->
+                            listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                                node.contentDescription?.toString() == MessageA11y.label(
+                                    MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
+                                    restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
+                                )
+                            }
+                        }
+                        ui.click(label)
+                    },
+                    onMeasured = { capture(activity, "offline-picker-measured.png") },
+                    onRecommended = { capture(activity, "offline-picker-recommended.png") },
+                )
+                check(runBlocking { conversations.loadConversations().associate { it.id to it.messages } } == beforeBenchmark) {
+                    "Testing speed must not create a chat or change its messages"
+                }
                 val remove = ctx.getString(R.string.offline_remove_title, label)
                 ui.click(remove, scroll = true)
                 val receipts = ctx.getSharedPreferences("orbit_phone_load", android.content.Context.MODE_PRIVATE)
