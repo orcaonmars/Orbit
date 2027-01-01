@@ -2235,6 +2235,13 @@
     <string name="about_tagline">Open-source AI chat for your phone and your PC.</string>
     <string name="about_whats_new">What\'s new</string>
     <string name="about_open_source_licenses">Open source licenses</string>
+    <string name="about_installed_from">Installed from %1$s.</string>
+    <string name="about_installed_file">Installed from an APK file.</string>
+    <string name="about_signed">Signed with Orbit’s release key.</string>
+    <string name="about_signed_other">Not signed with Orbit’s release key. If you didn’t build this copy yourself, get Orbit from its GitHub page.</string>
+    <string name="about_certificate">Certificate SHA-256</string>
+    <string name="about_certificate_missing">Android didn’t give one certificate for this copy.</string>
+    <string name="about_certificate_details">A changed copy could show anything here. To be sure, check the APK on a computer. SECURITY.md on GitHub says how.</string>
     <string name="about_backup_reminder">Back up your chats from time to time.</string>
     <string name="about_app_license">Orbit itself is free software under the GNU Affero General Public License 3.0 (AGPL-3.0).</string>
     <string name="about_licenses_intro">Orbit is built on these open source libraries. Thank you to the people who make them.</string>

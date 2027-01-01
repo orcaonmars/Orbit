@@ -1,0 +1,18 @@
+appId: io.github.orcaonmars.orbit.debug
+name: 200 photos are attached and reviewed before anything is sent
+---
+- runScript:
+    file: steps/total.js
+- runFlow: steps/connect.yaml
+- runFlow: steps/add-200-photos.yaml
+- tapOn: "196 more photos"
+- assertVisible: "Photo 5 of 200"
+- tapOn: "Remove from draft"
+- assertVisible: "199 photos in 7 rounds.*"
+- tapOn: "Clear all"
+- assertNotVisible: ".*photos in 7 rounds.*"
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: ""
+      TIMES: ${output.total}

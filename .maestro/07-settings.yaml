@@ -1,0 +1,23 @@
+appId: io.github.orcaonmars.orbit.debug
+name: A setting and the provider are kept after a restart
+---
+- runFlow: steps/connect.yaml
+- tapOn: "Open conversations"
+- tapOn: "Profile and settings"
+- tapOn: "Appearance"
+- assertVisible: "Always dark"
+- tapOn: "Always light"
+- assertVisible:
+    checked: true
+    containsDescendants:
+      - text: "Always light"
+- stopApp
+- launchApp
+- assertVisible: "Orbit Test Model"
+- tapOn: "Open conversations"
+- tapOn: "Profile and settings"
+- tapOn: "Appearance"
+- assertVisible:
+    checked: true
+    containsDescendants:
+      - text: "Always light"

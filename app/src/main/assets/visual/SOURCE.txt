@@ -1,16 +1,16 @@
 The libraries an interactive visual can ask for. Each is one script that scripts/drawings builds.
 
 chart.js
-Made of:  chart.js 4.6.3 and @kurkle/color 0.6.6
-SHA-256 of the file:     25a30833765dbf96f1d805ce9d6c23fc2d0f3fa2d209b0985e9053816e37eac7
+Made of:  chart.js 4.6.4 and @kurkle/color 0.6.6
+SHA-256 of the file:     c27e1d341e43e0f0792b109c151bb8646d53498b7c656076848445ebf84687aa
 
 three.js
-Made of:  three 0.187.0 with its OrbitControls
-SHA-256 of the file:     fbd3da371e934eddeac136d6cfafe8773ad50b7ac9a9cc4f38f523cc10741cc9
+Made of:  three 0.188.0 with its OrbitControls
+SHA-256 of the file:     65fa7e39c1856c965380c6a97c6cad2ad36c8fef1ba4b42213637047639f3450
 
 katex.js
-Made of:  katex 0.19.1 with its auto-render extension, style sheet and fonts
-SHA-256 of the file:     260c569770744afe4d167907f79621516a6f70d339880b4ba533e365780f49dd
+Made of:  katex 0.19.2 with its auto-render extension, style sheet and fonts
+SHA-256 of the file:     a9add3afe61dc8d7e69c0910a8adfd617fdc2fca8c0454a0e6696216b041fa6f
 
 License:  MIT, see assets/licenses/visuals.txt, and OFL 1.1 for the KaTeX fonts, see assets/licenses/OFL-KaTeX.txt
 

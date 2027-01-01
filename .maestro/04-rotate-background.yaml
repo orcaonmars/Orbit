@@ -1,0 +1,28 @@
+appId: io.github.orcaonmars.orbit.debug
+name: A reply survives turning the phone and leaving the app
+---
+- runFlow: steps/connect.yaml
+- tapOn: "Message"
+- inputText: "slow turn"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*word3 .*"
+    timeout: 30000
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible: "Stop reply"
+- setOrientation: PORTRAIT
+- pressKey: Home
+- extendedWaitUntil:
+    notVisible: "Stop reply"
+    timeout: 5000
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Try again"
+    timeout: 120000
+- assertVisible: "(?s).*word1 word2 .*word240 finished\\..*"
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "slow turn"
+      TIMES: "1"
