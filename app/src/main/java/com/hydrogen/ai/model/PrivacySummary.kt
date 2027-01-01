@@ -31,7 +31,7 @@ data class PrivacyFacts(
 data class PrivacySection(val title: String, val lines: List<String>)
 
 /** Where chat messages end up, from most private to least. */
-enum class MessageDestination { NOWHERE, THIS_DEVICE, EMULATOR_HOST, LOCAL_NETWORK, INTERNET }
+enum class MessageDestination { NOWHERE, THIS_DEVICE, PAIRED_PC, EMULATOR_HOST, LOCAL_NETWORK, INTERNET }
 
 /**
  * Plain-language text for the Privacy & data page. Pure Kotlin so every sentence is unit-tested: the page must
@@ -50,6 +50,7 @@ object PrivacySummary {
 
     fun destinationOf(route: ProviderRoute, endpointUrl: String): MessageDestination {
         if (route == ProviderRoute.LOCAL_OFFLINE) return MessageDestination.NOWHERE
+        if (route == ProviderRoute.PC_MODEL) return if (PcServer.ofUrl(endpointUrl) == null) MessageDestination.NOWHERE else MessageDestination.PAIRED_PC
         val host = hostOf(endpointUrl) ?: return MessageDestination.NOWHERE
         return when {
             isLoopback(host) -> MessageDestination.THIS_DEVICE
@@ -83,6 +84,7 @@ object PrivacySummary {
         val first = when (destination) {
             MessageDestination.NOWHERE -> text(if (facts.route == ProviderRoute.LOCAL_OFFLINE) NO_DEVICE else NO_PROVIDER)
             MessageDestination.THIS_DEVICE -> text(DEST_PHONE, host.orEmpty())
+            MessageDestination.PAIRED_PC -> text(DEST_PC)
             MessageDestination.EMULATOR_HOST -> text(DEST_EMULATOR)
             MessageDestination.LOCAL_NETWORK -> {
                 val warning = when {

@@ -64,7 +64,7 @@ internal suspend fun ChatViewModel.checkpointSend(chatId: String, replyId: Strin
 /** The current model first, then the saved backups on other services. Null keeps the ordinary single-service path. */
 private fun ChatViewModel.relayPlanFor(selected: RelayConfig): com.hydrogen.ai.network.RelayPlan? {
     val order = relayOrder
-    if (selected.route == ProviderRoute.LOCAL_OFFLINE || !order.enabled || order.backups.isEmpty()) return null
+    if (selected.route == ProviderRoute.LOCAL_OFFLINE || selected.route == ProviderRoute.PC_MODEL || !order.enabled || order.backups.isEmpty()) return null
     val first = ChatConnectionPreference.capture(selected) ?: return null
     val carry = runCatching { com.hydrogen.ai.network.RelayCarry.valueOf(order.carry) }
         .getOrDefault(com.hydrogen.ai.network.RelayCarry.BALANCED)
@@ -140,6 +140,8 @@ fun ChatViewModel.answerToolAsk(ask: com.hydrogen.ai.mcp.ToolAsk, permit: com.hy
 private class ToolTurn(val askAll: Boolean, val pastCap: Boolean)
 
 private fun ChatViewModel.toolLoop(target: Pair<String, String>, config: RelayConfig, turn: ToolTurn): com.hydrogen.ai.mcp.ToolLoop? {
+    // The link to the PC's own models carries words only.
+    if (config.route == ProviderRoute.PC_MODEL) return null
     // A hosted web search and tools can't share a request on every service.
     val servers = toolServers.takeUnless { config.webSearchEnabled } ?: return null
     return com.hydrogen.ai.mcp.ToolLoop(

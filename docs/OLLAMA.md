@@ -1,7 +1,10 @@
-# Use Ollama on your PC from Orbit on Android
+# Use Ollama or LM Studio on your PC from Orbit on Android
 
-You don’t need an Orbit Desktop pairing for this. Ollama runs the model on your
-computer; the phone sends requests to that server.
+**The easiest way is a [paired PC](DESKTOP-PREVIEW.md#chat-with-the-pcs-models).** It is encrypted, works at home and away, and
+you don’t open the model server to your network. It carries text only.
+
+Without Orbit Desktop, the phone can also send requests straight to the server, as described below for Ollama. Use this
+for chats with photos.
 
 1. [Install Ollama](https://ollama.com/download) and open it on your PC.
 2. Download a local chat model that fits the PC. Pick one with image support for
@@ -45,7 +48,7 @@ In **Models and providers**, choose **More: local servers and custom → Ollama*
 Enter the PC address in **Server URL**, for example `http://192.168.1.20:11434`.
 Replace the example with your PC’s actual address. On a [paired phone](DESKTOP-PREVIEW.md#pair-a-pc)
 you can also choose **Orbit Desktop → Local model server → Set up Ollama**.
-That fills in a suggested address. Verify it on the PC. The model request
+That fills in a suggested address. Verify it on the PC. A request to such an address
 doesn’t use the encrypted pairing connection.
 
 ## Test the model
