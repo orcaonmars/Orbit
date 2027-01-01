@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
     /** Pending share from another app; consumed once by ChatScreen. */
     private var pendingShare by mutableStateOf<SharedContent?>(null)
+    private var pendingModelLink by mutableStateOf<String?>(null)
 
     /** Pending launcher-shortcut or Quick Settings tile action; consumed once by ChatScreen. */
     private var pendingQuickAction by mutableStateOf<QuickAction?>(null)
@@ -94,9 +95,11 @@ class MainActivity : ComponentActivity() {
         }
         // Only on a fresh launch, so a rotation never re-applies the same share.
         if (savedInstanceState == null) {
-            pendingShare = readShare(intent)
+            pendingModelLink = com.hydrogen.ai.ui.sharedModelLink(intent)
+            if (pendingModelLink == null) pendingShare = readShare(intent)
             pendingQuickAction = QuickActionIntents.take(intent)
         } else {
+            pendingModelLink = savedInstanceState.getString(MODEL_LINK)
             pendingQuickAction = QuickAction.entries.firstOrNull { it.name == savedInstanceState.getString(QUICK_ACTION) }
         }
 
@@ -208,6 +211,11 @@ class MainActivity : ComponentActivity() {
                     desktopAlertToken = pendingDesktopAlert,
                     onDesktopAlertClosed = { pendingDesktopAlert = null }
                 )
+                pendingModelLink?.let { link ->
+                    androidx.compose.runtime.key(link) {
+                        com.hydrogen.ai.ui.PhoneModelBrowser(link) { pendingModelLink = null }
+                    }
+                }
                 }
             }
         }
@@ -225,18 +233,22 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
+        pendingModelLink?.let { outState.putString(MODEL_LINK, it) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readShare(intent)?.let { pendingShare = it }
+        val link = com.hydrogen.ai.ui.sharedModelLink(intent)
+        if (link != null) pendingModelLink = link
+        else readShare(intent)?.let { pendingModelLink = null; pendingShare = it }
         QuickActionIntents.take(intent)?.let { pendingQuickAction = it }
         DesktopAlertNotifications(applicationContext).knownToken(intent)?.let { pendingDesktopAlert = it }
     }
 
     private companion object {
+        const val MODEL_LINK = "modelLinkReview"
         const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
         const val QUICK_ACTION = "pendingLauncherAction"
 

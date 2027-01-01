@@ -26,6 +26,7 @@ internal enum class PhoneDownloadReason(val code: String, val message: Int) {
     CONNECTION("network", R.string.model_transfer_connection),
     FOREGROUND("foreground", R.string.model_transfer_foreground),
     ACCESS("access", R.string.model_transfer_access),
+    PAUSED("paused", R.string.hub_browser_paused),
     USER_CANCELLED("user_cancelled", R.string.model_transfer_user_cancelled),
     APP_CANCELLED("app_cancelled", R.string.model_transfer_app_cancelled),
     SYSTEM_NETWORK("system_network", R.string.model_transfer_system_network),
@@ -55,7 +56,7 @@ internal object PhoneDownloadStatus {
         WorkInfo.State.RUNNING -> PhoneDownloadReason.RUNNING
         WorkInfo.State.FAILED -> PhoneDownloadReason.read(info.outputData.getString("reason"))
             ?.takeIf { it in failureReasons } ?: PhoneDownloadReason.UNKNOWN
-        WorkInfo.State.CANCELLED -> if (remembered == PhoneDownloadReason.USER_CANCELLED)
+        WorkInfo.State.CANCELLED -> if (remembered == PhoneDownloadReason.USER_CANCELLED || remembered == PhoneDownloadReason.PAUSED)
             remembered else stopped(osStopReason)
             ?: remembered?.takeIf { it in systemReasons || it == PhoneDownloadReason.APP_CANCELLED }
             ?: PhoneDownloadReason.UNKNOWN
@@ -113,6 +114,9 @@ internal class PhoneDownloadReceipts(private val directory: File) {
     fun cancelled(digest: String, work: UUID, attempt: Int) =
         save(digest, work, attempt, PhoneDownloadReason.USER_CANCELLED, allowNew = true)
 
+    fun paused(digest: String, work: UUID, attempt: Int) =
+        save(digest, work, attempt, PhoneDownloadReason.PAUSED, allowNew = true)
+
     fun record(digest: String, work: UUID, attempt: Int, reason: PhoneDownloadReason) =
         save(digest, work, attempt, reason, allowNew = false)
 
@@ -125,8 +129,8 @@ internal class PhoneDownloadReceipts(private val directory: File) {
             if (previous == null && !allowNew) return false
             if (previous != null) {
                 if (previous.work != work) return false
-                if (previous.work == work && (previous.attempt > attempt ||
-                        previous.reason == PhoneDownloadReason.USER_CANCELLED)) return false
+                if (previous.attempt > attempt || previous.reason == PhoneDownloadReason.USER_CANCELLED ||
+                    previous.reason == PhoneDownloadReason.PAUSED) return false
             }
             try {
                 SafeFileReplace.writeText(entry, "$work|$attempt|${reason.code}")

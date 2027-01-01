@@ -1,9 +1,11 @@
 package com.hydrogen.ai.model.download
 
+import com.hydrogen.ai.model.offline.HubModelLink
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -13,15 +15,17 @@ import java.security.MessageDigest
 /** The reference is pinned to the revision that supplied the LFS SHA-256 and file length. */
 internal data class ModelFileRef(val repo: String, val revision: String, val path: String, val size: Long, val sha256: String) {
     init {
-        require(repo.split('/').let { it.size == 2 && it.all(::segment) })
+        require(HubModelLink.validModelRepo(repo))
         require(path.length <= 512 && path.split('/').all(::segment) && path.endsWith(".gguf", true))
         require(revision.matches(Regex("[a-f0-9]{40}")) && sha256.matches(Regex("[a-f0-9]{64}")))
         require(size in 1..(Long.MAX_VALUE - DISK_MARGIN))
     }
-    val url: URL get() = URL("https://huggingface.co/$repo/resolve/$revision/$path")
+    // Encode a decoded catalog path once. A space in a shared file name must stay a path character.
+    val url: URL get() = URI("https", "huggingface.co", "/$repo/resolve/$revision/$path", null).toURL()
 
     companion object {
-        private fun segment(s: String) = s.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,127}")) && !s.contains("..")
+        private val fileSegment = Regex("[A-Za-z0-9_][A-Za-z0-9._ -]{0,127}")
+        private fun segment(s: String) = fileSegment.matches(s) && !s.endsWith(' ') && !s.contains("..")
     }
 }
 
@@ -35,7 +39,9 @@ internal class VerifiedModelTransfer(
     private val space: (File) -> Long = File::getUsableSpace,
     private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
-    fun download(ref: ModelFileRef, active: () -> Unit = {}): File = synchronized(locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]) {
+    fun download(ref: ModelFileRef, active: () -> Unit = {}): File = download(ref, null, active)
+
+    fun download(ref: ModelFileRef, addOn: ModelFileRef?, active: () -> Unit): File = synchronized(lock(ref)) {
         active()
         Files.createDirectories(directory.toPath())
         require(!Files.isSymbolicLink(directory.toPath()))
@@ -46,9 +52,11 @@ internal class VerifiedModelTransfer(
         if (result.exists() && result.length() == ref.size && digest(result, active) == ref.sha256) return@synchronized result
         if (result.exists()) Files.delete(result.toPath())
         if (part.length() > ref.size) Files.delete(part.toPath())
+        // The check at review time can be stale by the time Android starts the work.
+        val reserve = addOn?.let { remaining(it) } ?: 0L
         fun checkSpace(written: Long) {
-            // Usable space already excludes the bytes held in the partial file.
-            if (space(directory) < (ref.size - written) + DISK_MARGIN) throw NotEnoughDisk()
+            // Usable space already excludes the bytes held in the partial files.
+            if (space(directory) - reserve < (ref.size - written) + DISK_MARGIN) throw NotEnoughDisk()
         }
         if (part.length() < ref.size) {
             val offset = part.length()
@@ -101,8 +109,16 @@ internal class VerifiedModelTransfer(
         result
     }
 
+    private fun remaining(ref: ModelFileRef): Long {
+        val file = File(directory, "${ref.sha256}.gguf")
+        if (Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && file.length() == ref.size) return 0L
+        val part = File(directory, "${ref.sha256}.part")
+        val written = if (Files.isRegularFile(part.toPath(), NOFOLLOW_LINKS)) part.length() else 0L
+        return ref.size - (written.takeIf { it in 0..ref.size } ?: 0L)
+    }
+
     /** Explicit discard only removes a resumable partial, never a finished model. */
-    fun discardPartial(ref: ModelFileRef) = synchronized(locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]) {
+    fun discardPartial(ref: ModelFileRef) = synchronized(lock(ref)) {
         require(!Files.isSymbolicLink(directory.toPath()))
         Files.deleteIfExists(File(directory, "${ref.sha256}.part").toPath())
     }
@@ -130,6 +146,7 @@ internal class VerifiedModelTransfer(
 
     companion object {
         private val locks = Array(32) { Any() }
+        private fun lock(ref: ModelFileRef) = locks[(ref.sha256.hashCode() and 0x7fffffff) % locks.size]
         internal fun digest(file: File, active: () -> Unit = {}): String {
             val hash = MessageDigest.getInstance("SHA-256")
             file.inputStream().buffered().use { input ->

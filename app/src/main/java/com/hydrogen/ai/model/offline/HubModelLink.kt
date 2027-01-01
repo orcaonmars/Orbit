@@ -6,9 +6,13 @@ internal data class HubModelLink(val repo: String, val revision: String? = null,
     companion object {
         private val component = Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,95}")
         internal fun validRepo(s: String): Boolean {
+            if (s.length !in 1..193) return false // At most two 96-character components and a slash.
             val parts = s.split('/')
             return parts.size in 1..2 && parts.all { component.matches(it) && !it.contains("..") && !it.endsWith(".git") }
         }
+        internal fun validModelRepo(s: String) = validRepo(s) &&
+            s.substringBefore('/') !in setOf("datasets", "spaces", "api", "models")
+
         internal fun validFile(s: String): Boolean = s.length in 1..1024 && s.split('/').all {
             it.isNotEmpty() && it != "." && it != ".." && it.none { c ->
                 c < ' ' || c == '\u007f' || c in "\\:%?#"
@@ -29,7 +33,7 @@ internal data class HubModelLink(val repo: String, val revision: String? = null,
             // "blob" and "resolve" are valid repo names as well as route markers.
             val marker = listOf(2, 1).firstOrNull { i -> parts.getOrNull(i) in listOf("blob", "resolve") && parts.size >= i + 3 }
             val repo = parts.take(marker ?: parts.size).joinToString("/")
-            if (!validRepo(repo) || repo.substringBefore('/') in setOf("datasets", "spaces", "api", "models")) return null
+            if (!validModelRepo(repo)) return null
             if (marker == null) return HubModelLink(repo)
             if (path.endsWith('/')) return null
             val revision = parts[marker + 1]

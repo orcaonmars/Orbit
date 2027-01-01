@@ -132,6 +132,7 @@ internal fun SavedModelSwitcher(
         phoneMatches = phone::matchCount,
         connections = saved.list,
         phoneModels = { query ->
+            if (query.isBlank()) PhoneBrowserEntry(enabled = !phoneBusy)
             InstalledPhoneChoices(phone, query, state.relayConfig.modelId, allowRemoval = !phoneBusy,
                 onRemoved = { revision++ }) { id ->
                 val cfg = state.relayConfig

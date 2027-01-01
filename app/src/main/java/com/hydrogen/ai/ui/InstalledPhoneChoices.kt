@@ -45,7 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -67,18 +67,18 @@ internal fun rememberPhoneInventory(revision: Int = 0, replyBusy: Boolean = fals
     // Re-open the index after a reply finishes even while the picker stays on-screen.
     val inventory by produceState(PhoneInventory(loaded = false), ctx, life, revision to replyBusy) {
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            value = withContext(Dispatchers.IO) {
-                val possible = MlKitPhoneModel.mayBeSupported(ctx)
-                try {
-                    val installed = ModelStore(ctx.filesDir).availableFiles()
-                    val facts = installedPhoneCandidates(ctx, installed)
-                    PhoneInventory(installed.map { it.first }, possible,
-                        candidates = facts.candidates, blockedDigests = facts.blockedDigests,
-                        nanoMeasuredSpeed = if (possible) PhoneModelSpeedTest.measuredNano(ctx) else null)
+            ModelStore.changes.collectLatest {
+                value = withContext(Dispatchers.IO) {
+                    val possible = MlKitPhoneModel.mayBeSupported(ctx)
+                    try {
+                        val installed = ModelStore(ctx.filesDir).availableFiles()
+                        val facts = installedPhoneCandidates(ctx, installed)
+                        PhoneInventory(installed.map { it.first }, possible,
+                            candidates = facts.candidates, blockedDigests = facts.blockedDigests,
+                            nanoMeasuredSpeed = if (possible) PhoneModelSpeedTest.measuredNano(ctx) else null)
+                    } catch (_: IOException) { PhoneInventory(nanoPossible = possible, readError = true) }
                 }
-                catch (_: IOException) { PhoneInventory(nanoPossible = possible, readError = true) }
             }
-            awaitCancellation()
         }
     }
     return inventory

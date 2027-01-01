@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_browser_title">Hugging Face</string>
+    <string name="hub_browser_results">Back to models</string>
+    <string name="hub_browser_scope">Public GGUF models up to %1$s parameters, sorted by downloads.</string>
+    <string name="hub_browser_web">Open on Hugging Face</string>
+    <string name="hub_browser_web_error">No browser could open this link. Check your default browser.</string>
+    <plurals name="hub_browser_downloads">
+        <item quantity="one">%1$s download</item>
+        <item quantity="other">%1$s downloads</item>
+    </plurals>
+    <string name="hub_browser_file_detail">%1$s\n%2$s</string>
+    <string name="hub_browser_none">No models match this phone and search. Try a shorter name.</string>
+    <string name="hub_browser_unknown_limit">Couldn’t check this phone’s model limit. Close the list and try again.</string>
+    <string name="hub_browser_empty">No models match this phone. Try another search.</string>
+    <string name="hub_browser_error">Couldn’t load models. Check your connection and try again.</string>
+    <string name="hub_browser_wait">Loading models · %1$d s</string>
+    <string name="hub_browser_gated">Needs a Hugging Face account, not supported yet</string>
+    <string name="hub_browser_no_files">No GGUF files fit this phone. Choose another model.</string>
+    <string name="hub_browser_variants">Choose a quantization</string>
+    <string name="hub_browser_usual">%1$s · Usual pick</string>
+    <string name="hub_browser_size">%1$s · %2$s</string>
+    <string name="hub_browser_more">Browse other models</string>
+    <string name="hub_browser_vision">Vision add-on</string>
+    <string name="hub_browser_vision_hint">Choose one projector to use images. Tap again to remove it.</string>
+    <string name="hub_browser_licence">View %1$s licence</string>
+    <string name="hub_browser_licence_check">Check licence on Hugging Face</string>
+    <string name="hub_browser_download">Download %1$s</string>
+    <string name="privacy_card_model_browser">When you browse Hugging Face models in Orbit, the app contacts only huggingface.co.</string>
+    <string name="hub_browser_browse">Browse Hugging Face</string>
+    <string name="hub_browser_browse_hint">Find GGUF models to use on this phone.</string>
+    <string name="hub_browser_search">Search or paste a model link</string>
+    <string name="hub_browser_review">Review files on Hugging Face</string>
+    <string name="hub_browser_link_error">Use an HTTPS model link from huggingface.co or hf.co.</string>
+    <string name="hub_browser_long">Try a name with up to 120 characters.</string>
+    <string name="hub_browser_unavailable">This model or file isn’t available. Check the link or choose another model.</string>
+    <string name="hub_browser_installed">On this phone</string>
+    <string name="hub_browser_storage">Not enough storage</string>
+    <string name="hub_browser_optional">Optional</string>
+    <string name="hub_browser_preview">This reads part of the file from Hugging Face or its file servers to check memory use.</string>
+    <string name="hub_browser_check">Check fit</string>
+    <string name="hub_browser_disk_error">There isn’t enough storage. Free up space for the files and 1 GB more, then try again.</string>
+    <string name="hub_browser_download_invalid">The file didn’t pass verification. Choose another file.</string>
+    <string name="hub_browser_download_error">The download stopped. Check your connection and try again.</string>
+    <string name="hub_browser_ready">Verified and saved. Choose this file in Models to use it offline.</string>
+    <string name="hub_browser_paused">Download paused. Continue to pick up where you left off.</string>
+    <string name="hub_browser_wifi">Waiting for unmetered Wi-Fi.</string>
+    <string name="hub_browser_transfer">Downloading and verifying the files. You can close this sheet.</string>
+    <string name="hub_browser_pause">Pause download</string>
+    <string name="hub_browser_pause_failed">Couldn’t pause the download. Try again.</string>
+</resources>
