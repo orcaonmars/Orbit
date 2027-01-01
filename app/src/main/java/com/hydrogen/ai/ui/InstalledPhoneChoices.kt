@@ -1,8 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
@@ -35,6 +37,7 @@ import com.hydrogen.ai.ondevice.MlKitPhoneModel
 import com.hydrogen.ai.ondevice.PhoneModelStatus
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitDivider
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -85,12 +88,14 @@ internal fun rememberPhoneInventory(revision: Int = 0, replyBusy: Boolean = fals
 @Composable
 internal fun PhonePrioritySummary(inventory: PhoneInventory, soc: String? = phoneRatingSoc()) {
     val (priority, changePriority) = rememberPhoneModelPriority()
-    if (inventory.loaded && !inventory.readError) {
-        val recommended = remember(inventory.candidates, priority, soc) { PhoneModelRatings.recommend(inventory.candidates, priority, soc) }
-        val name = recommended?.id?.let { id -> inventory.files.firstOrNull { "gguf:${it.sha256}" == id }?.file }
-        RankedPhoneRecommendation(name, priority, tight = recommended?.fit == FitVerdict.TIGHT)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+        if (inventory.loaded && !inventory.readError) {
+            val recommended = remember(inventory.candidates, priority, soc) { PhoneModelRatings.recommend(inventory.candidates, priority, soc) }
+            val name = recommended?.id?.let { id -> inventory.files.firstOrNull { "gguf:${it.sha256}" == id }?.file }
+            RankedPhoneRecommendation(name, priority, tight = recommended?.fit == FitVerdict.TIGHT)
+        }
+        PhoneModelPriorityChooser(priority, changePriority)
     }
-    PhoneModelPriorityChooser(priority, changePriority)
 }
 
 @Composable
@@ -104,19 +109,6 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
     var removing by remember { mutableStateOf(false) }
     val speedChecks = rememberPickerSpeedChecks()
     val soc = phoneRatingSoc()
-    if (query.isBlank()) {
-        PhonePrioritySummary(inventory, soc)
-    }
-    if (inventory.nanoPossible && "Gemini Nano".contains(query, ignoreCase = true)) {
-        OrbitListRow("Gemini Nano", subtitle = stringResource(R.string.first_phone_notice),
-            selected = selected == "nano", enabled = allowRemoval && !checking && !removing && speedChecks.running == null, onClick = { check = true })
-        // The system model does not publish its weight size, quantization or parameter count.
-        val nano = PhoneModelCandidate("nano", null, null, null, null, inventory.nanoMeasuredSpeed)
-        PhoneModelRatingLines(PhoneModelRatings.rate(nano, soc))
-        if (selected == "nano" || inventory.nanoMeasuredSpeed != null) {
-            TestInstalledPhoneSpeed("nano", "Gemini Nano", speedChecks, allowRemoval && !checking && !removing, onRemoved)
-        }
-    }
     if (check) OrbitDialog(title = "Gemini Nano", onDismiss = { check = false },
         confirm = OrbitDialogAction(stringResource(R.string.first_phone_check)) {
             check = false
@@ -155,42 +147,81 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
         ) { Text(stringResource(R.string.offline_remove_notice)) }
     }
     val candidatesById = remember(inventory.candidates) { inventory.candidates.associateBy { it.id } }
-    inventory.files.filter { inventory.matches(it, query) }
-        .forEach { file ->
+    val showNano = inventory.nanoPossible && "Gemini Nano".contains(query, ignoreCase = true)
+    val matching = inventory.files.filter { inventory.matches(it, query) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+        if (query.isBlank()) PhonePrioritySummary(inventory, soc)
+        if (showNano) {
+            PhoneChoiceDetails(
+                title = {
+                    OrbitListRow("Gemini Nano", subtitle = stringResource(R.string.first_phone_notice),
+                        selected = selected == "nano", enabled = allowRemoval && !checking && !removing && speedChecks.running == null,
+                        onClick = { check = true })
+                },
+                details = {
+                    // The system model does not publish its weight size, quantization or parameter count.
+                    val nano = PhoneModelCandidate("nano", null, null, null, null, inventory.nanoMeasuredSpeed)
+                    PhoneModelRatingLines(PhoneModelRatings.rate(nano, soc))
+                    if (selected == "nano" || inventory.nanoMeasuredSpeed != null) {
+                        TestInstalledPhoneSpeed("nano", "Gemini Nano", speedChecks, allowRemoval && !checking && !removing, onRemoved)
+                    }
+                }
+            )
+        }
+        matching.forEachIndexed { index, file ->
             val id = "gguf:${file.sha256}"
             key(id) {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        OrbitListRow(file.file, selected = selected == id, modifier = Modifier.weight(1f),
-                            enabled = allowRemoval && !removing && !checking && speedChecks.running == null, subtitle = stringResource(
-                                R.string.offline_picker_file, android.text.format.Formatter.formatShortFileSize(ctx, file.size)
-                            ), onClick = { choose(id) })
-                        IconButton(enabled = allowRemoval && !removing && !checking && speedChecks.running == null, onClick = { pending = file }) {
-                            Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
+                if (showNano || index > 0) OrbitDivider()
+                PhoneChoiceDetails(
+                    title = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            OrbitListRow(file.file, selected = selected == id, modifier = Modifier.weight(1f),
+                                enabled = allowRemoval && !removing && !checking && speedChecks.running == null, subtitle = stringResource(
+                                    R.string.offline_picker_file, android.text.format.Formatter.formatShortFileSize(ctx, file.size)
+                                ), onClick = { choose(id) })
+                            IconButton(enabled = allowRemoval && !removing && !checking && speedChecks.running == null,
+                                onClick = { pending = file }) {
+                                Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
+                            }
                         }
-                    }
-                    val candidate = candidatesById[id] ?: PhoneModelCandidate(id, null, file.size, file.parameters,
-                        file.quant, file.measuredWordsPerSecond, file.activeParameters)
-                    PhoneModelRatingLines(PhoneModelRatings.rate(candidate, soc))
-                    if (file.sha256 in inventory.blockedDigests) {
-                        OrbitProblem(stringResource(R.string.offline_load_stopped), warning = true,
-                            style = OrbitTheme.type.bodySmall)
-                    } else {
-                        val fit = when (candidate.fit) {
-                            FitVerdict.RUNS_WELL -> R.string.phone_model_fit_runs_well
-                            FitVerdict.TIGHT -> R.string.phone_model_fit_tight
-                            FitVerdict.WONT_FIT -> R.string.phone_model_fit_wont_fit
-                            null -> R.string.phone_rating_fit_unknown
+                    },
+                    details = {
+                        val candidate = candidatesById[id] ?: PhoneModelCandidate(id, null, file.size, file.parameters,
+                            file.quant, file.measuredWordsPerSecond, file.activeParameters)
+                        PhoneModelRatingLines(PhoneModelRatings.rate(candidate, soc))
+                        if (file.sha256 in inventory.blockedDigests) {
+                            OrbitProblem(stringResource(R.string.offline_load_stopped), warning = true,
+                                style = OrbitTheme.type.bodySmall)
+                        } else {
+                            val fit = when (candidate.fit) {
+                                FitVerdict.RUNS_WELL -> R.string.phone_model_fit_runs_well
+                                FitVerdict.TIGHT -> R.string.phone_model_fit_tight
+                                FitVerdict.WONT_FIT -> R.string.phone_model_fit_wont_fit
+                                null -> R.string.phone_rating_fit_unknown
+                            }
+                            Text(stringResource(fit), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
                         }
-                        Text(stringResource(fit), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+                        val canTry = candidate.fit == FitVerdict.RUNS_WELL || candidate.fit == FitVerdict.TIGHT
+                        TestInstalledPhoneSpeed(id, file.file, speedChecks, allowRemoval && !removing && !checking && canTry, onRemoved)
                     }
-                    val canTry = candidate.fit == FitVerdict.RUNS_WELL || candidate.fit == FitVerdict.TIGHT
-                    TestInstalledPhoneSpeed(id, file.file, speedChecks, allowRemoval && !removing && !checking && canTry, onRemoved)
-                }
+                )
             }
         }
-    if (inventory.readError) Text(stringResource(R.string.offline_storage))
-    problem?.let { Text(stringResource(it)) }
+        if (inventory.readError) Text(stringResource(R.string.offline_storage))
+        problem?.let { Text(stringResource(it)) }
+    }
+}
+
+/** Keep each model's own measurements and actions aligned with its row title, without nesting another card. */
+@Composable
+private fun PhoneChoiceDetails(title: @Composable () -> Unit, details: @Composable () -> Unit) {
+    val space = OrbitTheme.space
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s)) {
+        title()
+        Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+            details()
+        }
+    }
 }
 
 /** Human-readable active file. The conversation and route keep the complete content identifier. */

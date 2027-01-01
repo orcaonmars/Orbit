@@ -102,6 +102,10 @@ jobs:
         if: always()
         run: python3 .github/scripts/check_user_flows.py app/build/test-results/testDebugUnitTest
 
+      - name: Verify all 28 screen goldens
+        if: always()
+        run: python3 .github/scripts/check_screen_goldens.py app
+
       - name: Check debug packaging diagnostics
         if: always()
         shell: bash
@@ -148,6 +152,7 @@ jobs:
             app/build/test-results/testDebugUnitTest/TEST-*.xml
             app/build/reports/lint-results-debug.*
             app/build/photo-benchmark/*.json
+            app/build/reports/screen-goldens/
 
   reproducible-release:
     # Pull requests and main are enough; a branch push would build the same commit twice more.
