@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  emulator:
+  # Not "emulator": main requires the device tests under that name.
+  journeys:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
