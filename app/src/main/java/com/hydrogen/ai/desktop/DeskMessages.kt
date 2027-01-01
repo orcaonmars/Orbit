@@ -20,6 +20,8 @@ internal data class DeskInfo(
     val fleetLeadPicks: Boolean = false,
     /** The PC takes a new Fleet goal from a phone. */
     val fleetLeadStart: Boolean = false,
+    /** A new Fleet goal can come with a screenshot. */
+    val fleetLeadPicture: Boolean = false,
     /** The PC takes an answer to a request from a running agent program. */
     val fleetDecide: Boolean = false,
     /** True while the PC lets this phone answer its settings agent. */
@@ -27,6 +29,10 @@ internal data class DeskInfo(
     /** The PC can sync chats. The owner still has to turn it on there. */
     val chatSync: Boolean = false,
     val fleetLeadProgramReview: Boolean = false,
+    /** The PC takes guidance for a lead run that is under way, and tries unfinished work again. */
+    val fleetLeadSteer: Boolean = false,
+    /** The PC can redo finished files that the owner's branch changed too. */
+    val fleetLeadUpdate: Boolean = false,
     /** The PC can lend its models. The owner still has to turn it on there. */
     val pcModels: Boolean = false
 )
@@ -183,7 +189,10 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         fleetLead = get("fleetLead") == JsonPrimitive(true),
         fleetLeadProgramReview = get("fleetLeadProgramReview") == JsonPrimitive(true),
         fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true),
+        fleetLeadSteer = get("fleetLeadSteer") == JsonPrimitive(true),
+        fleetLeadUpdate = get("fleetLeadUpdate") == JsonPrimitive(true),
         fleetLeadStart = get("fleetLeadStart") == JsonPrimitive(true),
+        fleetLeadPicture = get("fleetLeadStart") == JsonPrimitive(true) && get("fleetLeadPicture") == JsonPrimitive(true),
         fleetDecide = get("fleetDecide") == JsonPrimitive(true),
         settingsApprovals = get("settingsApprovals") == JsonPrimitive(true)
     )

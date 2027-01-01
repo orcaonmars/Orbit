@@ -6,3 +6,6 @@ internal const val GOAL_OFFER = """{"projects":[{"folder":"f1","name":"Observato
 /** The same, with a finished run whose copies a new goal would delete. */
 internal val GOAL_OFFER_LAST = GOAL_OFFER.dropLast(1) +
     ""","last":{"clear":"clear-1","phase":"stopped","branch":"orbit/receipts","copies":[{"task":1,"name":"Write the column","files":["src/receipt.ts"],"count":3},{"task":2,"name":"Test the column"}]}}"""
+
+/** The same from a PC that takes screenshots. The first worker reads them. */
+internal val GOAL_OFFER_LOOK = GOAL_OFFER.replace(""""choice":"choice-1"""", """"choice":"choice-1","look":{"provider":"LM Studio","model":"local/reader-7b","local":true}""")

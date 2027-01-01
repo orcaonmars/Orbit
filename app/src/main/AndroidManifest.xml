@@ -94,6 +94,19 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- "Fix on my PC" in the share sheet. Off until a paired PC takes screenshots for Fleet. It only opens the goal page. -->
+        <activity-alias
+            android:name=".FixOnPc"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/fleet_fix_entry"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync" tools:node="merge" />
         <!-- Android starts its own published shortcuts under the application identity. Keep

@@ -11,6 +11,17 @@ import org.junit.Test
 class DeskLeadTest {
     private fun read(change: (String) -> String = { it }) = Json.parseToJsonElement(change(LEAD_REPLY)).leadRun()
 
+    @Test fun whatTheModelSawInAScreenshotIsPartOfThePlan() {
+        fun shot(text: String) = read { it.replace("\"commit\"", "\"shot\":\"$text\",\"commit\"") }!!
+        val run = shot("The total is cut off")
+        assertEquals("The total is cut off", run.shot)
+        assertEquals("plan-1", run.revision)
+        assertTrue(run.plan != read()!!.plan)
+        assertEquals("", read()!!.shot)
+        // An approval covers these words too, so a part that can't be shown leaves the decision to the PC.
+        assertNull(shot("a".repeat(1501)).revision)
+    }
+
     @Test fun readsThePlanAndOffersOnlyADecisionWhileItWaits() {
         val run = checkNotNull(read())
         assertEquals("Add a receipt column", run.goal)
@@ -230,6 +241,32 @@ class DeskLeadTest {
         assertEquals(listOf(1), ready.changeable.map { it.number })
         assertFalse(picks { it.replace("\"full\":", "\"canReview\":true,\"full\":") }.canReview)
         assertFalse(picks { it.replace("plan-review", "ready") }.canReview)
+    }
+
+    @Test fun readsGuidanceAnotherTryAndTheFilesInTheWay() {
+        val run = checkNotNull(read { it.replace("plan-review", "running").replace("\"log\":", "\"notes\":[{\"text\":\"Keep it short\"},{\"text\":\"Use CSV\",\"task\":2}],\"log\":")
+            .replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"") })
+        assertEquals(listOf(DeskLeadNote("Keep it short", null), DeskLeadNote("Use CSV", 2)), run.notes)
+        assertEquals(listOf(2), run.guidable.map { it.number })
+        assertFalse(run.canRetry)
+        assertTrue(run.clash.isEmpty())
+        assertTrue(checkNotNull(read()).guidable.isEmpty())
+        val clash = checkNotNull(read { it.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"canRetry\":true,\"clash\":[\"src/a.md\"],\"full\":") })
+        assertEquals(listOf("src/a.md"), clash.clash)
+        assertTrue(clash.canRetry)
+    }
+
+    @Test fun anotherTryMakesANewPlanOnlyWhenNoneWasApproved() {
+        val stopped = { text: String -> text.replace("plan-review", "stopped").replace("\"state\":\"waiting\"", "\"state\":\"skipped\"") }
+        assertTrue(checkNotNull(read(stopped)).planless)
+        assertFalse(checkNotNull(read { stopped(it).replaceFirst("\"attempt\":0", "\"attempt\":1") }).planless)
+        assertFalse(checkNotNull(read { stopped(it).replace("\"kind\":\"plan-drafted\"", "\"kind\":\"plan-approved\"") }).planless)
+    }
+
+    @Test fun aPlanWithOtherGuidanceIsAnotherPlan() {
+        assertNotEquals(checkNotNull(read()).plan, checkNotNull(read { it.replace("\"log\":", "\"notes\":[{\"text\":\"Use CSV\"}],\"log\":") }).plan)
+        // Text that isn't shown whole leaves the decision to the PC.
+        assertTrue(checkNotNull(read { it.replace("\"log\":", "\"notes\":[{\"text\":\"" + "x".repeat(501) + "\"}],\"log\":") }).reviewOnPc)
     }
 
     @Test fun refusesAMalformedRun() {

@@ -162,8 +162,11 @@ internal object AndroidImageCodec {
         return out.toByteArray().takeIf { it.isNotEmpty() }
     }
 
-    /** JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails. */
-    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY): ByteArray? {
+    /**
+     * JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails.
+     * The quality drops while the picture is over [aim]. One that stays over it is still fine up to the inline limit.
+     */
+    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY, aim: Long = ImageSendSizing.PASSTHROUGH_MAX_BYTES): ByteArray? {
         val opaque = if (bitmap.hasAlpha()) {
             createBitmap(bitmap.width, bitmap.height)
         } else {
@@ -180,7 +183,7 @@ internal object AndroidImageCodec {
             // Reuse the same bitmap and lower quality only when necessary.
             var level = quality
             var bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
-            while (bytes != null && bytes.size > ImageSendSizing.PASSTHROUGH_MAX_BYTES && level > 40) {
+            while (bytes != null && bytes.size > aim && level > 40) {
                 level = (level - 15).coerceAtLeast(40)
                 bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
             }
