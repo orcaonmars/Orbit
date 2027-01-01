@@ -1,3 +1,6 @@
 [submodule "llama-cpp"]
 	path = engine-llama/vendor/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "whisper-cpp"]
+	path = engine-whisper/vendor/whisper.cpp
+	url = https://github.com/ggml-org/whisper.cpp.git

@@ -71,6 +71,8 @@ object AboutOrbit {
             )
         ),
         Library(name = "llama.cpp", by = "The ggml authors", modules = emptyList(), license = MIT),
+        Library(name = "whisper.cpp", by = "The ggml authors", modules = emptyList(), license = MIT),
+        Library(name = "Whisper speech model", by = "OpenAI", modules = emptyList(), license = MIT),
         Library(name = "ZXing core", by = "ZXing contributors", modules = listOf("zxing")),
         Library(name = "Noise-Java", by = "Signal and Noise-Java contributors", modules = listOf("noise"), license = MIT),
         Library(name = "OkHttp and Okio", by = "Square", modules = listOf("okhttp")),

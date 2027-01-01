@@ -130,6 +130,7 @@ fun StudioSettingsScreen(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
+    val lectureContext = LocalContext.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val settingsTitle = stringResource(R.string.studio_settings)
@@ -168,6 +169,9 @@ fun StudioSettingsScreen(
                 SettingsDestination(stringResource(R.string.schedule), stringResource(R.string.schedule_hint), OrbitIcons.Calendar, it,
                     searchKeywords = listOf("automatic", "daily", "morning", "reminder", "timer", "repeat"))
             },
+            SettingsDestination(stringResource(R.string.lecture_title), stringResource(R.string.lecture_settings_hint), OrbitIcons.Book,
+                { lectureContext.startActivity(android.content.Intent(lectureContext, com.hydrogen.ai.lecture.LectureActivity::class.java)) },
+                actsHere = true, searchKeywords = listOf("lecture", "class", "recording", "transcript", "notes", "flashcards")),
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
                 searchKeywords = StudioSettingsSearchKeywords.DESKTOP)

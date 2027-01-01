@@ -246,6 +246,8 @@ private fun PrivacyPage(
                 privacyAttempt++
             },
             onDeleteAll = {
+                com.hydrogen.ai.lecture.LectureRecording.cancelFor(context.filesDir)
+                com.hydrogen.ai.lecture.LectureWork.cancelFor(context.filesDir)
                 pages.close(ChatPage.PRIVACY)
                 pages.closeSettings()
                 pages.privacyFromAbout = false

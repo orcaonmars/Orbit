@@ -30,6 +30,18 @@ class CopyRulesSourceTest {
     }
 
     @Test
+    fun lectureResourceCopyUsesPlainCommasAndShortText() {
+        for (folder in listOf("values", "values-zh-rCN")) {
+            val xml = File("src/main/res/$folder/lecture_strings.xml").readText(Charsets.UTF_8)
+            val messages = Regex("<string name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+                .findAll(xml).map { it.groupValues[1] to it.groupValues[2] }.toList()
+            assertTrue("Missing lecture resource strings in $folder", messages.size > 60)
+            assertTrue("Middle dots in lecture strings in $folder", messages.none { '·' in it.second })
+            assertTrue("Long lecture strings in $folder", messages.none { it.second.replace("\\", "").length > 120 })
+        }
+    }
+
+    @Test
     fun visibleStringsUseNoArrowLinks() {
         val offenders = literals().filter { (_, s) -> s.contains('→') }.toList()
         assertTrue("Arrow links in visible strings: $offenders", offenders.isEmpty())

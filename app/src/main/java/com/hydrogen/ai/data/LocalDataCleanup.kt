@@ -1,6 +1,7 @@
 package com.hydrogen.ai.data
 
 import android.content.Context
+import com.hydrogen.ai.lecture.LectureStore
 
 import com.hydrogen.ai.model.offline.ModelStore
 import com.hydrogen.ai.schedule.ScheduledPrompts
@@ -65,6 +66,7 @@ internal object LocalDataCleanup {
         filesDir: File, cacheDir: File, deleteConnections: () -> Unit, deleteModels: () -> Unit
     ) {
         val attempts = DeletionAttempts()
+        attempts.run { LectureStore.wipe(filesDir) }
         attempts.run(deleteConnections)
         attempts.run(deleteModels)
         listOf("hydrogen_prompts.json", "hydrogen_personas.json", "orbit_chat_sync.json", ScheduledPrompts.FILE)
