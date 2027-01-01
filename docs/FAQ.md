@@ -67,8 +67,9 @@ Yes. Settings, **Import chats** reads ChatGPT and Claude exports and backups fro
 Kelivo, Chatbox and Cherry Studio. Choose the zip you downloaded; there is no need to
 unpack it. You see how many chats are new and what stays behind before
 anything is saved. Only shown text comes across, never keys, settings or files. Imported
-chats are saved on the phone, so **Search chats** finds them without a connection. If an
-export holds more text than Orbit can keep, the newest chats are imported.
+chats are saved on the phone, so **Search chats** finds them without a connection. A chat
+that is too long is left out. If the rest holds more than fits, the newest chats are
+imported first. Import the same file again to add older ones.
 
 **What does a chat backup hold?**
 
