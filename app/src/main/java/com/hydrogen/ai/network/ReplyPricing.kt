@@ -60,7 +60,7 @@ internal object ReplyPricing {
             ProviderRoute.ANTHROPIC_MESSAGES -> ProviderPreset.ANTHROPIC.takeIf {
                 ProviderPresets.endpointIdentity(endpoint) == HydrogenDefaults.ANTHROPIC_BASE_URL
             }
-            ProviderRoute.LOCAL_OFFLINE -> null
+            ProviderRoute.LOCAL_OFFLINE, ProviderRoute.PC_MODEL -> null
         }
     }
 
@@ -71,23 +71,29 @@ internal object ReplyPricing {
     fun rates(config: RelayConfig, nowMs: Long): Pair<Long, Long>? =
         rate(serviceFor(config), config.modelId, nowMs)?.let { it.ordinary to it.output }
 
+    private fun nameOf(config: RelayConfig): String = serviceFor(config)?.title ?: when {
+        config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
+        config.route == ProviderRoute.PC_MODEL || LocalServerPresets.isPrivateServer(config.effectiveBaseUrl) -> "Local server"
+        else -> "Custom provider"
+    }
+
+    /** A request that failed after it went out. Its cost is unknown, so there is no amount to fill in. */
+    fun unfinished(config: RelayConfig, photoRead: Boolean): SpendReceipt =
+        SpendReceipt(nameOf(config), photoRead, unfinished = true)
+
     fun capture(
         config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
     ): SpendReceipt {
-        val endpoint = config.effectiveBaseUrl
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return SpendReceipt(nameOf(config), photoRead, estimatedNanoUsd = 0L)
         val service = serviceFor(config)
-        val name = service?.title ?: when {
-            config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
-            LocalServerPresets.isPrivateServer(endpoint) -> "Local server"
-            else -> "Custom provider"
-        }
+        val name = nameOf(config)
         val u = result.usage ?: return SpendReceipt(name, photoRead)
         val receipt = SpendReceipt(
             name, photoRead, u.inputTokens, u.outputTokens, u.cachedInputTokens, u.cacheWriteTokens,
             reportedNanoCredits = u.reportedNanoCredits.takeIf { service == ProviderPreset.OPENROUTER }
         )
         if (!u.standardTier || config.webSearchEnabled || result.turnMetadata?.webSearch != null ||
-            !result.turnMetadata?.toolCalls.isNullOrEmpty() || result.modelId != config.modelId
+            result.turnMetadata?.toolCalls?.any { !it.answered } == true || result.modelId != config.modelId
         ) return receipt
         val price = rate(service, result.modelId, nowMs) ?: return receipt
         // Exclude tier boundaries and incomplete write lifetimes instead of guessing the cheaper tier.

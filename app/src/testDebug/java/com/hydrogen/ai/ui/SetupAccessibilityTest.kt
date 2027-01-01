@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -24,7 +25,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class SetupAccessibilityTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
@@ -77,20 +77,58 @@ class SetupAccessibilityTest {
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
-        val choices = listOf("Google Gemini", "More providers", "Orbit Desktop")
-        for (n in listOf(3, 2)) {
-            compose.runOnIdle { temporary.value = n == 2 }
+        val pc = "A model on your PC"
+        // The one filled button comes first, then the other ways as a list.
+        target("Get a free Gemini key", Role.Button)
+        val all = listOf("OpenRouter free models", pc, "More providers")
+        // A temporary chat has no PC row.
+        for (choices in listOf(all, all - pc)) {
+            compose.runOnIdle { temporary.value = pc !in choices }
             val group = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
                 .fetchSemanticsNode().config
-            assertEquals(n, group[SemanticsProperties.CollectionInfo].rowCount)
+            assertEquals(choices.size, group[SemanticsProperties.CollectionInfo].rowCount)
             assertEquals(true, group[SemanticsProperties.IsTraversalGroup])
-            choices.take(n).forEachIndexed { index, title ->
+            choices.forEachIndexed { index, title ->
                 val row = target(title, Role.Button).fetchSemanticsNode().config
                 assertEquals(index, row[SemanticsProperties.CollectionItemInfo].rowIndex)
                 assertEquals(2, row[SemanticsProperties.Text].size) // title and hint, one action
             }
         }
-        compose.onNodeWithText("Orbit Desktop").assertDoesNotExist()
+        compose.onNodeWithText(pc).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    @Test fun firstRunChoicesFitInChinese() {
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        for (title in listOf("获取免费的 Gemini 密钥", "OpenRouter 免费模型", "电脑上的模型", "更多服务商")) {
+            target(title, Role.Button)
+            compose.onNodeWithText(title, useUnmergedTree = true).assertTextFits()
+        }
+    }
+
+    @Test fun theKeyStepFitsAndSaysWhatHappensToFreeChatsFirst() {
+        val config = RelayConfig()
+        compose.atLargeType {
+            RelaySettingsSheet(
+                relayConfig = config, hasToken = false, maskedTokenLabel = "", capabilities = config.capabilities(),
+                readiness = ProviderReadiness(), isCheckingHealth = false, onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> }, onCheckHealth = {},
+                initialPreset = ProviderPreset.GOOGLE_GEMINI, keyPageOnOpen = true
+            )
+        }
+        val notice = compose.onNodeWithText("On the free tier, Google may use and review your messages", substring = true)
+        val hint = "Copy your key on the page that opened. Then come back and tap Paste key."
+        // In view on return, without scrolling.
+        compose.onNodeWithText("Paste key").assertIsDisplayed()
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+        assertTrue(top(notice) < top(compose.onNodeWithText("Paste key")))
+        assertTrue(top(compose.onNodeWithText("Paste key")) < top(compose.onNodeWithText("Save and test")))
+        notice.performScrollTo().assertTextFits()
+        compose.onNodeWithText(hint).assert(polite).performScrollTo().assertTextFits()
+        target("Paste key", Role.Button)
+        target("Get a key from Google Gemini", Role.Button)
     }
 
     @Test fun aShortSettingsWindowLeavesRoomForSearchResultsAndDone() {
@@ -137,13 +175,16 @@ class SetupAccessibilityTest {
         for (label in listOf("Appearance", "Theme", "Accent", "Display")) {
             compose.onNodeWithText(label).assert(heading).performScrollTo().assertTextFits()
         }
+        target("Dark", Role.RadioButton).assertIsSelected()
+        target("System", Role.RadioButton).assertIsNotSelected().performClick()
         target("System", Role.RadioButton).assertIsSelected()
         target("Dark", Role.RadioButton).assertIsNotSelected().performClick()
-        target("Dark", Role.RadioButton).assertIsSelected()
         for (label in listOf("Wallpaper", "Glacier", "Pure black", "Haptics")) {
             compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertTextFits()
         }
-        target("Sun", Role.RadioButton).assertIsSelected()
+        target("Signal", Role.RadioButton).assertIsSelected()
+        target("Tide", Role.RadioButton).assertIsNotSelected()
+        target("Sun", Role.RadioButton).assertIsNotSelected()
         target("Glacier", Role.RadioButton).assertIsNotSelected().performClick()
         target("Glacier", Role.RadioButton).assertIsSelected()
         target("Pure black", Role.Switch).assertIsOff().performClick()
@@ -195,7 +236,7 @@ class SetupAccessibilityTest {
         compose.onNodeWithText("2. Choose a model").assert(heading)
         compose.onNodeWithText("Find models").performScrollTo().performClick()
         compose.onNodeWithText("Checking available models from this server…").assert(polite)
-        val message = "Couldn’t load models. Check your connection and try again."
+        val message = "Couldn’t load models. Check your network and try again."
         compose.runOnIdle {
             assertEquals(1, requests)
             reply.complete(ModelListUiState(baseUrl = config.effectiveBaseUrl, failed = true, message = message))
@@ -212,6 +253,6 @@ class SetupAccessibilityTest {
         target(next, Role.RadioButton).assertIsSelected()
         target(old, Role.RadioButton).assertIsNotSelected()
         compose.onNodeWithContentDescription("Selected").assertDoesNotExist()
-        compose.onNodeWithText("Connection changed. Save or test to apply.").assert(polite)
+        compose.onNodeWithText("Changed. Save or test to apply.").assert(polite)
     }
 }

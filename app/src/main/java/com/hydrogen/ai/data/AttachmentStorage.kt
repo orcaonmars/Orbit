@@ -7,6 +7,8 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import java.io.File
 import java.io.InputStream
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -20,7 +22,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface AttachmentImportResult {
     data class Success(val item: AttachmentManifestItem) : AttachmentImportResult
-    data class Failure(val reason: String) : AttachmentImportResult
+    /** [name] is the file's own name, when it could be read. */
+    data class Failure(val reason: String, val name: String? = null) : AttachmentImportResult
 }
 
 class LocalAttachmentStorage(
@@ -62,7 +65,7 @@ class LocalAttachmentStorage(
             mimeType = mimeType,
             reportedSizeBytes = sizeBytes,
             openInput = { context.contentResolver.openInputStream(uri) }
-        )
+        ).let { if (it is AttachmentImportResult.Failure) it.copy(name = displayName) else it }
     }
 
     suspend fun importFromStream(
@@ -220,6 +223,64 @@ class LocalAttachmentStorage(
         return deletedCount
     }
 
+    /**
+     * Deletes photos that nothing points to any more, left behind when Orbit was closed in the middle of something. Runs at
+     * most once for each start, and leaves everything alone when anything at all is uncertain:
+     * - only files this class named itself, and only after [STRAY_AGE_MS];
+     * - never while the chats file is missing, or while a chats or drafts file that couldn't be read is kept. Its owner may
+     *   still get those chats back, and they would need their photos;
+     * - never a photo whose id appears anywhere in Orbit's saved files, also in a part this version doesn't know;
+     * - never a photo in [inUse], which is asked first and again at the very end. Null means it can't tell, and keeps everything.
+     */
+    fun sweepStray(nowMs: Long = System.currentTimeMillis(), inUse: () -> Collection<AttachmentManifestItem>?): Int {
+        val root = attachmentsDir.absoluteFile.parentFile ?: return 0
+        if (!swept.add(attachmentsDir.canonicalPath)) return 0
+        val stray = attachmentsDir.listFiles().orEmpty().filter { file ->
+            STORED_NAME.containsMatchIn(file.name) && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+                file.lastModified().let { it > 0L && nowMs - it >= STRAY_AGE_MS }
+        }.groupByTo(HashMap()) { it.name.take(ID_LENGTH) }
+        fun keepUsed(): Boolean {
+            val used = inUse() ?: return false
+            used.forEach { item ->
+                stray.remove(item.id)
+                stray.remove(item.localUri.substringAfterLast('/').take(ID_LENGTH))
+            }
+            return stray.isNotEmpty()
+        }
+        // Nearly always every photo is known here, and the saved files needn't be read.
+        if (stray.isEmpty() || !keepUsed()) return 0
+        val chats = File(root, FileConversationStore.FOLDER)
+        if (!File(chats, "conversations.json").isFile) return 0
+        val saved = (root.listFiles() ?: return 0).toList() + (chats.listFiles() ?: return 0)
+        if (saved.any { it.name.contains(".unreadable-") }) return 0
+        try {
+            saved.filter { it.isFile }.forEach { file -> forEachId(file) { stray.remove(it) } }
+        } catch (_: java.io.IOException) {
+            return 0
+        }
+        if (!keepUsed()) return 0
+        return stray.values.flatten().count { it.delete() }
+    }
+
+    /** Every id written in [file], whatever is around it. */
+    private fun forEachId(file: File, found: (String) -> Unit) {
+        file.inputStream().buffered(64 * 1024).use { input ->
+            val run = StringBuilder()
+            while (true) {
+                val byte = input.read()
+                val char = byte.toChar()
+                if (byte >= 0 && (char in '0'..'9' || char in 'a'..'f' || char == '-')) {
+                    run.append(char)
+                    if (run.length > ID_LENGTH) run.deleteCharAt(0)
+                    if (run.length == ID_LENGTH && run[8] == '-' && run[13] == '-' && run[18] == '-' && run[23] == '-') found(run.toString())
+                } else {
+                    if (byte < 0) return
+                    run.setLength(0)
+                }
+            }
+        }
+    }
+
     fun deleteIfOwned(localUri: String): Boolean {
         return try {
             val parsed = URI.create(localUri)
@@ -241,6 +302,11 @@ class LocalAttachmentStorage(
     companion object {
         const val DEFAULT_MAX_PERSIST_BYTES = 20L * 1024L * 1024L
         const val DEFAULT_TEMP_TTL_MS = 60L * 60L * 1000L
+        internal const val STRAY_AGE_MS = 60L * 60L * 1000L
+        private const val ID_LENGTH = 36
+        private val STORED_NAME = Regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}_")
+        /** A second screen in this run can hold a temporary chat that no file knows about, so only the first start looks. */
+        private val swept = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         internal const val TEMP_PREFIX = ".orbit_import_"
         internal const val TEMP_SUFFIX = ".tmp"
     }

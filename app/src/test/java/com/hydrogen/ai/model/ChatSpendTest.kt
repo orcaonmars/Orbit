@@ -1,5 +1,6 @@
 package com.hydrogen.ai.model
 
+import com.hydrogen.ai.data.decode
 import com.hydrogen.ai.data.ChatBackup
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ChatBackupFile
@@ -75,6 +76,35 @@ class ChatSpendTest {
         assertNull(ChatSpend(restored.messages).estimated)
         assertFalse(ConversationMarkdownExporter.export(chat).contains(sample.service))
         assertTrue(ChatBackupCodec.prepare(listOf(chat.copy(temporary = true)), 3L) is ChatBackupFile.Failure)
+    }
+
+    @Test fun aFailedRequestHasNoCostAndStaysOnThePhone() {
+        val lost = reply.copy(id = "lost", content = "", status = MessageStatus.FAILED,
+            spend = listOf(SpendReceipt("OpenAI", unfinished = true)))
+        val failed = chat.copy(messages = chat.messages + lost)
+        val spend = ChatSpend(failed.messages)
+        assertEquals(3, spend.rows.size)
+        assertEquals(2, spend.priced)
+        assertEquals(1, spend.unfinished)
+        assertEquals("The known total is unchanged", ChatSpend(chat.messages).estimated, spend.estimated)
+        assertEquals(failed, Json.decodeFromString<Conversation>(Json.encodeToString(failed)))
+
+        val backup = (ChatBackupCodec.prepare(listOf(failed), 3L) as ChatBackupFile.Ready).open().bufferedReader().use { it.readText() }
+        assertFalse(backup.contains("unfinished"))
+        val restored = (ChatBackupCodec.decode(backup) as ChatBackupCodec.DecodeResult.Success).conversations.single()
+        assertEquals(MessageStatus.FAILED, restored.messages.last().status)
+        assertEquals(0, ChatSpend(restored.messages).unfinished)
+    }
+
+    @Test fun aChatSavedBeforeFailedRequestsWereKeptStillOpens() {
+        val receipt = "{\"service\":\"OpenAI\",\"photoRead\":true,\"input\":5,\"estimatedNanoUsd\":7}"
+        val old = Json.encodeToString(reply.copy(status = MessageStatus.FAILED, spend = emptyList(),
+            error = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = "Lost", lastStep = RequestStep.SENT)))
+            .dropLast(1) + ",\"spend\":[$receipt]}"
+        val message = Json.decodeFromString<ChatMessage>(old)
+        assertEquals(listOf(SpendReceipt("OpenAI", photoRead = true, input = 5, estimatedNanoUsd = 7L)), message.spend)
+        assertEquals("Nothing is claimed about an old failure", 0, ChatSpend(listOf(message)).unfinished)
+        assertEquals(0, PhotoJobCost.unpricedRequests(listOf(message)))
     }
 
     @Test fun neitherBranchNorDispatchInheritsReceiptsOrHiddenVersions() {

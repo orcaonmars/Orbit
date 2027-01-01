@@ -24,7 +24,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -34,6 +33,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.FileProvider
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
@@ -44,7 +44,9 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,13 +55,14 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class LibraryLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
+
+    @Before fun newFolders() = forgetSharedFileRoots()
 
     private val project = Project("p", "Habitat notebook")
     private val message = ChatMessage("m", "turn", MessageRole.USER, "Where to find redwoods", 1L)
@@ -70,16 +73,20 @@ class LibraryLayoutTest {
         onMatch: (String, String) -> Unit = { _, _ -> },
         export: (String) -> Unit = {},
         move: (String, String?) -> Unit = { _, _ -> },
-        retry: () -> Unit = {}
+        retry: () -> Unit = {},
+        delete: (String) -> Unit = {},
+        synced: Set<String>? = null,
+        sync: (String, Boolean) -> Unit = { _, _ -> }
     ) {
         compose.atLargeType {
             var view by remember { mutableStateOf(DrawerView.MAIN) }
             ConversationDrawerContent(
                 state, view = view, backEnabled = true, onViewChange = { view = it },
                 onNewChat = {}, onNewChatInProject = {}, onSelect = {},
-                onDelete = {}, onRename = { _, _ -> }, onTogglePin = {}, onArchive = { _, _ -> },
+                onDelete = delete, onRename = { _, _ -> }, onTogglePin = {}, onArchive = { _, _ -> },
                 onMoveToProject = move, onEditProject = {}, onNewProject = {}, onRetryProjects = retry,
-                onOpenSettings = {}, onSelectMatch = onMatch, onExportProject = export
+                onOpenSettings = {}, onSelectMatch = onMatch, onExportProject = export,
+                synced = synced, onSync = sync
             )
         }
     }
@@ -119,6 +126,39 @@ class LibraryLayoutTest {
         await("Projects")
         compose.onNodeWithContentDescription("Clear search").performClick()
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
+    }
+
+    @Test fun drawerActionsOpenRenameAndAskBeforeDeleting() {
+        val deleted = mutableListOf<String>()
+        drawer(ChatUiState(isLoading = false, conversations = listOf(chat.copy(projectId = null))),
+            delete = { deleted.add(it) })
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(chat.title))
+        fun actions() = compose.onNodeWithText(chat.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        val initial = actions()
+        assertFalse(initial.any { it.label == "Sync with PC" || it.label == "Stop syncing with PC" })
+        compose.runOnIdle { assertTrue(initial.single { it.label == "Rename" }.action()) }
+        compose.onNodeWithText("Rename conversation").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        val remove = actions().single { it.label == "Delete" }
+        compose.runOnIdle { assertTrue(remove.action()) }
+        compose.onNodeWithText("Delete conversation?").assertExists()
+        compose.runOnIdle { assertTrue(deleted.isEmpty()) }
+        compose.onNodeWithText("Delete").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf(chat.id), deleted) }
+    }
+
+    @Test fun drawerSyncActionsUseTheSelectedChatAndItsCurrentSetting() {
+        val first = chat.copy(projectId = null)
+        val second = first.copy(id = "two", title = "Summer notebook")
+        val changes = mutableListOf<Pair<String, Boolean>>()
+        drawer(ChatUiState(isLoading = false, conversations = listOf(first, second)),
+            synced = setOf(first.id), sync = { id, on -> changes.add(id to on) })
+        for ((row, label) in listOf(first to "Stop syncing with PC", second to "Sync with PC")) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(row.title))
+            val actions = compose.onNodeWithText(row.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            compose.runOnIdle { assertTrue(actions.single { it.label == label }.action()) }
+        }
+        compose.runOnIdle { assertEquals(listOf(first.id to false, second.id to true), changes) }
     }
 
     @Test fun anArchivedHitCanBeFiledFromItsAccessibilityAction() {
@@ -181,13 +221,13 @@ class LibraryLayoutTest {
         }
         compose.onNodeWithText("Export chat as Markdown", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("Export chat as Markdown").assertHasClickAction().performClick()
-        // The IO completion posts a toast to Android's main queue, separate from the Compose frame clock.
+        // The IO completion posts through Android's main queue, separate from the Compose frame clock.
         val main = shadowOf(Looper.getMainLooper())
         compose.waitUntil(10_000) {
             main.idle()
-            ShadowToast.getTextOfLatestToast() != null
+            latestNotice() != null
         }
-        assertEquals("Saved as Markdown.", ShadowToast.getTextOfLatestToast())
+        assertEquals("Saved as Markdown.", latestNotice())
         assertTrue(closed)
         assertEquals(ConversationMarkdownExporter.exportAll(listOf(chat)), output.toString("UTF-8"))
         assertFalse(output.toString("UTF-8").contains("Not selected"))
@@ -223,6 +263,7 @@ class LibraryLayoutTest {
         assertEquals(ConversationMarkdownExporter.export(chat), send.getStringExtra(Intent.EXTRA_TEXT))
     }
 
+    @Config(shadows = [SharedFilePaths::class])
     @Test fun shortShareIsTextAndLargeShareGrantsOnlyOneReadOnlyDocument() {
         val context = RuntimeEnvironment.getApplication()
         assertFalse(isExternalDocument(Uri.parse("file:///unavailable"), context.packageName))
@@ -243,6 +284,10 @@ class LibraryLayoutTest {
         assertFalse(isExternalDocument(uri, context.packageName))
         val folder = File(context.cacheDir, "documents/shared-chats")
         val path = File(folder, requireNotNull(uri.lastPathSegment))
+        assertEquals(listOf("documents", "shared-chats", path.name), uri.pathSegments)
+        assertThrows(IllegalArgumentException::class.java) {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", File(context.cacheDir, "documents-other/notes.md"))
+        }
         assertEquals(ConversationMarkdownExporter.export(large), path.readText())
         assertTrue(path.readText().contains(large.messages.single().content.trim()))
         assertNull(ChatShare.prepare(context, large.copy(temporary = true)))

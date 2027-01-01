@@ -76,11 +76,13 @@ class OrbitConnectionIconsTest {
     @Test
     fun replyActionsAndCodeCopyUseOrbitIcons() {
         val chat = source("ChatScreen.kt")
-        listOf("Copy", "Stop", "Speaker", "Refresh", "Share", "Compare", "Branch", "Pin").forEach { icon ->
-            assertTrue("Missing OrbitIcons.$icon usage", chat.contains("OrbitIcons.$icon"))
+        val replies = source("ReplyActions.kt")
+        listOf("Copy", "Stop", "Speaker", "Refresh", "Share", "Compare", "Branch").forEach { icon ->
+            assertTrue("Missing OrbitIcons.$icon usage", replies.contains("OrbitIcons.$icon"))
         }
+        assertTrue("Missing OrbitIcons.Pin usage", chat.contains("OrbitIcons.Pin"))
         listOf("Icons.Outlined.ContentCopy", "Icons.Default.MoreVert", "Icons.Filled.PushPin").forEach { old ->
-            assertFalse("ChatScreen still uses $old", chat.contains(old))
+            assertFalse("The chat still uses $old", chat.contains(old) || replies.contains(old))
         }
         assertFalse(source("MarkdownMessage.kt").contains("Icons.Default.ContentCopy"))
     }

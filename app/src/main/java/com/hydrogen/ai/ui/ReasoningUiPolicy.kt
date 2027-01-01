@@ -17,7 +17,7 @@ internal fun reasoningOptions(route: ProviderRoute, baseUrl: String, model: Stri
                 (model.isNotBlank() && ReasoningPolicy.cleanApisBudget(baseUrl, mode) != null)
             ProviderRoute.ANTHROPIC_MESSAGES -> HttpAnthropicMessagesBackend.supportsAdaptiveThinking(model) &&
                 ReasoningPolicy.anthropicEffort(baseUrl, model, mode) != null
-            ProviderRoute.LOCAL_OFFLINE -> false
+            ProviderRoute.LOCAL_OFFLINE, ProviderRoute.PC_MODEL -> false
         }
     }
 

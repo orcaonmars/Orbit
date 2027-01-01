@@ -24,7 +24,7 @@ internal const val DESK_MESSAGE_LIMIT = 4 * 1024 * 1024
  * knows its own key (Orbit Desktop reinstalled or reset) or has paused this phone after failed tries. Retrying
  * can't help and each try counts as another failure on the PC, so this is not a network loss.
  */
-internal const val DESK_TURNED_AWAY = "Your PC closed the connection without accepting this phone. " +
+internal const val DESK_TURNED_AWAY = "Your PC didn't accept this phone. " +
     "If Orbit Desktop was reinstalled or reset, forget this PC and pair again. After several failed tries, wait 10 minutes."
 
 internal class DeskFrames(input: InputStream, output: OutputStream) {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -56,7 +57,15 @@ class ChatHistoryImportTest {
     @Before fun before() = Dispatchers.setMain(dispatcher)
     @After fun after() {
         models.forEach { it.viewModelScope.cancel() }
-        dispatcher.scheduler.advanceUntilIdle()
+        // A cancelled reader returns from its own thread. Resetting Main while it does fails the test.
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        val limit = System.nanoTime() + 60_000_000_000
+        do {
+            dispatcher.scheduler.advanceUntilIdle()
+            val busy = jobs.any { !it.isCompleted }
+            if (busy) Thread.sleep(1)
+        } while (busy && System.nanoTime() < limit)
+        assertTrue("Import work was still running", jobs.all { it.isCompleted })
         Dispatchers.resetMain()
     }
 
@@ -161,7 +170,7 @@ class ChatHistoryImportTest {
         entered.await()
         try {
             assertNotNull(model.backupExport.begin { error("Unexpected export") })
-            model.importBackup({ error("Unexpected restore") }) {}.join()
+            model.importBackup({ error("Unexpected restore") }, onResult = {}).join()
             session.cancel()
             assertTrue(session.preview() is Stage.Review)
         } finally {
@@ -209,6 +218,23 @@ class ChatHistoryImportTest {
         assertEquals(history.loadConversations(), model.uiState.value.savedConversations)
         assertTrue(model.uiState.value.isTemporaryChat)
         assertEquals("Private draft", model.uiState.value.draftText)
+    }
+
+    @Test fun anotherAppsChatsSayWhatStaysBehindBeforeAnythingIsSaved() = runTest(dispatcher) {
+        val session = open().historyImport
+        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val review = session.preview("""{"session:s":{"id":"s","name":"Garden","messages":[
+            {"id":"1","role":"user","contentParts":[{"type":"text","text":"Hi"},{"type":"image"}],"files":[{"name":"a.txt"}]},
+            {"id":"2","role":"assistant","contentParts":[{"type":"tool-call"},{"type":"text","text":"Hello"}]}]}}""") as Stage.Review
+        val text = review.details.text(resources)
+        assertTrue(text, text.contains("2 files stay in the Chatbox backup. Their messages show what is missing."))
+        assertTrue(text, text.contains("1 tool step is left out."))
+        assertEquals(0, writes)
+        session.confirm(review)
+        advanceUntilIdle()
+        assertEquals(listOf("", "a.txt"), history.loadConversations().single { it.title == "Garden" }.messages.first().missingFiles.map { it.displayName })
+        assertEquals("This Kelivo backup is encrypted, so only Kelivo can open it. Make a new one there without a password, then import that.",
+            (session.preview("KELIVENC and more") as Stage.Notice).text(resources))
     }
 
     @Test fun anUnexpectedStoreErrorLeavesANonSensitiveDismissibleResult() = runTest(dispatcher) {

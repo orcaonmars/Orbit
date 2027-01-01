@@ -3,7 +3,6 @@ package com.hydrogen.ai
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -33,8 +32,8 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.desktop.DesktopAlertNotifications
-import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.QuickAction
+import com.hydrogen.ai.desktop.DeskFix
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
@@ -45,6 +44,8 @@ import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.ChatViewModel
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.io.File
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -54,6 +55,9 @@ class MainActivity : ComponentActivity() {
 
     /** Pending share from another app; consumed once by ChatScreen. */
     private var pendingShare by mutableStateOf<SharedContent?>(null)
+    private var pendingModelLink by mutableStateOf<String?>(null)
+    /** The address of a screenshot shared to "Fix on my PC". */
+    private var pendingFix by mutableStateOf<String?>(null)
 
     /** Pending launcher-shortcut or Quick Settings tile action; consumed once by ChatScreen. */
     private var pendingQuickAction by mutableStateOf<QuickAction?>(null)
@@ -63,6 +67,8 @@ class MainActivity : ComponentActivity() {
     /** Theme, accent and pure black from the Appearance sheet; saved on every change. */
     private var appearance by mutableStateOf(AppearancePrefs())
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.inOpenProfile())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -71,12 +77,20 @@ class MainActivity : ComponentActivity() {
         var firstFrameReady = false
         val deadline = android.os.SystemClock.uptimeMillis() + 1_600L
         splash.setKeepOnScreenCondition { !firstFrameReady && android.os.SystemClock.uptimeMillis() < deadline }
-        splash.setOnExitAnimationListener { screen ->
-            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) screen.remove()
-            else screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
-                .withEndAction { screen.remove() }.start()
-        }
+        configureSplashExit<androidx.core.splashscreen.SplashScreenViewProvider>(
+            motionEnabled = android.animation.ValueAnimator::areAnimatorsEnabled,
+            onExit = { listener -> splash.setOnExitAnimationListener { listener(it) } },
+            remove = { it.remove() },
+            fade = { screen ->
+                screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
+                    .withEndAction { screen.remove() }.start()
+            },
+        )
         enableEdgeToEdge()
+        val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
+        val crashReports = com.hydrogen.ai.data.CrashReports.install(
+            applicationContext, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android API ${android.os.Build.VERSION.SDK_INT}"
+        )
         // Connection errors say "this phone is offline" instead of blaming the server when there is no network.
         val connectivity = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
         com.hydrogen.ai.network.NetworkErrorClassifier.deviceOffline = {
@@ -84,13 +98,16 @@ class MainActivity : ComponentActivity() {
             connectivity != null &&
                 capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
         }
-        // The emulator reaches the PC as 10.0.2.2; a real phone uses loopback through a USB adb reverse tunnel.
-        LocalServerPresets.pcHost = if (isEmulator()) LocalServerPresets.EMULATOR_HOST else LocalServerPresets.DEVICE_HOST
         // Only on a fresh launch, so a rotation never re-applies the same share.
         if (savedInstanceState == null) {
-            pendingShare = readShare(intent)
+            pendingModelLink = com.hydrogen.ai.ui.sharedModelLink(intent)
+            if (pendingModelLink == null) pendingShare = readShare(intent)
+            pendingFix = DeskFix.shared(intent, packageName)
             pendingQuickAction = QuickActionIntents.take(intent)
         } else {
+            pendingFix = savedInstanceState.getString(FIX_PICTURE)
+            pendingModelLink = savedInstanceState.getString(MODEL_LINK)
+            pendingShare = savedInstanceState.getString(SHARE)?.let { runCatching { Json.decodeFromString<SharedContent>(it) }.getOrNull() }
             pendingQuickAction = QuickAction.entries.firstOrNull { it.name == savedInstanceState.getString(QUICK_ACTION) }
         }
 
@@ -98,7 +115,7 @@ class MainActivity : ComponentActivity() {
         pendingDesktopAlert = if (savedInstanceState == null) alerts.knownToken(intent)
             else savedInstanceState.getString(DESKTOP_ALERT_TOKEN)?.takeIf { alerts.lookup(it) != null }
 
-        val conversationStore = FileConversationStore(File(filesDir, "hydrogen_chats"))
+        val conversationStore = FileConversationStore(File(filesDir, FileConversationStore.FOLDER))
         val configStore = SharedPrefsRelayConfigStore(applicationContext)
         val initialConfig = configStore.loadConfig()
         val credentialStore = CompositeRelayCredentialStore(
@@ -111,19 +128,30 @@ class MainActivity : ComponentActivity() {
         val backend = RoutingChatBackend(
             relayBackend = HttpGeminiHydrogenRelayBackend(imageLoader = imageLoader),
             googleAiStudioBackend = HttpGoogleAiStudioBackend(imageLoader = imageLoader),
-            anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader)
+            anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader),
+            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext,
+                com.hydrogen.ai.network.NanoChatBackend.create(applicationContext, (application as OrbitApp).chatVisible)),
+            pcBackend = com.hydrogen.ai.network.PcModelBackend.create(applicationContext)
         )
         val companionClient = HttpCompanionClient()
         val companionSessionStore = AndroidKeystoreCompanionSessionStore(applicationContext)
 
         val appearanceStore = AppearanceStore(applicationContext)
         appearance = appearanceStore.load()
+        val updates = com.hydrogen.ai.update.UpdateCheck(applicationContext)
+        if (savedInstanceState == null) updates.opened()
 
         setContent {
+            com.hydrogen.ai.ui.KeepKeyboardSpace()
             val dark = appearance.isDark(isSystemInDarkTheme())
             // A forced Light/Dark theme must also flip the status and navigation bar icons, or they
             // turn invisible (e.g. light icons on the light theme while the phone itself is dark).
             DisposableEffect(dark) {
+                window.setBackgroundDrawableResource(if (dark) R.color.orbit_night_background else R.color.orbit_paper_background)
+                // Remembered by Android, so the next launch opens on the background this one closed with.
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Orbit_Starting else R.style.Theme_Orbit_Starting_Paper)
+                }
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
                     navigationBarStyle = SystemBarStyle.auto(LightNavScrim, DarkNavScrim) { dark }
@@ -155,11 +183,15 @@ class MainActivity : ComponentActivity() {
                         companionSessionStore = companionSessionStore,
                         onDeleteLocalAttachment = { uri -> attachmentStorage.deleteIfOwned(uri) },
                         memoryStore = com.hydrogen.ai.data.FileUserMemoryStore(filesDir),
+                        toolServers = (application as OrbitApp).toolServers,
                         personalStore = com.hydrogen.ai.data.FilePersonalStore(filesDir),
                         projectStore = com.hydrogen.ai.data.FileProjectStore(filesDir),
                         appVersionStore = com.hydrogen.ai.data.SharedPrefsAppVersionStore(applicationContext),
                         errorLogStore = com.hydrogen.ai.data.FileErrorLogStore(filesDir),
                         draftStore = com.hydrogen.ai.data.FileChatDraftStore(filesDir),
+                        pictureMaker = com.hydrogen.ai.network.HttpPictureMaker(),
+                        pictureStore = attachmentStorage,
+                        photoNotes = com.hydrogen.ai.data.FilePhotoNotesStore(filesDir),
                         relayOrderStore = com.hydrogen.ai.data.SharedPrefsRelayOrderStore(applicationContext),
                         imageSheetComposer = com.hydrogen.ai.data.AndroidImageSheetComposer(
                             applicationContext, File(cacheDir, "orbit_grids")
@@ -172,6 +204,12 @@ class MainActivity : ComponentActivity() {
                         ReplyKeepAliveService.setActive(applicationContext, sending)
                     }
                 }
+                com.hydrogen.ai.ui.UpdateCheckEffect(updates)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.hydrogen.ai.ui.LocalChatCrashGuard provides crashGuard,
+                    com.hydrogen.ai.data.LocalCrashReports provides crashReports,
+                    com.hydrogen.ai.update.LocalUpdateCheck provides updates
+                ) {
                 ChatScreen(
                     viewModel = chatViewModel,
                     onContentReady = { firstFrameReady = true },
@@ -180,11 +218,22 @@ class MainActivity : ComponentActivity() {
                     quickAction = pendingQuickAction,
                     onQuickActionConsumed = { pendingQuickAction = null },
                     desktopAlertToken = pendingDesktopAlert,
-                    onDesktopAlertClosed = { pendingDesktopAlert = null }
+                    onDesktopAlertClosed = { pendingDesktopAlert = null },
+                    fixPicture = pendingFix,
+                    onFixPictureTaken = { pendingFix = null }
                 )
+                pendingModelLink?.let { link ->
+                    androidx.compose.runtime.key(link) {
+                        com.hydrogen.ai.ui.PhoneModelBrowser(link) { pendingModelLink = null }
+                    }
+                }
+                }
             }
         }
     }
+
+    override fun onStart() { super.onStart(); (application as OrbitApp).chatWindow(true) }
+    override fun onStop() { (application as OrbitApp).chatWindow(false); super.onStop() }
 
     override fun onDestroy() {
         // A finished activity takes its ViewModel (and any reply) with it.
@@ -195,19 +244,31 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
+        pendingFix?.let { outState.putString(FIX_PICTURE, it) }
+        pendingModelLink?.let { outState.putString(MODEL_LINK, it) }
+        pendingShare?.let { outState.putString(SHARE, Json.encodeToString(it)) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readShare(intent)?.let { pendingShare = it }
+        val link = com.hydrogen.ai.ui.sharedModelLink(intent)
+        if (link != null) pendingModelLink = link
+        else readShare(intent)?.let { pendingModelLink = null; pendingShare = it }
+        DeskFix.shared(intent, packageName)?.let {
+            pendingModelLink = null
+            pendingFix = it
+        }
         QuickActionIntents.take(intent)?.let { pendingQuickAction = it }
         DesktopAlertNotifications(applicationContext).knownToken(intent)?.let { pendingDesktopAlert = it }
     }
 
     private companion object {
         const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
+        const val FIX_PICTURE = "pendingFixPicture"
+        const val MODEL_LINK = "modelLinkReview"
+        const val SHARE = "pendingShare"
         const val QUICK_ACTION = "pendingLauncherAction"
 
         // The same scrims enableEdgeToEdge() uses by default (only visible with 3-button navigation).
@@ -215,13 +276,9 @@ class MainActivity : ComponentActivity() {
         val DarkNavScrim = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
 
-    private fun isEmulator(): Boolean =
-        Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" ||
-            Build.PRODUCT.startsWith("sdk_gphone") || Build.FINGERPRINT.startsWith("generic")
-
     @Suppress("DEPRECATION")
     private fun readShare(intent: Intent?): SharedContent? {
-        if (intent == null) return null
+        if (intent == null || DeskFix.isEntry(intent)) return null
         // Extras come from another app: a malformed parcel must not crash Hydrogen.
         return runCatching {
             val streams: List<String?> = when (intent.action) {

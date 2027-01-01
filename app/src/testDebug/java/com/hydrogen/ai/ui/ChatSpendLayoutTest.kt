@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.data.ConversationStore
@@ -37,7 +36,7 @@ import org.robolectric.shadows.ShadowDialog
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class ChatSpendLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private val ask = ChatMessage("q", "turn", MessageRole.USER, "How far?", 1)
     private val answer = ChatMessage("a", "turn", MessageRole.ASSISTANT, "One mile.", 2,
@@ -120,9 +119,79 @@ class ChatSpendLayoutTest {
             "Reply 1, Provider not recorded", "Cost unavailable", "Tokens not reported")
     }
 
+    private fun showWithAFailedRequest() = compose.atLargeType {
+        val lost = answer.copy(id = "lost", content = "", status = MessageStatus.FAILED,
+            spend = listOf(SpendReceipt("OpenRouter", unfinished = true)))
+        ChatSpendDialog(chat.copy(messages = listOf(ask, answer, lost))) {}
+    }
+
+    @Test fun aFailedRequestIsCountedWithoutACostAndExplained() {
+        showWithAFailedRequest()
+        verify("Cost available for 2 of 3 requests.", "Some failed requests may have been charged.", "Cost unavailable")
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun aFailedRequestIsExplainedInChinese() {
+        showWithAFailedRequest()
+        verify("共 3 次请求，其中 2 次有费用信息。", "有些失败的请求可能已经计费。")
+    }
+
+    @Test fun withoutFailedRequestsNothingIsSaidAboutThem() {
+        compose.atLargeType { ChatSpendDialog(chat) {} }
+        verify("Cost available for 2 of 2 requests.", "Newest first")
+        compose.onNodeWithText("Some failed requests may have been charged.").assertDoesNotExist()
+    }
+
     @Test fun pendingRequestsDontLookFree() {
         compose.atLargeType { ChatSpendDialog(chat.copy(messages = listOf(ask))) {} }
         verify("No finished requests yet. Check again after a reply.")
         compose.onNodeWithContentDescription("Close chat info").assertHasClickAction().assertIsDisplayed()
+    }
+
+    @Test fun reviewShowsThePhotoCountAndUnknownPriceBeforeDismissal() {
+        val review = SendReview(11, 3, null, 20_000_000L, 10_000_000L, reachesCap = true, recoveringPhotos = false)
+        var dismissed = false
+        compose.atLargeType {
+            PhotoJobDialog(review, onSend = { fail("Unexpected dispatch") }, onDismiss = { dismissed = true })
+        }
+        compose.onNodeWithText("11 photos take 3 requests", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Orbit doesn’t know this model’s price", substring = true).assertTextFits()
+        compose.onNodeWithText("Not now").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(dismissed) }
+    }
+
+    @Test fun reviewSaysWhichFilesWouldBeLeftOut() {
+        val review = SendReview(0, 1, null, 0L, null, reachesCap = false, recoveringPhotos = false, missingFiles = 2)
+        var sent = false
+        compose.atLargeType { PhotoJobDialog(review, onSend = { sent = true }, onDismiss = {}) }
+        compose.onNodeWithText("Send without these files?").assertIsDisplayed()
+        compose.onNodeWithText("2 photos or files from this question aren’t on this phone", substring = true).assertTextFits()
+        compose.onNodeWithText("Not now").assertIsDisplayed()
+        compose.onNodeWithText("Send").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(sent) }
+    }
+
+    @Test fun reviewNamesWhereThePhotosGoAndAnUnencryptedConnection() {
+        val review = SendReview(11, 3, null, 0L, null, reachesCap = false, recoveringPhotos = false)
+        compose.atLargeType {
+            PhotoJobDialog(review.copy(destination = "192.168.1.20", modelId = "llava", unencrypted = true),
+                onSend = { fail("Unexpected dispatch") }, onDismiss = {})
+        }
+        compose.onNodeWithText("This goes to 192.168.1.20, using", substring = true)
+            .assertTextContains("Plain http is not encrypted", substring = true)
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun backupShowsTheChatCapBeforeTheDecision() {
+        val prompt = RelayReviewPrompt("demo", "A", "B", "model", "Daily quota reached", "Light",
+            0, 120, false, 0, false, listOf(MessageRole.USER to "Demo"),
+            spendReview = SendReview(0, 1, 31_500_000L, 0L, 10_000_000L, reachesCap = true, recoveringPhotos = false))
+        val decisions = mutableListOf<Boolean>()
+        compose.atLargeType { RelayHandoffDialog(prompt) { decisions += it } }
+        verify("这次发送将达到对话费用上限")
+        val cost = "按标准价格约 0.03 美元"
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(cost, substring = true))
+        compose.onNodeWithText(cost, substring = true).assertIsDisplayed().assertTextFits()
+        compose.runOnIdle { assertTrue(decisions.isEmpty()) }
     }
 }

@@ -143,21 +143,21 @@ class VoiceInputContractTest {
     @Test
     fun micButtonHidesOnceRecognizerResultLandsInDraft() {
         var draft = ""
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         val empty = VoiceInputPolicy.bestTranscript(emptyList())
         assertNull(empty)
         draft = VoiceInputPolicy.mergeIntoDraft(draft, empty.orEmpty())
         assertEquals("", draft)
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         val heard = VoiceInputPolicy.bestTranscript(listOf(null, "  ", " set a timer "))
         assertEquals("set a timer", heard)
         draft = VoiceInputPolicy.mergeIntoDraft(draft, heard!!)
         assertEquals("set a timer", draft)
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, "  ", false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, "  ", false))
         assertEquals("x", VoiceInputPolicy.mergeIntoDraft("  ", "x"))
     }
 
@@ -173,13 +173,13 @@ class VoiceInputContractTest {
         assertTrue(Dictation.shouldFallBackToService(language, onDevice = true))
         assertFalse(Dictation.shouldFallBackToService(language, onDevice = false))
         assertEquals(
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again.",
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings.",
             Dictation.errorMessage(language)
         )
 
         assertFalse(Dictation.shouldFallBackToService(Dictation.Error.NETWORK, onDevice = true))
         assertEquals(
-            "Your phone's speech service needs a connection. Check it, then try again.",
+            "Your phone's speech recognition needs the internet. Check your network, then try again.",
             Dictation.errorMessage(Dictation.Error.NETWORK)
         )
 
@@ -188,7 +188,7 @@ class VoiceInputContractTest {
 
         assertFalse(Dictation.shouldFallBackToService(Dictation.Error.RECOGNIZER_BUSY, onDevice = true))
         assertEquals(
-            "Your phone's speech service is busy. Wait a moment, then try again.",
+            "Your phone's speech recognition is busy. Wait a moment, then try again.",
             Dictation.errorMessage(Dictation.Error.RECOGNIZER_BUSY)
         )
 

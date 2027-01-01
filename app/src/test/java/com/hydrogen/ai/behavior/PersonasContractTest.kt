@@ -98,7 +98,7 @@ class PersonasContractTest {
             CustomPersonaLibrary.update(library, "custom-1", built(chefDraft.copy(name = "coder"))).exceptionOrNull()?.message
         )
         assertEquals(
-            "The persona needs instructions.",
+            "The assistant needs instructions.",
             CustomPersonaLibrary.update(library, "custom-1", SharedPersona(name = "Chef", instructions = "\n")).exceptionOrNull()?.message
         )
         assertEquals(

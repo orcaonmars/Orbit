@@ -37,7 +37,7 @@ class VoiceInputRegressionTest {
         assertFalse(draft.last().isWhitespace())
         assertEquals("Note: $committed", VoiceInputPolicy.mergeIntoDraft("Note:", kept))
         assertEquals(committed, kept.trimEnd())
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
     }
 
     @Test
@@ -50,7 +50,7 @@ class VoiceInputRegressionTest {
         draft = VoiceInputPolicy.mergeIntoDraft(draft, "\u3002")
         assertEquals("\u4ED6\u8BF4\u300C\u4F60\u597D\u300D\u3002", draft)
         assertEquals("\u4F60\u597D\uFF0C", VoiceInputPolicy.mergeIntoDraft("\u4F60\u597D", "\uFF0C"))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
     }
 
     @Test
@@ -106,7 +106,7 @@ class VoiceInputRegressionTest {
         val code = Dictation.Error.LANGUAGE_UNAVAILABLE
         assertFalse(Dictation.isNoSpeech(code))
         assertEquals(
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again.",
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings.",
             Dictation.errorMessage(code)
         )
     }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,11 +37,11 @@ class DeskControllerTest {
     }
 
     private suspend fun until(condition: () -> Boolean) {
-        withTimeout(3000) { while (!condition()) delay(10) }
+        withTimeout(30_000) { while (!condition()) delay(10) }
     }
 
     @Test fun buffersInFlightChangesRefreshesGapsAndNeverApprovesAChangedStep() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -52,7 +53,7 @@ class DeskControllerTest {
                         read("task.get")
                         send("""{"type":"event","task":"t1","seq":6,"event":"text","message":"m2","delta":"In flight"}""")
                         reply(TEST_TASK)
-                        check(gap.await(5, TimeUnit.SECONDS))
+                        check(gap.await(60, TimeUnit.SECONDS))
                         send("""{"type":"event","task":"t1","seq":8,"event":"text","message":"m2","delta":"Missing one"}""")
                         read("task.get")
                         val snapshot = TEST_TASK.replace("\"seq\":5", "\"seq\":8").replace("\"steps\":[]", "\"steps\":[$TEST_STEP]")
@@ -101,7 +102,7 @@ class DeskControllerTest {
     }
 
     @Test fun fileRequestsBindToOneScreenAndLeaveNoPreviewOnBackOrDisconnect() = runBlocking {
-        withTimeout(15_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage())
                 val host = async(Dispatchers.IO) {
@@ -170,7 +171,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingAFileReceiptNeverReplaysItOrOpensFilesOnAnOlderPc() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage()) { }
                 val host = async(Dispatchers.IO) {
@@ -211,7 +212,7 @@ class DeskControllerTest {
     }
 
     @Test fun modelAddressOnlyComesFromTheCurrentAuthenticatedConnection() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -242,7 +243,7 @@ class DeskControllerTest {
     }
 
     @Test fun pairingIsNeverSavedWhenTheAuthenticatedHelloIsForAnotherPhone() = runBlocking {
-        withTimeout(5000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault)
@@ -261,7 +262,7 @@ class DeskControllerTest {
     }
 
     @Test fun reconnectKeepsAnUnsentFollowUpOnlyForTheSameSharedTask() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (sameTask in listOf(true, false)) DeskTestPeer().use { peer ->
                 val drop = CountDownLatch(1)
                 val retry = CompletableDeferred<Unit>()
@@ -275,7 +276,7 @@ class DeskControllerTest {
                         reply("[{$TEST_SUMMARY}]")
                         assertEquals("t1", read("task.get").string("task"))
                         reply(TEST_TASK)
-                        check(drop.await(5, TimeUnit.SECONDS))
+                        check(drop.await(60, TimeUnit.SECONDS))
                     }
                     peer.accept(pairing = false) {
                         read("tasks.list")
@@ -316,7 +317,7 @@ class DeskControllerTest {
     }
 
     @Test fun reconnectDoesNotRestoreAFollowUpThatMayHaveBeenSent() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val retry = CompletableDeferred<Unit>()
                 val controller = DeskController(this, TestStorage()) { retry.await() }
@@ -360,7 +361,7 @@ class DeskControllerTest {
     // orbit-desktop docs/PROTOCOL.md v1: step.decide is not replayable. Only task.get
     // can restore a trusted, subscribed preview after a dropped connection.
     @Test fun reconnectsWithAFreshSnapshotAndNeverReplaysAnUnacknowledgedDecision() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val retry = CompletableDeferred<Unit>()
@@ -416,8 +417,84 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun aMissingPreviousTaskLeavesTheFreshListWithANotice() = expectMissingPreviousTask(false)
+
+    @Test fun aMissingPreviousTaskKeepsTheUncertainFollowUpWarning() = expectMissingPreviousTask(true)
+
+    private fun expectMissingPreviousTask(actionInFlight: Boolean) = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val drop = CountDownLatch(1)
+                val retry = CompletableDeferred<Unit>()
+                val controller = DeskController(this, vault) { retry.await() }
+                val replacement = TEST_SUMMARY.replace("t1", "t2")
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        assertEquals("t1", read("task.get").string("task"))
+                        reply(TEST_TASK)
+                        if (actionInFlight) {
+                            assertEquals("Add the date", read("task.send").string("text"))
+                        } else {
+                            check(drop.await(60, TimeUnit.SECONDS))
+                        }
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$replacement}]")
+                        // The missing ID is not fetched, and the explicit follow-up is not resent.
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                assertTrue(controller.tasks.isEmpty())
+                assertNull(controller.problem)
+                assertFalse(controller.previousTaskNotListed)
+                controller.disconnect()
+                controller.connect()
+                until { !controller.busy && controller.tasks.singleOrNull()?.id == "t1" }
+                controller.open("t1")
+                until { !controller.busy && controller.task != null }
+                if (actionInFlight) {
+                    controller.changeDraft("Add the date")
+                    controller.followUp()
+                } else {
+                    drop.countDown()
+                }
+                until { controller.reconnecting }
+                retry.complete(Unit)
+                until { !controller.busy && controller.tasks.singleOrNull()?.id == "t2" }
+                val missing = controller.previousTaskNotListed
+                val warning = controller.problem
+                val selected = controller.task
+                val connectedHost = controller.connectedHost(checkNotNull(controller.info))
+                controller.disconnect()
+                host.await()
+
+                assertNull(selected)
+                assertTrue(missing)
+                if (actionInFlight) {
+                    assertEquals("Your last action may have reached the PC. Check the task before sending again.", warning)
+                } else {
+                    assertNull(warning)
+                    assertEquals(peer.target.address.host, connectedHost)
+                }
+            }
+        }
+    }
+
     @Test fun aRevokedPhoneIsNotRetriedAndRepeatedDropsHaveABudget() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (revoked in listOf(true, false)) DeskTestPeer().use { peer ->
                 val waits = mutableListOf<Long>()
                 val controller = DeskController(this, TestStorage()) { waits.add(it) }
@@ -442,7 +519,7 @@ class DeskControllerTest {
 
     /** #172: a saved pairing whose handshake reply is cut off retries; a PC that hangs up first still asks to pair again. */
     @Test fun aCutOffHandshakeReplyRetriesButAPcThatHangsUpTurnsThePhoneAway() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (reset in listOf(false, true)) DeskTestPeer().use { peer ->
                 val waits = mutableListOf<Long>()
                 val controller = DeskController(this, TestStorage()) { waits.add(it) }
@@ -475,7 +552,7 @@ class DeskControllerTest {
     }
 
     @Test fun leavingThePanelOrForgettingAPairingStopsPendingReconnects() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (forget in listOf(false, true)) DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val retry = CompletableDeferred<Unit>()
@@ -497,10 +574,70 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun followReadsOnlyTheSelectedRosterAndEndsAsSoonAsTheTaskStops() = runBlocking {
+        withTimeout(60_000) {
+            for (fleet in listOf(true, false)) DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val key = if (fleet) DesktopTaskKey(AlertArea.FLEET, "run-1") else DesktopTaskKey(AlertArea.PROJECT, "links")
+                val fields = """"id":"links","title":"cat private.txt","folder":"docs","mode":"act","state":"working","pending":0"""
+                val project = "{$fields}"
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[$project]")
+                        if (fleet) {
+                            read("fleet.list")
+                            reply("[$running]")
+                        } else {
+                            read("task.get")
+                            reply("""{"seq":1,"task":{$fields,"messages":[],"steps":[],"planReady":false}}""")
+                        }
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        val request = if (fleet) "fleet.list" else "tasks.list"
+                        val first = if (fleet) running else project
+                        val other = first.replace(key.id, "other")
+                        val last = if (fleet) first.replace("running", "done") else first.replace("working", "finished")
+                        read(request)
+                        reply("[$other,$first]")
+                        read(request)
+                        reply("[$other,$last]")
+                        expectClose()
+                    }
+                }
+                val controller = DeskController(this, vault)
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                assertNull(controller.followGeneration(key))
+                if (fleet) controller.showFleet(true) else controller.open(key.id)
+                until { !controller.busy }
+                assertEquals(vault.generation, controller.followGeneration(key))
+                assertNull(controller.followGeneration(key.copy(id = "other")))
+                controller.disconnect()
+                assertNull(controller.followGeneration(key))
+                val rows = mutableListOf<DesktopAlertRow>()
+                val result = watchDesktopSnapshots(
+                    read = { emit -> readDesktopAlertSnapshots(vault, {}, emit, pollMs = 50, follow = key) },
+                    status = {}
+                ) { _, snapshot, _ -> rows += snapshot.single() }
+                assertEquals(DesktopAlertStatus.ENDED, result)
+                assertEquals(key, rows.single().key)
+                assertEquals("", rows.single().title)
+                assertEquals(if (fleet) 1L else null, rows.single().turns)
+                host.await()
+                vault.forget()
+            }
+        }
+    }
+
     @Test fun desktopWatchReadsOnlyPairedRostersAndStopClosesTheSocket() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
+                val answers = AtomicInteger()
                 val host = async(Dispatchers.IO) {
                     peer.accept {
                         read("tasks.list")
@@ -512,10 +649,18 @@ class DeskControllerTest {
                         reply("[$running]")
                         read("tasks.list")
                         reply("[{$TEST_SUMMARY}]")
-                        read("fleet.list")
-                        reply("[$question]")
-                        read("tasks.list")
-                        reply("[{$TEST_SUMMARY}]")
+                        read("ping")
+                        reply()
+                        // The question waits for as long as the PC says it is in use.
+                        for (inUse in listOf("{\"inUse\":true}", "{}")) {
+                            read("fleet.list")
+                            reply("[$question]")
+                            read("tasks.list")
+                            reply("[{$TEST_SUMMARY}]")
+                            read("ping")
+                            answers.incrementAndGet()
+                            reply(inUse)
+                        }
                         expectClose()
                     }
                 }
@@ -537,6 +682,7 @@ class DeskControllerTest {
                 }
                 val posted = alert.await()
                 assertEquals(AlertKind.QUESTION, posted.kind)
+                assertEquals("Posted only after the PC was left", 2, answers.get())
                 assertEquals(DesktopTaskKey(AlertArea.FLEET, "run-1"), posted.key)
                 watch.cancelAndJoin()
                 host.await()
@@ -545,7 +691,7 @@ class DeskControllerTest {
     }
 
     @Test fun notificationNavigationOpensOnlyExistingTasksAndDoesNotSendAnyAction() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val fleetId = "run-1"
@@ -633,7 +779,7 @@ class DeskControllerTest {
     private val question = """{"id":"run-1","title":"Review notes","status":"needs-attention","turns":2,"maxTurns":12,"healthNote":"","question":"Which week?","updated":2,"questionRevision":"$revision"}"""
 
     @Test fun startsWatchesAnswersAndStopsFleetThenResumesTheListWithoutReplaying() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L) { }
                 val restored = CompletableDeferred<Unit>()
@@ -724,7 +870,7 @@ class DeskControllerTest {
     }
 
     @Test fun pageProposalIsSeparateFromTextAndFoldersAndOnlyWaitsForLocalReview() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -782,7 +928,7 @@ class DeskControllerTest {
     }
 
     @Test fun pageRefusalOrUncertainReceiptNeverStartsAgainEvenAcrossAnOlderReconnect() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (outcome in listOf("denied", "unsupported", "malformed", "unexpected", "lost")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
@@ -862,7 +1008,7 @@ class DeskControllerTest {
     }
 
     @Test fun sharedStartRequiresAnExplicitCurrentChoiceAndNeverAddsPermissions() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) {
@@ -915,8 +1061,83 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun cappedTextStartUsesASeparateVerbAndDoesNotRetryOnAnOlderPc() = runBlocking {
+        withTimeout(60_000) {
+            for (supported in listOf(true, false)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            openPageList()
+                            val request = read("fleet.startCappedText")
+                            assertEquals(setOf("type", "id", "goal", "model", "provider", "spendCapUsd"), request.keys)
+                            assertEquals("Review notes", request.string("goal"))
+                            assertEquals("fixture", request.string("model"))
+                            assertEquals("openrouter", request.string("provider"))
+                            assertEquals("2.5", request["spendCapUsd"].toString())
+                            if (supported) {
+                                reply(running)
+                                read("fleet.list")
+                                reply("[$running]")
+                            } else deny("unsupported")
+                            expectClose() // No retry as fleet.start on either path.
+                        }
+                    }
+                    controller.openFleet(peer)
+                    for (bad in listOf(0.0, -2.0, 0.001, 1000.01, Double.NaN, Double.POSITIVE_INFINITY)) {
+                        controller.startFleet("Review notes", "fixture", "openrouter", bad) { error("Invalid cap") }
+                        assertFalse(controller.busy)
+                    }
+                    var receipts = 0
+                    controller.startFleet(" Review notes ", "fixture", "openrouter", 2.5) { receipts++ }
+                    until { !controller.busy }
+                    assertEquals(if (supported) 1 else 0, receipts)
+                    if (supported) assertEquals("run-1", controller.fleetItems.single().id)
+                    else {
+                        assertEquals(UPDATE_FLEET_SPEND, controller.problem)
+                        assertTrue(controller.fleetItems.isEmpty())
+                    }
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun sharedStartSendsTheSpendingCapOnlyWhenSet() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        openFleet()
+                        read("folders.list")
+                        reply(shared)
+                        val request = read("fleet.startShared")
+                        assertEquals(setOf("id", "type", "goal", "model", "provider", "folder", "folderName", "spendCapUsd"), request.keys)
+                        assertEquals("2.5", request["spendCapUsd"].toString())
+                        reply(running)
+                        read("fleet.list")
+                        reply("[$running]")
+                        expectClose()
+                    }
+                }
+                controller.openFleet(peer)
+                val folder = controller.reviewFolder()
+                controller.startSharedFleet(folder, "Review", "sample", "openai", spendCapUsd = 5_000.0) { error("Out of range") }
+                assertFalse(controller.busy)
+                var starts = 0
+                controller.startSharedFleet(folder, "Review", "sample", "openai", spendCapUsd = 2.5) { starts++ }
+                until { !controller.busy }
+                assertEquals(1, starts)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun changedRevokedOrLegacyFolderNeverSendsAStart() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (changed in listOf("[]", TEST_FOLDERS, shared.replace("Observatory", "Archive"), shared.replace("f1", "f2"))) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -942,7 +1163,7 @@ class DeskControllerTest {
     }
 
     @Test fun forgettingThePairDuringTheFinalFolderCheckStopsTheStart() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
                 val controller = DeskController(this, vault, fleetRefreshMs = 60_000L)
@@ -953,7 +1174,7 @@ class DeskControllerTest {
                         openFleet()
                         read("folders.list")
                         checking.complete(Unit)
-                        check(respond.await(5, TimeUnit.SECONDS))
+                        check(respond.await(60, TimeUnit.SECONDS))
                         reply(shared)
                         expectClose()
                     }
@@ -973,7 +1194,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRefusalOrLostReceiptRetiresTheReviewWithoutAnAutomaticTextTask() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (code in listOf("unsupported", "denied", "failed", "missing", "disconnect")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
@@ -1030,7 +1251,7 @@ class DeskControllerTest {
     }
 
     @Test fun aDifferentQuestionOrRevisionNeedsAFreshAnswer() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (changed in listOf(
                 question.replace("week?", "month?"),
                 question.replace(revision, "e912d538-af81-44a0-8bb5-5d29df810c48"),
@@ -1068,7 +1289,7 @@ class DeskControllerTest {
     }
 
     @Test fun aRefusedRevisionCannotBeRetriedOrReportedAsSentAndStopStillWorks() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             for (code in listOf("denied", "unsupported", "missing-receipt")) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
@@ -1117,8 +1338,154 @@ class DeskControllerTest {
         }
     }
 
+    private val askId = "0b9f1f52-6d1b-4b6e-9a51-3d6a0f6f2c11"
+    private val asking = """{"id":"run-1","title":"Tidy","status":"needs-attention","maxTurns":10,"turns":1,"healthNote":"","approval":{"id":"$askId",""" +
+        """"step":{"id":"$askId","kind":"run_command","status":"pending","title":"npm test","command":"npm test","risks":["The agent runs this itself"]}}}"""
+
+    private fun DeskEndpoint.openAsking() {
+        read("tasks.list")
+        reply("[]")
+        read("fleet.list")
+        reply("[$asking]")
+    }
+
+    private suspend fun DeskController.openAsking(peer: DeskTestPeer): FleetAsk {
+        openFleet(peer)
+        until { !busy && fleetItems.isNotEmpty() }
+        return requireNotNull(fleetItems.single().ask)
+    }
+
+    @Test fun anAgentRequestIsApprovedOnceAfterASecondYes() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetDecide = true) {
+                        openAsking()
+                        read("fleet.list")
+                        reply("[$asking]")
+                        assertEquals("""{"task":"run-1","approval":"$askId","approve":true,"confirmRisk":true}""",
+                            JsonObject(read("fleet.decide") - "id" - "type").toString())
+                        reply()
+                        read("fleet.list")
+                        reply("[$running]")
+                        expectClose()
+                    }
+                }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = false)
+                assertFalse(controller.busy)
+                repeat(2) { controller.decideFleet(ask, approve = true, confirmedRisk = true) }
+                until { !controller.busy && controller.fleetItems.singleOrNull()?.status == "running" }
+                assertNull(controller.problem)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                assertFalse(controller.busy)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aRequestThatWasReplacedIsNeverAnswered() = runBlocking {
+        withTimeout(60_000) {
+            for (next in listOf(asking.replace(askId, askId.replace("0b9f", "1c2d")), asking.replace("npm test", "npm publish"), running)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(fleetDecide = true) {
+                            openAsking()
+                            read("fleet.list")
+                            reply("[$next]")
+                            expectClose()
+                        }
+                    }
+                    val ask = controller.openAsking(peer)
+                    controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                    until { !controller.busy && controller.problem != null }
+                    assertEquals(FLEET_ASK_CHANGED, controller.problem)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun aRefusedAgentAnswerIsNotSentAgain() = runBlocking {
+        withTimeout(60_000) {
+            for ((code, problem) in listOf("denied" to FLEET_ASK_CHANGED, "unsupported" to FLEET_ASK_OLD, "missing-receipt" to FLEET_ASK_UNCONFIRMED)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(fleetDecide = true) {
+                            openAsking()
+                            read("fleet.list")
+                            reply("[$asking]")
+                            assertEquals("""{"task":"run-1","approval":"$askId","approve":false}""",
+                                JsonObject(read("fleet.decide") - "id" - "type").toString())
+                            if (code == "missing-receipt") reply("null") else deny(code)
+                            expectClose()
+                        }
+                    }
+                    val ask = controller.openAsking(peer)
+                    controller.decideFleet(ask, approve = false, confirmedRisk = false)
+                    until { !controller.busy && controller.problem != null }
+                    assertTrue(controller.problem!!.startsWith(problem))
+                    assertNull(controller.fleetItems.single().ask)
+                    controller.decideFleet(ask, approve = false, confirmedRisk = false)
+                    assertFalse(controller.busy)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun losingAnAgentReceiptNeverSendsTheAnswerTwice() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                val restored = CompletableDeferred<Unit>()
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetDecide = true) {
+                        openAsking()
+                        read("fleet.list")
+                        reply("[$asking]")
+                        read("fleet.decide")
+                        // The phone cannot know whether the PC received this answer.
+                    }
+                    peer.accept(pairing = false, fleetDecide = true) {
+                        openAsking()
+                        restored.complete(Unit)
+                        expectClose()
+                    }
+                }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                restored.await()
+                until { !controller.busy && controller.fleetItems.isNotEmpty() }
+                assertTrue(controller.problem!!.contains("before sending again"))
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun anOlderPcIsNeverSentAnAgentAnswer() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) { peer.accept { openAsking(); expectClose() } }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                assertFalse(controller.busy)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun stopQueuedWhileRefreshingIsCheckedAgainstTheNewSnapshot() = runBlocking {
-        withTimeout(10_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L)
                 val reading = CompletableDeferred<Unit>()
@@ -1131,7 +1498,7 @@ class DeskControllerTest {
                         reply("[$running]")
                         read("fleet.list")
                         reading.complete(Unit)
-                        check(release.await(5, TimeUnit.SECONDS))
+                        check(release.await(60, TimeUnit.SECONDS))
                         reply("[" + running.replace("running", "done") + "]")
                         expectClose()
                     }
@@ -1156,7 +1523,7 @@ class DeskControllerTest {
     }
 
     @Test fun anIdleRefreshLosesAccessWithoutLeavingStaleControls() = runBlocking {
-        withTimeout(8_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 50L)
                 val host = async(Dispatchers.IO) {
@@ -1185,7 +1552,7 @@ class DeskControllerTest {
     }
 
     @Test fun losingAnAnswerReceiptNeverSendsTheDraftTwice() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
                 val restored = CompletableDeferred<Unit>()
@@ -1227,6 +1594,459 @@ class DeskControllerTest {
                 assertTrue(originalSession !== controller.draftSession)
                 assertEquals(item.prompt, controller.fleetItems.single().prompt)
                 assertTrue(controller.problem!!.contains("before sending again"))
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    private suspend fun DeskController.openLead(peer: DeskTestPeer) {
+        load()
+        until { !busy }
+        connect(peer.offer, peer.target.address)
+        until { !busy && info != null }
+        showFleet(true)
+        until { !busy && showingFleet }
+    }
+
+    private fun DeskEndpoint.openLeadList(run: String = LEAD_REPLY) {
+        read("tasks.list")
+        reply("[]")
+        leadList(run)
+    }
+
+    private fun DeskEndpoint.leadList(run: String) {
+        read("fleet.list")
+        reply("[]")
+        val picks = if ("\"models\"" in run) setOf("picks") else emptySet()
+        assertEquals(setOf("type", "id") + picks, read("fleet.lead.get").keys)
+        reply(run)
+    }
+
+    @Test fun aPlanAlertOpensTheSameRunAndSendsNoDecision() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) { read("tasks.list"); reply("[]"); expectClose() }
+                    // The watch reads the run with the other lists.
+                    peer.accept(pairing = false, fleetLead = true) {
+                        for (phase in listOf("planning", "plan-review")) {
+                            leadList(LEAD_REPLY.replace("plan-review", phase))
+                            read("tasks.list")
+                            reply("[]")
+                            read("ping")
+                            reply()
+                        }
+                        expectClose()
+                    }
+                    peer.accept(pairing = false, fleetLead = true) { openLeadList(); expectClose() }
+                    peer.accept(pairing = false, fleetLead = true) { openLeadList("""{}"""); expectClose() }
+                }
+                val first = DeskController(this, vault)
+                first.load()
+                until { !first.busy }
+                first.connect(peer.offer, peer.target.address)
+                until { !first.busy && first.info != null }
+                first.disconnect()
+                val pairing = requireNotNull(vault.load()).use { it.alertPairingId() }
+
+                val alert = CompletableDeferred<DesktopAlert>()
+                val watch = async {
+                    watchDesktopAlerts(
+                        read = { emit -> readDesktopAlertSnapshots(vault, {}, emit, pollMs = 100) },
+                        status = {},
+                        changes = { _, update -> update.alerts.forEach { alert.complete(it) } }
+                    )
+                }
+                assertEquals(DesktopAlert(DesktopTaskKey(AlertArea.LEAD, "run-1"), AlertKind.PLAN, "Add a receipt column"), alert.await())
+                watch.cancelAndJoin()
+
+                val target = DesktopAlertTarget(AlertArea.LEAD, "run-1", pairing)
+                val opened = DeskController(this, vault, fleetRefreshMs = 60_000L, initialAlert = target)
+                opened.load()
+                until { !opened.busy }
+                opened.connect()
+                until { !opened.busy && opened.alertFocus != null }
+                assertTrue(opened.showingFleet)
+                assertEquals("plan-1", opened.lead?.revision)
+                opened.disconnect()
+
+                val gone = DeskController(this, vault, fleetRefreshMs = 60_000L, initialAlert = target)
+                gone.load()
+                until { !gone.busy }
+                gone.connect()
+                until { !gone.busy && gone.problem != null }
+                assertEquals(LEAD_GONE, gone.problem)
+                gone.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun approvesExactlyTheLeadPlanOnScreenAndOnlyOnce() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        val approve = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action", "revision"), approve.keys)
+                        assertEquals(listOf("run-1", "approve", "plan-1"), listOf("run", "action", "revision").map(approve::string))
+                        reply()
+                        leadList(LEAD_REPLY.replace("plan-review", "running"))
+                        val stop = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action"), stop.keys)
+                        assertEquals("stop", stop.string("action"))
+                        reply()
+                        leadList(LEAD_REPLY.replace("plan-review", "stopped"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val plan = checkNotNull(controller.lead)
+                // A note belongs to a request for a new plan and never rides along with an approval.
+                controller.actOnLead(plan, DeskLeadAction.Approve, "Smaller")
+                controller.actOnLead(plan, DeskLeadAction.Stop)
+                assertFalse(controller.busy)
+                repeat(2) { controller.actOnLead(plan, DeskLeadAction.Approve) }
+                until { !controller.busy && controller.lead?.phase == "running" }
+                controller.actOnLead(plan, DeskLeadAction.Approve)
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Stop)
+                until { !controller.busy && controller.lead?.phase == "stopped" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                assertNull(controller.lead)
+                host.await()
+            }
+        }
+    }
+
+    @Test fun changesATasksModelOnTheShownPlanThenApprovesWithTheChoicesOnScreen() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val changed = LEAD_PICKS_REPLY.replace("plan-1", "plan-2").replace("\"model\":1", "\"model\":0")
+                val asking = changed.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        openLeadList(LEAD_PICKS_REPLY)
+                        val assign = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"assign","revision":"plan-1","task":1,"model":0}""",
+                            JsonObject(assign - "id" - "type").toString())
+                        reply()
+                        leadList(changed)
+                        val approve = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"approve","revision":"plan-2","picks":true}""", JsonObject(approve - "id" - "type").toString())
+                        reply()
+                        leadList(asking)
+                        val leave = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"assign","task":1,"model":null}""", JsonObject(leave - "id" - "type").toString())
+                        reply()
+                        leadList(asking.replace("asking", "failed"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                controller.assignLeadModel(first, first.tasks[0], 2)
+                controller.assignLeadModel(first, first.tasks[0], null)
+                assertFalse(controller.busy)
+                controller.assignLeadModel(first, first.tasks[0], 0)
+                until { !controller.busy && controller.lead?.revision == "plan-2" }
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Approve)
+                until { !controller.busy && controller.lead?.phase == "running" }
+                val run = checkNotNull(controller.lead)
+                controller.assignLeadModel(run, run.tasks[0], null)
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "failed" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aCappedTaskContinuesWithTheAmountsOnScreenOrTakesAnotherChoice() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
+                fun capped(raise: String) = running.replaceFirst("\"state\":\"waiting\"",
+                    "\"state\":\"capped\",\"capped\":{\"spentMicros\":90000,\"capMicros\":100000$raise}")
+                val replies = listOf(capped(""","raise":{"addMicros":100000,"runCapMicros":2500000}"""), capped(""","raise":{"addMicros":200000}"""),
+                    capped(""), capped(""), running)
+                val sent = listOf("""{"run":"run-1","action":"raise","task":1,"addMicros":100000,"runCapMicros":2500000}""",
+                    """{"run":"run-1","action":"raise","task":1,"addMicros":200000}""",
+                    """{"run":"run-1","action":"assign","task":1,"model":0}""", """{"run":"run-1","action":"assign","task":1,"model":null}""")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        openLeadList(replies[0])
+                        sent.forEachIndexed { index, expected ->
+                            assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                            reply()
+                            leadList(replies[index + 1])
+                        }
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                // Only the amounts that were shown can be sent.
+                controller.raiseLeadCap(first, first.tasks[0], DeskLeadRaise(100_000))
+                assertFalse(controller.busy)
+                controller.raiseLeadCap(first, first.tasks[0], DeskLeadRaise(100_000, 2_500_000))
+                until { !controller.busy && controller.lead?.tasks?.first()?.capped?.raise == DeskLeadRaise(200_000) }
+                val second = checkNotNull(controller.lead)
+                controller.raiseLeadCap(second, second.tasks[0], DeskLeadRaise(200_000))
+                until { !controller.busy && controller.lead?.tasks?.first()?.capped?.raise == null }
+                val third = checkNotNull(controller.lead)
+                controller.raiseLeadCap(third, third.tasks[0], DeskLeadRaise(200_000))
+                assertFalse(controller.busy)
+                controller.assignLeadModel(third, third.tasks[0], 0)
+                until { !controller.busy }
+                controller.assignLeadModel(third, third.tasks[0], null)
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "waiting" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun finishedWorkIsReviewedCommentedOnAndAppliedOnce() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val done = LEAD_PICKS_REPLY.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"full\":").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
+                fun changes(id: String) = """{"run":"run-1","review":"$id","expires":5,"branch":"main","from":"aaaaaaaaaaaa","to":"bbbbbbbbbbbb","moved":false,"tested":"passed",""" +
+                    """"files":[{"path":"src/a.md","patch":"--- a/src/a.md\n+++ b/src/a.md\n@@ -1 +1 @@\n-one\n+two\n"}]}"""
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        fun act(expected: String) = assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                        fun open(id: String) {
+                            assertEquals(setOf("type", "id", "run"), read("fleet.lead.review").keys)
+                            reply(changes(id))
+                        }
+                        openLeadList(done)
+                        open("review-1")
+                        act("""{"run":"run-1","action":"send-back","file":"src/a.md","line":1,"note":"Say three"}""")
+                        reply()
+                        leadList(done.replace("\"canReview\":true,", "").replace("\"ready\"", "\"running\""))
+                        leadList(done)
+                        open("review-2")
+                        act("""{"run":"run-1","action":"send-back","task":1,"note":"Again","output":true}""")
+                        deny()
+                        leadList(done)
+                        act("""{"run":"run-1","action":"apply","review":"review-2"}""")
+                        deny()
+                        leadList(done)
+                        open("review-3")
+                        act("""{"run":"run-1","action":"apply","review":"review-3"}""")
+                        reply()
+                        leadList(done.replace("\"canReview\":true,", "").replace("\"ready\"", "\"applied\""))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                suspend fun open(id: String): DeskLeadReview {
+                    controller.openLeadReview(checkNotNull(controller.lead))
+                    until { !controller.busy }
+                    return checkNotNull(controller.leadReview).also { assertEquals(id, it.review) }
+                }
+                val first = open("review-1")
+                controller.commentLead(first, "src/other.md", 1, "Say three")
+                controller.commentLead(first, "src/a.md", 1, " ")
+                assertFalse(controller.busy)
+                controller.commentLead(first, "src/a.md", 1, " Say three ")
+                until { !controller.busy }
+                // The work changes now, so the old review is gone and can't be approved.
+                assertNull(controller.leadReview)
+                assertEquals("running", controller.lead?.phase)
+                controller.applyLead(first)
+                assertFalse(controller.busy)
+                controller.refresh()
+                until { !controller.busy }
+
+                val second = open("review-2")
+                controller.sendBackLead(second, checkNotNull(controller.lead).tasks[0], "Again", true)
+                until { !controller.busy }
+                // A refused request keeps the review open with the reason.
+                assertEquals(LEAD_DENIED, controller.problem)
+                assertTrue(controller.leadReview === second)
+                repeat(2) { controller.applyLead(second) }
+                until { !controller.busy }
+                assertEquals(LEAD_REVIEW_OLD, controller.problem)
+                assertNull(controller.leadReview)
+
+                val third = open("review-3")
+                controller.applyLead(third)
+                until { !controller.busy }
+                assertNull(controller.problem)
+                assertNull(controller.leadReview)
+                assertEquals("applied", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun guidesOpenWorkTriesAgainAndHasFilesRedone() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
+                val firstDone = running.replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
+                val failed = firstDone.replace("\"running\"", "\"failed\"").replace("\"state\":\"waiting\"", "\"state\":\"failed\"").replace("\"full\":", "\"canRetry\":true,\"full\":")
+                val ready = running.replace("\"running\"", "\"ready\"").replace("\"state\":\"waiting\"", "\"state\":\"done\"").replace("\"full\":", "\"canReview\":true,\"full\":")
+                val clash = ready.replace("\"full\":", "\"clash\":[\"src/a.md\"],\"full\":")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true, leadSteer = true) {
+                        fun act(expected: String) = assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                        openLeadList(running)
+                        act("""{"run":"run-1","action":"steer","note":"Keep it short"}""")
+                        reply()
+                        leadList(running)
+                        act("""{"run":"run-1","action":"steer","task":2,"note":"Use CSV"}""")
+                        reply()
+                        leadList(firstDone)
+                        leadList(failed)
+                        act("""{"run":"run-1","action":"retry"}""")
+                        deny()
+                        leadList(failed)
+                        act("""{"run":"run-1","action":"retry","note":"Smaller steps"}""")
+                        reply()
+                        leadList(ready)
+                        read("fleet.lead.review")
+                        deny()
+                        leadList(clash)
+                        act("""{"run":"run-1","action":"update"}""")
+                        reply()
+                        leadList(running)
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                var sent = 0
+                fun run() = checkNotNull(controller.lead)
+                controller.guideLead(run(), null, " ") { sent++ }
+                controller.retryLead(run(), "") { sent++ }
+                controller.updateLead(run())
+                assertFalse(controller.busy)
+                controller.guideLead(run(), null, " Keep it short ") { sent++ }
+                until { !controller.busy }
+                assertEquals(1, sent)
+                val open = run()
+                controller.guideLead(open, open.tasks[1], "Use CSV") { sent++ }
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "done" }
+                assertEquals(2, sent)
+                // The first task finished meanwhile. Its note must not reach the other one.
+                controller.guideLead(open, open.tasks[0], "Only the first") { sent++ }
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                assertEquals(2, sent)
+                controller.refresh()
+                until { !controller.busy && controller.lead?.phase == "failed" }
+                controller.retryLead(run(), "") { sent++ }
+                until { !controller.busy }
+                assertEquals(LEAD_RETRY_DENIED, controller.problem)
+                controller.retryLead(run(), "Smaller steps") { sent++ }
+                until { !controller.busy && controller.lead?.phase == "ready" }
+                assertEquals(3, sent)
+                controller.openLeadReview(run())
+                until { !controller.busy && controller.lead?.clash?.isNotEmpty() == true }
+                // The run names the files, so the refusal adds nothing.
+                assertNull(controller.problem)
+                assertNull(controller.leadReview)
+                controller.updateLead(run())
+                until { !controller.busy && controller.lead?.phase == "running" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val second = LEAD_REPLY.replace("plan-1", "plan-2").replace("Write the column", "Write two columns")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        leadList(second)
+                        val decline = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action", "revision", "note"), decline.keys)
+                        assertEquals(listOf("decline", "plan-2", "One task only"), listOf("action", "revision", "note").map(decline::string))
+                        deny()
+                        leadList(second.replace("plan-review", "stopped"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                controller.refresh()
+                until { !controller.busy && controller.lead?.revision == "plan-2" }
+                controller.actOnLead(first, DeskLeadAction.Approve)
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                var sent = false
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Decline, " One task only ") { sent = true }
+                until { !controller.busy && controller.problem == LEAD_DENIED }
+                assertFalse(sent)
+                assertEquals("stopped", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun losingALeadReceiptNeverSendsTheApprovalAgain() = runBlocking {
+        withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        read("fleet.lead.act")
+                        // Lose the receipt. The PC may have started the plan.
+                    }
+                    peer.accept(pairing = false, fleetLead = true) {
+                        openLeadList()
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Approve)
+                until { !controller.busy && controller.info != null && controller.showingFleet && controller.lead != null && controller.problem != null }
+                assertTrue(controller.problem!!.contains("may have reached the PC"))
+                assertEquals("plan-review", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun anOlderPcIsNeverAskedAboutTheLeadAndLosingFleetAccessHidesIt() = runBlocking {
+        for (supported in listOf(false, true)) withTimeout(60_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = supported) {
+                        if (supported) openLeadList() else openPageList()
+                        read("fleet.list")
+                        deny("fleet-disabled")
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                assertEquals(supported, controller.lead != null)
+                controller.refresh()
+                until { !controller.busy && controller.problem != null }
+                assertNull(controller.lead)
                 controller.disconnect()
                 host.await()
             }

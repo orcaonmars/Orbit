@@ -1,40 +1,62 @@
-[English](README.md) · [简体中文](README.zh-CN.md)
-
-![Orbit for Android. Your models. One chat.](docs/brand/orbit-banner.jpg)
-
-[![CI](https://github.com/orcaonmars/Orbit/actions/workflows/android.yml/badge.svg)](https://github.com/orcaonmars/Orbit/actions/workflows/android.yml) [![License](https://img.shields.io/github/license/orcaonmars/Orbit)](LICENSE) [![Release](https://img.shields.io/github/v/release/orcaonmars/Orbit)](https://github.com/orcaonmars/Orbit/releases/latest)
-
-**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [Setup](docs/PROVIDERS.md) · [FAQ](docs/FAQ.md)
-
-**Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads in batches](docs/ENGINEERING.md#streaming-keep-what-arrived) and points you to **photo 37** for the €17 fare to Lyon.
-
-**Works with:** OpenAI · Anthropic · Google Gemini · OpenRouter · Groq · Mistral · DeepSeek · xAI · LM Studio · Ollama · self-hosted relay · OpenAI/Anthropic-compatible servers. [Connection guide](docs/PROVIDERS.md).
-
-**Offline:** downloaded models in LM Studio or Ollama run on your PC over USB or a local network; no internet is needed for local chat with web search and hosted relay off.
-
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five batches. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
-
-*This 10-second demo uses fictional fares, an illustrated selection and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
-
-## Why Orbit
-
-- Compare up to four answers in one chat without retyping your question.
-- **In the current source build:**
-  - Screenshot results: review receipts as CSV, chat timelines or notes. [Feature guide](docs/FEATURES.md).
-  - Bring chats over from ChatGPT or Orbit Desktop: import a file or paste a share code.
-  - Steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
-
 <p align="center">
-  <a href="docs/screenshots/showcase/chat.png"><img width="32%" alt="A night-photography answer with lens, shutter, ISO and focus settings, the second of two versions" src="docs/screenshots/showcase/chat.png"></a>
-  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two models title a ridge photo series: Ridge After Dark and Stars Over Stone" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/import.png"><img width="32%" alt="Import Packing list for the ridge? A chat pasted from Orbit Desktop as a share code" src="docs/screenshots/showcase/import.png"></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
 </p>
 
-## Download · Android 8.0 or later
+<p align="center"><b>Open-source Android chat for any model, including one on your PC or phone.</b></p>
 
-- **Chat and photos:** Install the APK under **Assets** in the [latest release](https://github.com/orcaonmars/Orbit/releases/latest). For photos, pick a model that accepts images.
-- **Update apps:** [Obtainium and IzzyOnDroid guidance](docs/GETTING-STARTED.md#obtainium).
-- **Photo links and Fleet:** [Build from `main`](docs/BUILDING.md#build) and install `app-debug.apk`. For Fleet, [pair your PC](docs/DESKTOP-PREVIEW.md#pair-a-pc) over your local network or Tailscale.
+<p align="center">
+  <a href="https://github.com/orcaonmars/Orbit/releases/latest">Download</a> · <a href="docs/INSTALL.md">Install guide</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-[Documentation](docs/README.md) · [Feature guide](docs/FEATURES.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+<p align="center">
+  <a href="https://github.com/orcaonmars/Orbit/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/orcaonmars/Orbit?style=flat-square&labelColor=111315&color=343A40"></a>
+  <a href="https://github.com/orcaonmars/Orbit/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/orcaonmars/Orbit/total?style=flat-square&labelColor=111315&color=343A40"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/orcaonmars/Orbit?style=flat-square&labelColor=111315&color=343A40"></a>
+</p>
 
+<p align="center">
+  <a href="docs/screenshots/readme/hero-1-answer.png"><img width="24%" alt="A night-photography answer with lens, shutter, ISO and focus settings, the second of two versions" src="docs/screenshots/readme/hero-1-answer.png"></a>
+  <a href="docs/screenshots/readme/hero-2-photos.png"><img width="24%" alt="200 photos in one message: the three lowest fares, each with a link to its photo" src="docs/screenshots/readme/hero-2-photos.png"></a>
+  <a href="docs/screenshots/readme/hero-3-compare.png"><img width="24%" alt="Two models title a ridge photo series: Ridge After Dark and Stars Over Stone" src="docs/screenshots/readme/hero-3-compare.png"></a>
+  <a href="docs/screenshots/readme/hero-4-models.png"><img width="24%" alt="Choose a provider: Google Gemini, Anthropic, OpenAI, OpenRouter, Groq and Mistral" src="docs/screenshots/readme/hero-4-models.png"></a>
+</p>
+
+Orbit is a chat app for the models you choose. Start with a free [Google Gemini key](https://aistudio.google.com/apikey), a free model on OpenRouter, or [LM Studio or Ollama on your PC](docs/OLLAMA.md). [Many other providers](docs/PROVIDERS.md) and your own server work too, and a made-up example runs before you set anything up. There is no Orbit account and no telemetry: chats stay on your phone and go only to the services you pick.
+
+## Download
+
+On a phone with Android 8.0 or later, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest), then download and open the `.apk` file. To hear about updates, add Orbit to [Obtainium](docs/INSTALL.md#with-obtainium) instead. The [install guide](docs/INSTALL.md) helps if Android stops you.
+
+To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/Orbit` with the [GitHub CLI](https://cli.github.com). Other checks are in [Security](SECURITY.md#verify-a-download).
+
+## What it does
+
+- **Reads 200 screenshots in one message.** Tap **photo 37** in the answer to open that exact photo and check it.
+- **Compares answers.** Ask up to four models in the same chat.
+- **Turns receipts into a table.** Check it against your photos, then save it as CSV.
+- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/PAIRING.md#pair-a-pc) to start tasks, approve plans and review finished work.
+- **Works without internet** with [a model on the phone](docs/PHONE-MODELS.md), and draws formulas and diagrams there too.
+- **Brings your chats along** from ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
+
+*The real app with fictional fares and a simulated reply. Waits are shortened.*
+
+## Screenshots
+
+<p align="center">
+  <a href="docs/screenshots/readme/receipts.png"><img width="24%" alt="Three receipts in a table with a total, each row linked to its photo" src="docs/screenshots/readme/receipts.png"></a>
+  <a href="docs/screenshots/readme/import.png"><img width="24%" alt="Settings with Import chats, from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop" src="docs/screenshots/readme/import.png"></a>
+  <a href="docs/screenshots/readme/fleet-remote.png"><img width="24%" alt="A finished Fleet lead run on a paired PC: two tasks, US$0.31 of US$2.00 used, and Review changes" src="docs/screenshots/readme/fleet-remote.png"></a>
+  <a href="docs/screenshots/readme/light.png"><img width="24%" alt="The light theme: an answer that compares two phone plans" src="docs/screenshots/readme/light.png"></a>
+</p>
+
+*The chats are examples.*
+
+## Help and contributing
+
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). Read how Orbit handles your data in [Privacy](PRIVACY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
+
+## License
+
+[AGPL-3.0](LICENSE), with an added permission to include Google's on-device AI libraries (ML Kit, Gemini Nano), which are not open source. Made by [Orcaonmars](https://github.com/orcaonmars).

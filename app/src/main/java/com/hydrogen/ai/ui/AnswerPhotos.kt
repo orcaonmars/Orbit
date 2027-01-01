@@ -79,7 +79,53 @@ private val photoNumber = Regex(
     RegexOption.IGNORE_CASE
 )
 
-internal fun hasPhotoLabel(text: String): Boolean = photoNumber.containsMatchIn(text)
+// "photos 3, 7 and 12" and "photos 3-7" name originals too. A lone "photos 3" could be a count, so it stays plain.
+// "3,7" is a list, but "1,234" could be one number: a comma needs a space before exactly three digits.
+private const val PLACE = """#?[0-9]{1,9}"""
+private val photoList = Regex(
+    """(?<![\p{L}\p{M}\p{N}_./\\])photos:?[\p{Zs}\t]+($PLACE(?:(?:,[\p{Zs}\t]+(?:(?:and|or)[\p{Zs}\t]+|&[\p{Zs}\t]*)?""" +
+        """|,(?![0-9]{3}(?![0-9]))|[\p{Zs}\t]+(?:and|or|to|through|&)[\p{Zs}\t]+|[\p{Zs}\t]?[-–—][\p{Zs}\t]?)$PLACE)+)""" +
+        """(?![\p{L}\p{M}\p{N}_/\\]|[.,:]\p{N}|\.[\p{L}_])""",
+    RegexOption.IGNORE_CASE
+)
+
+// "photos 3, 7 and 2 others": the last number counts photos, it doesn't name one.
+private val moreFollows = Regex("""^[\p{Zs}\t]+(?:others?|more|additional|further|similar)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+
+// Chinese puts no space around the label: "见照片3", "照片 3、7 和 12", "第 3 张照片". "照片3张" is a count.
+private const val HAN_LIST = """[0-9]{1,9}(?:[\p{Zs}\t]*(?:、|，|,(?![0-9]{3}(?![0-9]))|和|与|及|或|至|到|[-–—~～])[\p{Zs}\t]*[0-9]{1,9})*"""
+private val hanAfter = Regex(
+    """(?<![A-Za-z\p{N}_./\\])(?:照片|图片|截图)[\p{Zs}\t]*#?($HAN_LIST)""" +
+        """(?![A-Za-z\p{M}\p{N}_/\\]|[.,:]\p{N}|\.[A-Za-z]|[\p{Zs}\t]*[张份个组年月日幅枚])"""
+)
+private val hanBefore = Regex("""第[\p{Zs}\t]*($HAN_LIST)[\p{Zs}\t]*[张幅][\p{Zs}\t]*(?:照片|图片|截图)""")
+private val digits = Regex("""#?([0-9]{1,9})""")
+
+private class PhotoReference(val start: Int, val end: Int, val number: Int)
+
+/** Every photo [text] names by number, in order. Lists give one reference per number, the first with its label. */
+private fun photoReferences(text: String): List<PhotoReference> = buildList {
+    fun add(start: Int, end: Int, value: String) {
+        // Zero and padded numbers stay as references to nothing, so a web link on them is still removed.
+        add(PhotoReference(start, end, if (value.startsWith('0')) 0 else value.toInt()))
+    }
+    for (match in photoNumber.findAll(text)) add(match.range.first, match.range.last + 1, match.groupValues[1])
+    for (pattern in listOf(photoList, hanAfter, hanBefore)) {
+        for (match in pattern.findAll(text)) {
+            val list = match.groups[1] ?: continue
+            val counted = pattern === photoList && moreFollows.containsMatchIn(text.substring(match.range.last + 1))
+            val found = digits.findAll(list.value).toList().let { if (counted) it.dropLast(1) else it }
+            found.forEachIndexed { i, number ->
+                // One number keeps its whole label tappable, e.g. all of "第 3 张照片".
+                val start = if (i == 0) match.range.first else list.range.first + number.range.first
+                val end = if (found.size == 1 && !counted) match.range.last + 1 else list.range.first + number.range.last + 1
+                add(start, end, number.groupValues[1])
+            }
+        }
+    }
+}.sortedBy { it.start }
+
+internal fun hasPhotoLabel(text: String): Boolean = photoReferences(text).isNotEmpty()
 
 /** Offsets stay aligned across emphasis (e.g. photo **37**). Code and ordinary links are opaque. */
 internal fun AnnotatedString.Builder.linkPhotos(spans: List<MdSpan>, links: PhotoLinks, styles: TextLinkStyles) {
@@ -90,12 +136,10 @@ internal fun AnnotatedString.Builder.linkPhotos(spans: List<MdSpan>, links: Phot
             } else append(span.text)
         }
     }
-    for (match in photoNumber.findAll(prose)) {
-        val digits = match.groupValues[1]
-        if (digits.startsWith('0')) continue
-        val number = digits.toIntOrNull() ?: continue
+    for (reference in photoReferences(prose)) {
+        val number = reference.number
         if (number !in 1..links.count) continue
         val click = LinkAnnotation.Clickable("Photo $number", styles) { links.open(number - 1) }
-        addLink(click, match.range.first, match.range.last + 1)
+        addLink(click, reference.start, reference.end)
     }
 }

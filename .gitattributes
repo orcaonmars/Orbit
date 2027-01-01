@@ -1,0 +1,11 @@
+# The APK packs some text files as they are, so every checkout must use the same line endings.
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# Checked by checksum, so they must stay byte for byte as made or published.
+app/src/main/assets/diagram/mermaid.min.js -text
+app/src/main/assets/diagram/chart.js -text
+app/src/main/assets/document/word.js -text
+app/src/main/assets/visual/chart.js -text
+app/src/main/assets/visual/three.js -text
+app/src/main/assets/visual/katex.js -text

@@ -18,6 +18,7 @@ object SecretRedactor {
         Regex("""sk-proj-[A-Za-z0-9_\-]{6,}"""),
         Regex("""sk-svcacct-[A-Za-z0-9_\-]{6,}"""),
         Regex("""sk-[A-Za-z0-9_\-*]{12,}"""),
+        Regex("""AQ\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)*"""),
         Regex("""AIza[0-9A-Za-z_\-]{20,}"""),
         Regex("""gsk_[A-Za-z0-9]{10,}"""),
         Regex("""xai-[A-Za-z0-9]{10,}"""),
@@ -35,6 +36,10 @@ object SecretRedactor {
         // Keep the separators so the remaining route is still useful.
         Regex("""(?i)(?<=/)sk-[A-Za-z0-9_\-]{6,}(?=[/?#\s"'>,;)]|$)""")
     )
+
+    /** Whole provider credentials only. A JWT can itself be a short-lived authorization code. */
+    internal fun isProviderKey(text: String): Boolean =
+        !text.startsWith("eyJ") && KEY_SHAPES.any { it.matches(text) }
 
     /** "Bearer abc...", "x-api-key: abc...", "api_key=abc..." and similar, whatever the key looks like. */
     private val LABELLED = listOf(

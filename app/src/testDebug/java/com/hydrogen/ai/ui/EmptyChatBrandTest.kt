@@ -21,12 +21,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ContrastPolicy
@@ -36,6 +36,7 @@ import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,15 +51,17 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class EmptyChatBrandTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
-    private fun verifySerif(text: String) {
+    private fun verifyTitle(text: String) {
         val measured = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text).performScrollTo().assertIsDisplayed().apply {
             assertTextFits()
             performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(measured) }
         }
-        assertEquals(OrbitFonts.Serif, measured.single().layoutInput.style.fontFamily)
+        val style = measured.single().layoutInput.style
+        assertEquals(OrbitFonts.Sans, style.fontFamily)
+        assertEquals(FontWeight.SemiBold, style.fontWeight)
     }
 
     @Test fun bundledFacesAreUsedInsteadOfSilentlyFallingBack() {
@@ -70,7 +73,7 @@ class EmptyChatBrandTest {
             val resolver = LocalFontFamilyResolver.current
             val resources = LocalContext.current.resources
             for ((family, resource) in listOf(
-                OrbitFonts.Serif to R.font.instrument_serif_regular, OrbitFonts.Sans to R.font.geist_variable
+                OrbitFonts.Sans to R.font.schibsted_grotesk_variable, OrbitFonts.Mono to R.font.commit_mono_regular
             )) {
                 val resolved = resolver.resolve(family).value as Typeface
                 assertEquals(width(resources.getFont(resource)), width(resolved), 0.1f)
@@ -78,31 +81,31 @@ class EmptyChatBrandTest {
         }
     }
 
-    @Test fun compactSetupAndPrivateAndProjectChatsKeepTheirContextAndPlanet() {
+    @Test fun compactSetupAndPrivateAndProjectChatsKeepTheirContextAndMark() {
         val configured = mutableStateOf(false)
         val temporary = mutableStateOf(false)
         val project = mutableStateOf<Project?>(null)
-        val hour = mutableStateOf(23)
         val dark = mutableStateOf(true)
         lateinit var host: View
+        lateinit var palette: OrbitPalette
         compose.atLargeType {
             HydrogenAITheme(darkTheme = dark.value) {
                 CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                     host = LocalView.current
-                    val palette = OrbitTheme.colors
+                    palette = OrbitTheme.colors
                     assertTrue(ContrastPolicy.contrastRatio(palette.text.toArgb(), palette.bg.toArgb()) >= 7.0)
                     Box(Modifier.fillMaxWidth().height(320.dp).background(palette.bg)) {
                         EmptyChatPlaceholder(
                             configured = configured.value, temporary = temporary.value, project = project.value,
                             onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
-                            firstName = "TestProfile", localHour = hour.value
+                            modelId = "gemini-2.5-flash"
                         )
                     }
                 }
             }
         }
-        fun checkPlanet() {
-            val bounds = compose.onNodeWithTag("emptyChatPlanet").performScrollTo().assertIsDisplayed()
+        fun checkMark() {
+            val bounds = compose.onNodeWithTag("emptyChatMark").performScrollTo().assertIsDisplayed()
                 .fetchSemanticsNode().boundsInRoot
             val pixels = compose.runOnIdle {
                 Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888).also { host.draw(Canvas(it)) }
@@ -112,48 +115,46 @@ class EmptyChatBrandTest {
                 for (x in bounds.left.toInt() until bounds.right.toInt()) {
                     for (y in bounds.top.toInt() until bounds.bottom.toInt()) colors += pixels.getPixel(x, y)
                 }
-                assertTrue("Expected a shaded planet, not blank space", colors.size > 32)
+                assertTrue("The C is missing", palette.text.toArgb() in colors)
+                assertTrue("The dot is missing", palette.accent.toArgb() in colors)
             } finally {
                 pixels.recycle()
             }
         }
-        checkPlanet()
-        verifySerif("Still up?")
+        checkMark()
+        verifyTitle("Welcome to Orbit")
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
-        compose.runOnIdle { hour.value = 5; dark.value = false }
-        verifySerif("Good morning")
-        checkPlanet()
-        compose.runOnIdle { configured.value = true; temporary.value = true; hour.value = 12 }
-        checkPlanet()
+        compose.runOnIdle { dark.value = false }
+        checkMark()
+        compose.runOnIdle { configured.value = true; temporary.value = true }
+        checkMark()
         compose.onNodeWithText(TemporaryChatCopy.TITLE).assert(heading)
-        verifySerif("Good afternoon")
+        verifyTitle("Gemini 2.5 Flash")
         compose.onNodeWithText(TemporaryChatCopy.START_LINE).performScrollTo().assertTextFits()
-        compose.onNodeWithText("TestProfile", substring = true).assertDoesNotExist()
         val projectName = "Project layout notes for a long workshop"
-        compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName); hour.value = 18 }
-        checkPlanet()
+        compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName) }
+        checkMark()
         compose.onNodeWithText(projectName).assert(heading).performScrollTo().assertTextFits()
-        verifySerif("Good evening")
+        verifyTitle("Gemini 2.5 Flash")
         compose.runOnIdle { project.value = null }
-        checkPlanet()
-        compose.onNodeWithText("Good evening, TestProfile").assert(heading)
-        verifySerif("Good evening, TestProfile")
-        compose.runOnIdle { hour.value = 23 }
-        verifySerif("Still up?")
+        checkMark()
+        compose.onNodeWithText("Gemini 2.5 Flash").assert(heading)
+        verifyTitle("Gemini 2.5 Flash")
     }
 
-    @Test fun emptyResultsUseSerifAndKeepBodyCopyDistinct() {
+    @Test fun emptyResultsUseASemiBoldTitleAndKeepBodyCopyDistinct() {
         compose.atLargeType {
             OrbitEmptyState("No results", "Try a different search.")
         }
         val results = mutableListOf<TextLayoutResult>()
-        for ((text, family) in listOf("No results" to OrbitFonts.Serif, "Try a different search." to OrbitFonts.Sans)) {
+        for ((text, weight) in listOf("No results" to FontWeight.SemiBold, "Try a different search." to FontWeight.Normal)) {
             compose.onNodeWithText(text).assertIsDisplayed().apply {
                 assertTextFits()
                 performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             }
-            assertEquals(family, results.last().layoutInput.style.fontFamily)
+            assertEquals(OrbitFonts.Sans, results.last().layoutInput.style.fontFamily)
+            assertEquals(weight, results.last().layoutInput.style.fontWeight)
         }
     }
 }

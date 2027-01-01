@@ -38,14 +38,15 @@ class ComposerBarPolicyTest {
         val composerSection = src.substring(composerStart, stagedStart)
         assertTrue(composerSection.contains(".navigationBarsPadding()"))
         assertTrue(composerSection.contains(".imePadding()"))
-        assertTrue(composerSection.contains("WindowInsets.isImeVisible"))
+        // Controls only: the reminder about wrong answers is in first run and About.
+        assertTrue(!composerSection.contains("ui_answers_can_be_wrong"))
         assertTrue(composerSection.contains("DictationToolbar("))
         assertTrue(composerSection.contains("onCancelEdit"))
         assertTrue(composerSection.contains("short && largeFont -> 1"))
         assertTrue(composerSection.contains("largeFont -> 3"))
         assertTrue(composerSection.contains("reverseScrolling = true"))
         assertTrue(!src.contains("CapFontScale("))
-        assertTrue(composerSection.contains("ContextMeterRow(usage = contextUsage)"))
+        assertTrue(composerSection.contains("ContextMeterRow(usage = contextUsage,"))
         assertTrue(composerSection.contains("The model lives in the header pill only"))
     }
 }

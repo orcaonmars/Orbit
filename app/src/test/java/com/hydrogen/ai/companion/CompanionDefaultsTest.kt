@@ -10,9 +10,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CompanionDefaultsTest {
+    private val previousHost = LocalServerPresets.pcHost
+
     @After
     fun restoreHost() {
-        LocalServerPresets.pcHost = LocalServerPresets.EMULATOR_HOST
+        LocalServerPresets.pcHost = previousHost
     }
 
     @Test

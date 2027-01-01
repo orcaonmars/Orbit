@@ -11,6 +11,8 @@ object HydrogenDefaults {
     /** Anthropic's official Messages API host. Keys for the Anthropic card are only ever sent here. */
     const val ANTHROPIC_BASE_URL = "https://api.anthropic.com"
     const val DEFAULT_CONTEXT_BUDGET_TOKENS = 120_000
+    /** The smallest context budget Orbit stores. Settings asks for at least this rather than raising a smaller entry. */
+    const val MIN_CONTEXT_BUDGET_TOKENS = 4_000
     const val DEFAULT_MAX_IMAGES_PER_REQUEST = 8
     /** Photos are shrunk before sending, so this only rules out files too big to read; it matches import. */
     const val DEFAULT_MAX_IMAGE_BYTES = 20L * 1024L * 1024L
@@ -20,9 +22,11 @@ object HydrogenDefaults {
 enum class ProviderRoute(val displayName: String) {
     GEMINI_HYDROGEN_RELAY("OpenAI-compatible server"),
     GOOGLE_AI_STUDIO_DIRECT("Google AI Studio (BYOK)"),
-    LOCAL_OFFLINE("Local Offline Model (Not Installed)"),
+    LOCAL_OFFLINE("On this phone"),
     /** Anthropic's Messages API format: Anthropic itself, or another service that speaks the same format. */
-    ANTHROPIC_MESSAGES("Anthropic Messages API")
+    ANTHROPIC_MESSAGES("Anthropic Messages API"),
+    /** A model in LM Studio or Ollama on the paired PC, reached only through the encrypted pairing. See [PcServer]. */
+    PC_MODEL("On your PC")
 }
 
 /**
@@ -99,6 +103,8 @@ data class RelayConfig(
             // Never reuse a relay URL when the user switches provider routes.
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL
             ProviderRoute.LOCAL_OFFLINE -> ""
+            // Names a program, not an address. Nothing can be dialled with it.
+            ProviderRoute.PC_MODEL -> PcServer.ofUrl(baseUrl)?.url.orEmpty()
             // Blank means Anthropic itself; any other https address is a service using the same format.
             ProviderRoute.ANTHROPIC_MESSAGES ->
                 baseUrl.trim().trimEnd('/').ifEmpty { HydrogenDefaults.ANTHROPIC_BASE_URL }
@@ -108,8 +114,9 @@ data class RelayConfig(
         get() = when (route) {
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> baseUrl.isNotBlank() && modelId.isNotBlank()
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> modelId.isNotBlank()
-            ProviderRoute.LOCAL_OFFLINE -> false
+            ProviderRoute.LOCAL_OFFLINE -> modelId == "nano" || Regex("gguf:[0-9a-f]{64}").matches(modelId)
             ProviderRoute.ANTHROPIC_MESSAGES -> modelId.isNotBlank()
+            ProviderRoute.PC_MODEL -> PcServer.ofUrl(baseUrl) != null && modelId.isNotBlank()
         }
 
     fun capabilities(): ProviderCapabilities = when (route) {
@@ -121,7 +128,7 @@ data class RelayConfig(
             supportsThinking = true,
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this),
-            sharedQuotaNote = "Limits and billing come from your account with this service. Orbit never pays for anything."
+            sharedQuotaNote = "Limits and billing come from your account with this provider. Orbit never pays for anything."
         )
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> ProviderCapabilities(
             supportsText = true,
@@ -141,15 +148,25 @@ data class RelayConfig(
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this)
         )
-        ProviderRoute.LOCAL_OFFLINE -> ProviderCapabilities(
-            supportsText = false,
+        ProviderRoute.PC_MODEL -> ProviderCapabilities(
+            supportsText = isConfigured,
             supportsVision = false,
-            supportsStreaming = false,
+            supportsStreaming = isConfigured,
+            supportsToolUse = false,
+            supportsThinking = true,
+            maxContextTokens = maxContextTokensBudget,
+            maxImagesPerRequest = 0,
+            sharedQuotaNote = "" // The person's own PC. There is no quota.
+        )
+        ProviderRoute.LOCAL_OFFLINE -> ProviderCapabilities(
+            supportsText = isConfigured,
+            supportsVision = false,
+            supportsStreaming = isConfigured,
             supportsToolUse = false,
             supportsThinking = false,
-            maxContextTokens = 0,
+            maxContextTokens = if (isConfigured) minOf(maxContextTokensBudget, 4096) else 0,
             maxImagesPerRequest = 0,
-            sharedQuotaNote = "Local offline models require downloaded weights and device hardware check (not installed)."
+            sharedQuotaNote = "" // A phone model has no external provider quota. The UI supplies localized model details.
         )
     }
 }
@@ -189,7 +206,18 @@ data class ToolCallRecord(
     val name: String,
     val argumentsJson: String = "{}",
     val thoughtSignature: String? = null,
-    val executed: Boolean = false
+    /** Saved before a tool is started, so it means "ran, or may have run". */
+    val executed: Boolean = false,
+    /** Orbit gave the model an answer for this request, by running the tool or by saying no. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val answered: Boolean = false,
+    /** The tool server's name when the tool was used. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val server: String? = null,
+    /** Opaque fields for the current gateway loop only. Never export them with the chat. */
+    @Transient internal val chatSignatures: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -232,9 +260,22 @@ enum class ProviderErrorCategory(val title: String) {
     MODEL_NOT_FOUND("Model not found"),
     CONTEXT_TOO_LONG("Chat too long for this model"),
     REQUEST_TOO_LARGE("Message too large"),
-    OVERLOADED("Service is busy"),
+    OVERLOADED("Provider is busy"),
     REGION_UNAVAILABLE("Not available in your region"),
     INTERRUPTED("Reply cut off")
+}
+
+/** How far a request got before it failed. */
+@Serializable
+enum class RequestStep {
+    /** No connection was made, so the request wasn't sent. */
+    CONNECTING,
+    /** Connected. It isn't known whether the whole request went out. */
+    CONNECTED,
+    /** The whole request went out and no reply had started. */
+    SENT,
+    /** The service had started to answer, if only with an error. */
+    REPLY_STARTED
 }
 
 @Serializable
@@ -244,7 +285,23 @@ data class ProviderError(
     val userMessage: String,
     val technicalDetail: String = "",
     val retryAfterSeconds: Int? = null,
-    val sourceLayer: String = "client"
+    val sourceLayer: String = "client",
+    /** Null when the step wasn't recorded; then nothing may be claimed about it. */
+    val lastStep: RequestStep? = null
+) {
+    companion object {
+        /** [sourceLayer] of a problem between this phone and the models on the paired PC. */
+        const val PC_LINK = "pc_link"
+    }
+}
+
+/** One-based photo numbers without a successful detailed read, split by evidence in the final request. */
+@Serializable
+data class PhotoCoverage(
+    val missing: List<Int>,
+    val overviewOnly: List<Int>,
+    /** The service may have charged for a part whose notes never arrived. Older saved chats default to false. */
+    val maybeCounted: Boolean = false
 )
 
 @Serializable
@@ -267,6 +324,10 @@ data class ChatMessage(
      * reply wasn't streamed, or the chat was saved before this existed.
      */
     val thinkingMs: Long? = null,
+    /** How long this reply took from sending to its last word, measured on this phone. Null until it finishes. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val replyMs: Long? = null,
     /**
      * Earlier and later versions of the turn that starts with this message (an edit, or a regenerated reply), each
      * holding this spot and everything after it. Empty for almost every message. See [MessageVersions].
@@ -278,7 +339,21 @@ data class ChatMessage(
     /** Device-local receipts for this reply and its successful photo reads. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val spend: List<SpendReceipt> = emptyList()
+    val spend: List<SpendReceipt> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val photoCoverage: PhotoCoverage? = null,
+    /**
+     * Photos and files this message had before it came back from a backup, which holds only their names. Separate from
+     * [attachments], so nothing can open, count or send them. A new backup lists them as attachments again.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val missingFiles: List<AttachmentManifestItem> = emptyList(),
+    /** Set on a reply from an image model. The picture itself is its attachment. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val picture: PictureJob? = null
 )
 
 @Serializable
@@ -306,5 +381,9 @@ data class Conversation(
     /** Device-local endpoint/model choice. Portable backups deliberately strip this field. */
     val preferredConnection: ChatConnectionPreference? = null,
     /** Ask before a send once this chat's estimated cost would reach this, in billionths of a USD; null means no cap. */
-    val costCapNanoUsd: Long? = null
+    val costCapNanoUsd: Long? = null,
+    /** A phone copy kept when a sync would replace local edits. Renaming the copy clears the label. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val syncConflict: Boolean = false
 )

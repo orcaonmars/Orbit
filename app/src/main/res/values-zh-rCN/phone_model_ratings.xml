@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_rating_priority">你最看重什么？</string>
+    <string name="phone_rating_fastest">速度最快</string>
+    <string name="phone_rating_balanced">均衡</string>
+    <string name="phone_rating_quality_first">质量优先</string>
+    <string name="phone_rating_recommended">推荐：%1$s</string>
+    <string name="phone_rating_none">目前没有适合推荐给这台手机的模型。</string>
+    <string name="phone_rating_why_fast">这是在这台手机上能流畅运行的模型中最快的。</string>
+    <string name="phone_rating_why_balanced">在这台手机能流畅运行的模型中，它最能兼顾速度和质量。</string>
+    <string name="phone_rating_why_quality">在这台手机能流畅运行的模型中，它的预估回答质量最高。</string>
+    <string name="phone_rating_tight_fast">能运行的模型都比较吃内存。这款速度优先。</string>
+    <string name="phone_rating_tight_balanced">能运行的模型都比较吃内存。这款兼顾速度和质量。</string>
+    <string name="phone_rating_tight_quality">能运行的模型都比较吃内存。这款质量优先。</string>
+    <string name="phone_rating_slow">慢</string>
+    <string name="phone_rating_steady">适中</string>
+    <string name="phone_rating_fast">快</string>
+    <string name="phone_rating_speed">速度：%1$s，每秒 %2$s 个词</string>
+    <string name="phone_rating_speed_approx">速度：%1$s，每秒约 %2$s 个词</string>
+    <string name="phone_rating_speed_low">速度：%1$s，每秒不到 %2$s 个词</string>
+    <string name="phone_rating_source_measured">本机实测</string>
+    <string name="phone_rating_source_estimate">预估</string>
+    <string name="phone_rating_speed_unknown">速度：模型信息不足</string>
+    <string name="phone_rating_quality">质量：%1$d/5（预估）</string>
+    <string name="phone_rating_quality_unknown">质量：模型信息不足</string>
+    <string name="phone_rating_test_speed">测试速度</string>
+    <string name="phone_rating_testing">正在测速</string>
+    <string name="phone_rating_test_speed_named">测试速度：%1$s</string>
+    <string name="phone_rating_testing_named">正在测速：%1$s</string>
+</resources>

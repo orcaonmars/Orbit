@@ -18,7 +18,7 @@ class InMemoryAppVersionStore(private var seen: Int = 0) : AppVersionStore {
 
 /** A version number in its own small file; nothing personal, so Delete all data leaves it. */
 class SharedPrefsAppVersionStore(context: Context) : AppVersionStore {
-    private val prefs = context.applicationContext.getSharedPreferences("orbit_app", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("orbit_app", Context.MODE_PRIVATE)
 
     override fun lastSeenVersion(): Int = prefs.getInt(KEY, 0)
 

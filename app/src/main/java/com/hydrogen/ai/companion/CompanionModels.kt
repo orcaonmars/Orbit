@@ -270,7 +270,7 @@ object CompanionPathHelper {
                 append("]")
             }
             val lines = if (result.entries.isEmpty()) {
-                "(empty directory)"
+                if ((result.entryCount ?: 0) > 0) "(entry names unavailable)" else "(empty directory)"
             } else {
                 result.entries.take(50).joinToString("\n") { entry ->
                     val size = entry.sizeBytes?.let { " ($it B)" }.orEmpty()

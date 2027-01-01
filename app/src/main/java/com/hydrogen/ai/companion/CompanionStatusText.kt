@@ -22,7 +22,7 @@ object CompanionStatusText {
         "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC " +
             "and tap Pair again."
     } else {
-        "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection."
+        "Can't reach your PC. Check that it is sharing files and the address is right, then tap Check pairing."
     }
 
     /**
@@ -31,7 +31,7 @@ object CompanionStatusText {
      */
     fun summary(paired: Boolean, health: CompanionHealthSnapshot?, resources: Resources? = null): List<String> {
         if (health == null) {
-            return if (paired) listOf(copy(resources, R.string.locale_not_checked_yet_tap_check_connection, "Not checked yet. Tap Check connection.")) else emptyList()
+            return if (paired) listOf(copy(resources, R.string.locale_not_checked_yet_tap_check_connection, "Not checked yet. Tap Check pairing.")) else emptyList()
         }
         if (!paired) return listOf(copy(resources, R.string.locale_your_pc_is_reachable_pair_it_below_to, "Your PC is reachable. Pair it below to connect."))
         if (!health.status.equals("paired", ignoreCase = true)) return emptyList()
@@ -80,9 +80,9 @@ object CompanionStatusText {
             "CONSUMED" -> copy(resources, R.string.locale_approved_and_used_the_task_below_has_the, "Approved and used. The task below has the result.")
             "DENIED" -> copy(resources, R.string.locale_denied_on_your_pc_nothing_ran_you_can, "Denied on your PC. Nothing ran. You can request it again above.")
             "EXPIRED" -> copy(resources, R.string.locale_request_expired_before_you_approved_it_on_your, "Request expired before you approved it on your PC. Nothing ran. You can request it again above.")
-            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_nothing_ran_reconnect_on, "Disconnected from your PC. Nothing ran. Reconnect on your PC and tap Check connection.")
+            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_nothing_ran_reconnect_on, "Disconnected from your PC. Nothing ran. Reconnect on your PC and tap Check pairing.")
             "REVOKED" -> copy(resources, R.string.locale_withdrawn_on_your_pc_nothing_ran_you_can, "Withdrawn on your PC. Nothing ran. You can request it again above.")
-            "" -> copy(resources, R.string.locale_status_on_your_pc_is_unavailable_tap_check, "Status on your PC is unavailable. Tap Check connection.")
+            "" -> copy(resources, R.string.locale_status_on_your_pc_is_unavailable_tap_check, "Status on your PC is unavailable. Tap Check pairing.")
             else -> copy(resources, R.string.ui_status_on_your_pc, "Status on your PC: %1\$s.", normalized.lowercase())
         }
     }
@@ -97,7 +97,7 @@ object CompanionStatusText {
             "COMPLETED" -> copy(resources, R.string.studio_settings_done, "Done")
             "DENIED" -> copy(resources, R.string.locale_denied_on_your_pc_nothing_ran, "Denied on your PC. Nothing ran.")
             "EXPIRED" -> copy(resources, R.string.locale_expired_before_finishing, "Expired before finishing")
-            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_tap_check_connection, "Disconnected from your PC. Tap Check connection.")
+            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_tap_check_connection, "Disconnected from your PC. Tap Check pairing.")
             "FAILED" -> copy(resources, R.string.locale_didn_t_finish, "Didn't finish")
             "CANCELLED" -> copy(resources, R.string.locale_cancelled, "Cancelled")
             "" -> copy(resources, R.string.locale_status_unavailable, "Status unavailable")
@@ -108,7 +108,7 @@ object CompanionStatusText {
     /** Raw fields for "Technical details". */
     fun technicalLines(session: CompanionSession?, health: CompanionHealthSnapshot?): List<String> = buildList {
         if (health != null) {
-            add("Service: ${health.service} v${health.version} (${health.status})")
+            add("Server: ${health.service} v${health.version} (${health.status})")
             add(
                 "Shared folders: ${health.allowlistRootCount}, PC work: ${if (health.workEnabled) "on" else "off"}" +
                     ", Paired phones: ${health.pairedDeviceCount}"

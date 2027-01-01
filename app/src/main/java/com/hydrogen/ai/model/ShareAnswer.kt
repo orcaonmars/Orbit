@@ -10,22 +10,21 @@ object ShareAnswer {
      * The question is the closest earlier sent user message, if it has text (shortened past [MAX_QUESTION]); the whole text
      * is capped at [MAX_TOTAL] characters so it always fits through the share intent.
      */
-    fun text(messages: List<ChatMessage>, index: Int): String? {
+    fun text(messages: List<ChatMessage>, index: Int, words: ShareWords = ShareWords()): String? {
         val answer = messages.getOrNull(index) ?: return null
         if (answer.role != MessageRole.ASSISTANT || answer.status != MessageStatus.COMPLETED) return null
-        val body = ConversationMarkdownExporter.messageText(answer)
+        val body = ConversationMarkdownExporter.messageText(answer, words)
         if (body.isEmpty()) return null
         val question = (index - 1 downTo 0).asSequence()
             .map { messages[it] }
             .firstOrNull { it.role == MessageRole.USER && it.status != MessageStatus.STAGED }
             ?.content?.trim()?.takeIf { it.isNotBlank() }
             ?.let(::shortenQuestion)
-        val head = if (question == null) "" else "Q: $question\n\nA: "
+        val head = if (question == null) "" else "${words.question}$question\n\n${words.answer}"
         val full = head + body
-        return if (full.length > MAX_TOTAL) shortened(head, body) else full
+        return if (full.length > MAX_TOTAL) shortened(head, body, "\n\n" + words.shortened) else full
     }
 
-    private const val SHORTENED = "\n\n… (shortened)"
     private const val QUESTION_WORD_WINDOW = 40
 
     /** At most [MAX_QUESTION] chars, ending at a word boundary when one is within the last few words. */
@@ -45,12 +44,12 @@ object ShareAnswer {
      * [head] plus as much of [body] as fits, cut at a line break (or a space), with any open code fence closed and
      * a visible marker, all within [MAX_TOTAL].
      */
-    private fun shortened(head: String, body: String): String {
-        var budget = (MAX_TOTAL - head.length - SHORTENED.length).coerceAtLeast(0)
+    private fun shortened(head: String, body: String, mark: String): String {
+        var budget = (MAX_TOTAL - head.length - mark.length).coerceAtLeast(0)
         while (true) {
             val kept = cutAt(body, budget)
             val fence = openFence(kept)
-            val result = head + kept + (if (fence != null) "\n$fence" else "") + SHORTENED
+            val result = head + kept + (if (fence != null) "\n$fence" else "") + mark
             val overflow = result.length - MAX_TOTAL
             if (overflow <= 0 || budget == 0) return result
             // Make room for the closing fence and try again; the budget only ever shrinks, so this ends.

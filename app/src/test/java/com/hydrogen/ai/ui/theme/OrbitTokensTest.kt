@@ -12,17 +12,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrbitTokensTest {
-    @Test fun nightMatchesTheDesktopDeskAndSun() {
+    @Test fun nightMatchesTheDesktopDeskAndSignal() {
         val night = OrbitPalettes.of(dark = true)
         assertEquals(OrbitPalettes.Night, night)
-        assertEquals(Color(0xFF16181A), night.bg)
-        assertEquals(Color(0xFF191B1E), night.sidebar)
-        assertEquals(Color(0xFF222428), night.surface)
-        assertEquals(Color(0xFF25272B), night.raised)
-        assertEquals(Color(0xFFF3F0EA), night.text)
-        assertEquals(Color(0xFFDDA77F), night.accent)
+        assertEquals(Color(0xFF111315), night.bg)
+        assertEquals(Color(0xFF15181B), night.sidebar)
+        assertEquals(Color(0xFF1B1E22), night.surface)
+        assertEquals(Color(0xFF202428), night.raised)
+        assertEquals(Color(0xFF272B30), night.surface2)
+        assertEquals(Color(0xFF343A40), night.line)
+        assertEquals(Color(0xFF6E747B), night.fieldLine)
+        assertEquals(Color(0xFFECEEF0), night.text)
+        assertEquals(Color(0xFFA6ADB4), night.muted)
+        assertEquals(Color(0xFF8E959D), night.faint)
+        assertEquals(Color(0xFFFF8A80), night.negative)
+        assertEquals(Color(0xFF6FCF8E), night.positive)
+        assertEquals(Color(0xFFFFC53D), night.accent)
         assertEquals(night.accent, night.accentFill)
-        assertEquals(Color(0xFF24160C), night.onAccent)
+        assertEquals(Color(0xFF111315), night.onAccent)
     }
 
     @Test fun spacingFollowsStudioScale() {
@@ -38,8 +45,12 @@ class OrbitTokensTest {
         assertEquals(RoundedCornerShape(10.dp), tokens.m)
         assertEquals(RoundedCornerShape(16.dp), tokens.l)
         assertEquals(RoundedCornerShape(20.dp), tokens.xl)
-        assertEquals(RoundedCornerShape(28.dp), tokens.xxl)
+        assertEquals(tokens.xl, tokens.materialShapes().extraLarge)
         assertEquals(RoundedCornerShape(percent = 50), tokens.pill)
+    }
+
+    @Test fun columnsHaveFourWidths() {
+        assertEquals(listOf(420, 560, 640, 720).map { it.dp }, with(OrbitWidths()) { listOf(prose, sheet, page, chat) })
     }
 
     @Test fun shortMotionIsOrderedAndNeverOvershoots() {
@@ -47,6 +58,8 @@ class OrbitTokensTest {
         assertTrue(motion.fastMs in 1 until motion.followMs)
         assertTrue(motion.followMs <= motion.standardMs)
         assertTrue(motion.standardMs < motion.panelMs && motion.panelMs <= 220)
+        assertEquals(listOf(0, 100, 128, 150, 200, 300), listOf(motion.instantMs, motion.fastMs, motion.followMs,
+            motion.standardMs, motion.panelMs, motion.sheetMs))
         val samples = (0..100).map { motion.standardEasing.transform(it / 100f) }
         assertTrue(samples.all { it in 0f..1f })
         assertTrue(samples.zipWithNext().all { (a, b) -> a <= b })
@@ -58,6 +71,7 @@ class OrbitTokensTest {
         assertEquals(0, motion.enter<Float>().durationMillis)
         assertEquals(0, motion.panel<Float>().durationMillis)
         assertEquals(0, motion.followMs)
+        assertEquals(0, motion.sheetMs)
     }
 
     @Test fun typographyReusesExistingAccessibleScale() {
@@ -98,14 +112,14 @@ class OrbitTokensTest {
         }
     }
 
-    @Test fun largeTitlesUseRealSerifWeightWhileControlsKeepGeist() {
+    @Test fun everyTitleIsSemiBoldSchibstedGroteskAndCodeIsCommitMono() {
         assertEquals((-0.3).sp, OrbitTypography.headlineSmall.letterSpacing)
         assertTrue(OrbitTypography.headlineSmall.letterSpacing.isSpecified)
         assertTrue(OrbitTypography.headlineMedium.letterSpacing.isSpecified)
         with(OrbitTypography) {
             for (style in listOf(displayLarge, displayMedium, displaySmall, headlineLarge, headlineMedium, headlineSmall, titleLarge)) {
-                assertEquals(OrbitFonts.Serif, style.fontFamily)
-                assertEquals(FontWeight.Normal, style.fontWeight)
+                assertEquals(OrbitFonts.Sans, style.fontFamily)
+                assertEquals(FontWeight.SemiBold, style.fontWeight)
             }
             for (style in listOf(bodyLarge, bodyMedium, bodySmall, labelLarge, labelMedium, labelSmall, titleMedium, titleSmall)) {
                 assertEquals(OrbitFonts.Sans, style.fontFamily)

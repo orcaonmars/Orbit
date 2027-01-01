@@ -20,10 +20,10 @@ import org.xmlpull.v1.XmlPullParser
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.hydrogen.ai.data.FileChatDraftStore
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
@@ -72,7 +72,7 @@ class OrbitUserFlowsPassThreeTest : OrbitUserFlows()
 
 @OptIn(ExperimentalTestApi::class)
 abstract class OrbitUserFlows {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val folder = TemporaryFolder()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val configs get() = SharedPrefsRelayConfigStore(app)
@@ -97,7 +97,8 @@ abstract class OrbitUserFlows {
         check(host == null)
         host = ActivityScenario.launch(ComponentActivity::class.java).also { activity ->
             activity.onActivity {
-                model = ChatViewModel(FileConversationStore(folder.root), configs, InMemoryRelayCredentialStore(), backend)
+                model = ChatViewModel(FileConversationStore(folder.root), configs, InMemoryRelayCredentialStore(), backend,
+                    draftStore = FileChatDraftStore(folder.root))
                 it.setContent { HydrogenAITheme(darkTheme = true) { ChatScreen(model, sharedContent = share) } }
             }
         }
@@ -171,9 +172,9 @@ abstract class OrbitUserFlows {
             }.toString()
         }
         launch(SharedContent(null, images, declaredImageType = "image/png"))
-        shown(hasContentDescription("Review 51 photos"))
-        compose.onNodeWithContentDescription("Review 51 photos").performClick()
-        shown(hasText("Photo 1 of 51"))
+        shown(hasContentDescription("47 more photos"))
+        compose.onNodeWithContentDescription("47 more photos").performClick()
+        shown(hasText("Photo 5 of 51"))
         val photos = model.uiState.value.stagedAttachments
         assertEquals((1..51).map { "room-$it.png" }, photos.map { it.displayName })
         assertEquals(51, photos.map { it.id }.toSet().size)
@@ -243,6 +244,47 @@ abstract class OrbitUserFlows {
         assertTrue(calls.isEmpty())
     }
 
+    /** Starts dictating and leaves [words] heard but not yet kept with the check button. */
+    private fun dictate(words: String) {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        @Suppress("DEPRECATION")
+        shadowOf(app.packageManager).addResolveInfoForIntent(Intent(RecognitionService.SERVICE_INTERFACE),
+            ResolveInfo().apply { serviceInfo = ServiceInfo().apply { packageName = app.packageName; name = "DemoSpeech" } })
+        launch()
+        compose.onNodeWithContentDescription("Dictate").performClick()
+        val recognizer = requireNotNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        compose.runOnIdle {
+            shadowOf(recognizer).triggerOnPartialResults(Bundle().apply {
+                putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(words))
+            })
+        }
+        shown(hasContentDescription("Stop and keep the text"))
+        assertEquals("", model.uiState.value.draftText)
+    }
+
+    @Test fun leavingTheAppWhileDictatingKeepsTheWordsInTheDraft() {
+        dictate("Painted sundial")
+        host!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        awaitCondition("Dictated words reached the draft") { model.uiState.value.draftText == "Painted sundial" }
+        awaitCondition("Draft saved for the next start") {
+            runBlocking { FileChatDraftStore(folder.root).load() }.values.any { it.text == "Painted sundial" }
+        }
+        host!!.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        shown(hasText("Keep talking"))
+        assertEquals("Painted sundial", model.uiState.value.draftText)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun openingAnotherChatWhileDictatingKeepsTheWordsWithTheirOwnChat() {
+        dictate("Painted sundial")
+        val spokenIn = requireNotNull(model.uiState.value.activeConversationId)
+        compose.runOnIdle { model.createNewConversation() }
+        awaitCondition("Another chat opened") { model.uiState.value.activeConversationId != spokenIn }
+        awaitCondition("Words kept with their chat") { model.uiState.value.parkedDrafts[spokenIn]?.text == "Painted sundial" }
+        assertEquals("", model.uiState.value.draftText)
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun aColdStartLoadsTheSavedProvider() {
         launch()
         addProvider()
@@ -273,6 +315,7 @@ abstract class OrbitUserFlows {
 
     @Test fun pairingRejectsAnIncompleteCodeBeforeConnecting() {
         launch()
+        tap("A model on your PC")
         tap("Orbit Desktop")
         val review = compose.onNode(hasText("Review code") and hasClickAction())
         review.performScrollTo().assertIsNotEnabled()

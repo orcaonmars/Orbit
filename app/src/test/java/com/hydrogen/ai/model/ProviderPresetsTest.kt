@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ProviderPresetsTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private fun relay(url: String, model: String = "m") =
         RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = model)
 

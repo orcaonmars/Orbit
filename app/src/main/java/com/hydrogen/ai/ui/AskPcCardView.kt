@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.R
@@ -13,11 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +51,7 @@ internal fun AskPcSuggestionCard(
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .widthIn(max = 480.dp)
+            .widthIn(max = OrbitTheme.width.prose)
             .fillMaxWidth()
     ) {
         Column(
@@ -67,7 +66,7 @@ internal fun AskPcSuggestionCard(
                     imageVector = OrbitIcons.Computer,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.m)
                 )
                 Text(
                     text = uiResources.getString(AskPcCard.title),
@@ -78,7 +77,7 @@ internal fun AskPcSuggestionCard(
             Text(text = uiResources.getString(when (proposal.actionType) {
                 WorkActionType.READ_FILE_PREVIEW -> R.string.ui_preview_a_file
                 WorkActionType.LIST_DIRECTORY -> R.string.ui_list_a_folder
-            }), style = MaterialTheme.typography.labelLarge, color = muted)
+            }), style = MaterialTheme.typography.labelMedium, color = muted)
             // The exact path that will be sent, so nothing about the request is hidden from the user.
             SelectionContainer {
                 Text(
@@ -100,11 +99,7 @@ internal fun AskPcSuggestionCard(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 if (model.showProgress) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = muted,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    OrbitIndicator(spinning = true, size = 16.dp)
                 }
                 Text(
                     text = model.status.text(uiResources),
@@ -117,9 +112,14 @@ internal fun AskPcSuggestionCard(
             if (action != null && label != null) {
                 when (action) {
                     AskPcCardAction.SEND, AskPcCardAction.SEND_AGAIN, AskPcCardAction.RUN, AskPcCardAction.ADD_RESULT ->
-                        Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onAction(action) }, enabled = model.actionEnabled) { Text(label) }
+                        OrbitButton(label, onClick = { onAction(action) }, enabled = model.actionEnabled)
                     AskPcCardAction.OPEN_COMPANION, AskPcCardAction.CHECK_APPROVAL, AskPcCardAction.CHECK_TASK ->
-                        OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onAction(action) }, enabled = model.actionEnabled) { Text(label) }
+                        OrbitButton(
+                            label,
+                            onClick = { onAction(action) },
+                            enabled = model.actionEnabled,
+                            style = OrbitButtonStyle.Secondary
+                        )
                 }
             }
         }

@@ -8,13 +8,15 @@ import org.junit.Test
 class AppearancePrefsTest {
 
     @Test
-    fun defaultsFollowThePhoneWithTheSunAccent() {
+    fun aNewInstallIsNightWithTheSignalAccent() {
         val prefs = AppearancePrefs()
-        assertEquals(ThemeMode.SYSTEM, prefs.themeMode)
-        assertEquals(AccentId.SUN, prefs.accent)
+        assertEquals(ThemeMode.DARK, prefs.themeMode)
+        assertEquals(AccentId.SIGNAL, prefs.accent)
         assertFalse(prefs.pureBlack)
-        assertTrue(prefs.isDark(systemDark = true))
-        assertFalse(prefs.isDark(systemDark = false))
+        assertTrue(prefs.isDark(systemDark = false))
+        val system = prefs.copy(themeMode = ThemeMode.SYSTEM)
+        assertTrue(system.isDark(systemDark = true))
+        assertFalse(system.isDark(systemDark = false))
     }
 
     @Test
@@ -81,5 +83,12 @@ class AppearancePrefsTest {
             AppearancePrefs(accent = AccentId.EMBER, pureBlack = true),
             AppearancePrefs.parseStoredValues(1, "EMBER", true)
         )
+    }
+
+    @Test
+    fun voiceChatIsABarUntilSomeoneAsksForTheFullScreen() {
+        assertFalse(AppearancePrefs().voiceFullScreen)
+        assertFalse(AppearancePrefs.parseStoredValues(null, null, null, voiceFullScreen = "yes").voiceFullScreen)
+        assertTrue(AppearancePrefs.parseStoredValues(null, null, null, voiceFullScreen = true).voiceFullScreen)
     }
 }

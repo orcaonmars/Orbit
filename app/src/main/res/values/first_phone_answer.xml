@@ -1,0 +1,21 @@
+<resources>
+    <string name="first_phone_check">Check this phone</string>
+    <string name="first_phone_notice">Tap Check to allow Gemini Nano for this check and future chats. Google may collect app and device diagnostics. Checking sends no question.</string>
+    <string name="first_phone_title">On this phone: free, private, no key</string>
+    <string name="first_phone_small">Gemini Nano is a small model for short text questions. It generates its answer on your phone.</string>
+    <string name="first_phone_history">If you later send a message to an online provider in this chat, it can receive the earlier messages too.</string>
+    <string name="first_phone_unavailable">This phone can’t use Gemini Nano right now. Choose a provider instead.</string>
+    <string name="first_phone_question">Your question</string>
+    <string name="first_phone_ask">Ask on this phone</string>
+    <string name="first_phone_download">Download model</string>
+    <string name="first_phone_follow_download">Show download progress</string>
+    <string name="first_phone_download_size">A model download is needed. Android reports its size after the download starts, if available.</string>
+    <string name="first_phone_downloading">Downloading the model. Android hasn’t reported the size.</string>
+    <string name="first_phone_bytes">Downloaded %1$s of %2$s</string>
+    <string name="first_phone_download_failed">The download didn’t finish. Try again or choose a provider.</string>
+    <string name="first_phone_hosted">Use a hosted provider</string>
+    <string name="first_phone_busy">The on-device model is busy. Try a hosted provider instead.</string>
+    <string name="first_phone_quota">Android paused the model to save battery. Try a hosted provider instead.</string>
+    <string name="first_phone_failed">The phone couldn’t answer. Try again or choose a provider.</string>
+    <string name="first_phone_not_saved">This answer couldn’t be added to the chat. You can still read it here.</string>
+</resources>

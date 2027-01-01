@@ -58,7 +58,8 @@ object FileAttachPolicy {
 
     /**
      * Decodes file bytes as text, or returns null if they look binary (NUL bytes).
-     * Handles UTF-8 and UTF-16 byte-order marks; malformed UTF-8 becomes U+FFFD, never an exception.
+     * Handles UTF-8 and UTF-16 byte-order marks, and Chinese text in GBK, which many programs on Chinese Windows
+     * still save. Other malformed UTF-8 becomes U+FFFD, never an exception.
      */
     fun decodeText(bytes: ByteArray): String? {
         if (bytes.size >= 2) {
@@ -73,7 +74,32 @@ object FileAttachPolicy {
             (bytes[0].toInt() and 0xFF) == 0xEF && (bytes[1].toInt() and 0xFF) == 0xBB &&
             (bytes[2].toInt() and 0xFF) == 0xBF
         ) 3 else 0
-        return String(bytes, start, bytes.size - start, Charsets.UTF_8)
+        val text = String(bytes, start, bytes.size - start, Charsets.UTF_8)
+        return if ('\uFFFD' in text && looksLikeGbk(bytes)) String(bytes, charset("GB18030")).trimEnd('\uFFFD') else text
+    }
+
+    /**
+     * Almost all Chinese text uses first bytes B0 to D7, with punctuation in A1 and A3. Korean text uses the same
+     * bytes, but only up to C8, while Chinese text spreads over all of them.
+     */
+    private fun looksLikeGbk(bytes: ByteArray): Boolean {
+        var common = 0
+        var late = 0
+        var other = 0
+        var i = 0
+        while (i < bytes.size) {
+            val first = bytes[i++].toInt() and 0xFF
+            if (first < 0x80) continue
+            if (i == bytes.size) break // The size limit can cut a character in two.
+            val second = bytes[i++].toInt() and 0xFF
+            when {
+                second < 0xA1 -> other++
+                first == 0xA1 || first == 0xA3 || first in 0xB0..0xC8 -> common++
+                first in 0xC9..0xD7 -> { common++; late++ }
+                else -> other++
+            }
+        }
+        return late > 0 && common >= (common + other) * 0.8 && late >= common * 0.1
     }
 
     private fun evenLength(n: Int) = n - (n % 2)

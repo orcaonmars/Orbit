@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_task_alert_review_needed">A desktop task needs review</string>
-    <string name="desktop_task_alert_channel_description">Questions, reviews and completed tasks from the PC you paired.</string>
+    <string name="desktop_task_alert_plan">A Fleet plan is ready to review</string>
+    <string name="desktop_task_alert_attention">A desktop task needs you</string>
+    <string name="desktop_task_alert_run_ready">A Fleet run finished. Check its result on your PC</string>
+    <string name="desktop_follow_on_phone">Follow on phone</string>
+    <string name="desktop_stop_following">Stop following</string>
+    <string name="desktop_running_channel">Running PC task</string>
+    <plurals name="desktop_turn_count">
+        <item quantity="one">%1$d turn</item>
+        <item quantity="other">%1$d turns</item>
+    </plurals>
+    <string name="desktop_follow_unavailable">Couldn’t follow this task. Check the connection to your PC.</string>
 </resources>

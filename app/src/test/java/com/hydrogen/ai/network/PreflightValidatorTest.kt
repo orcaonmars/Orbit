@@ -54,8 +54,7 @@ class PreflightValidatorTest {
         assertEquals(40, result.includedImages.size)
         assertTrue(result.omittedImages.isEmpty())
         assertEquals(
-            "This message has 40 photos, more than fit clearly in one request, so Orbit will read " +
-                "them in 2 parts before answering.",
+            "40 photos are more than fit clearly in one request. Orbit reads them in 2 parts, then answers.",
             result.currentPhotosNote
         )
         assertFalse(result.warnings.single().contains("will not be sent"))
@@ -138,9 +137,24 @@ class PreflightValidatorTest {
         assertEquals(setOf("image-1", "image-2", "image-3"), result.omittedAttachmentIds)
         assertEquals(listOf("image-4", "image-5") + current.map { it.id }, result.includedImages.map { it.id })
         assertTrue(result.omittedImages.all { it.omittedFromRemote })
-        assertTrue(result.warnings.single().contains("not be sent remotely"))
+        assertTrue(result.warnings.single().startsWith("Older photos left out of this request: 3."))
         assertFalse(earlier.any { it.omittedFromRemote })
         assertEquals("content://test/1", earlier.first().localUri)
+    }
+
+    @Test fun aTextFollowUpWarnsAboutThePhotosTheRequestLeavesOut() {
+        // Three photos fit the first request as one original and a grid. A text follow-up has no photos of its own,
+        // so the request keeps only the newest two originals, and the check must say photo 1 is left out.
+        val history = listOf(
+            msg("Look", (1..3).map(::image)),
+            msg("OK").copy(id = "message-2", role = MessageRole.ASSISTANT),
+            msg("What is on photo 1?").copy(id = "message-3")
+        )
+        val result = PreflightValidator.assess(history, RelayConfig(baseUrl = "https://api.openai.com", maxImagesPerRequest = 2))
+        assertEquals(setOf("image-1"), result.omittedAttachmentIds)
+        assertEquals(listOf("image-2", "image-3"), result.includedImages.map { it.id })
+        assertTrue(result.warnings.single().startsWith("Older photos left out of this request: 1."))
+        assertEquals(null, result.currentPhotosNote)
     }
 
     @Test fun aLargeSentMessageOmitsEveryEarlierPhoto() {

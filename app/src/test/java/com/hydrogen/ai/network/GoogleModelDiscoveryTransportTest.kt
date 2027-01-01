@@ -1,8 +1,12 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.GoogleModelCatalog
+import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -23,6 +27,9 @@ class GoogleModelDiscoveryTransportTest {
     private fun page(id: String, next: String? = null) = "{\"models\":[{\"name\":\"models/$id\",\"supportedGenerationMethods\":[\"generateContent\"]}]" +
         (next?.let { ",\"nextPageToken\":\"$it\"" } ?: "") + "}"
     private class Connection(url: URL, private val reply: Reply) : HttpURLConnection(url) {
+        val sentBody = ByteArrayOutputStream()
+        override fun getOutputStream() = sentBody
+        override fun getContentType() = "application/json"
         var disconnects = 0
         override fun connect() { }
         override fun disconnect() { disconnects++ }
@@ -35,6 +42,27 @@ class GoogleModelDiscoveryTransportTest {
         assertEquals("generativelanguage.googleapis.com", url.host)
         Connection(url, response(seen.size)).also { seen += it }
     })
+
+    @Test fun freeSetupChatKeepsBothKeyFormatsInTheGoogleHeaderOnly() = runTest {
+        val model = GoogleModelCatalog.FREE_SETUP_MODEL
+        val prompt = ChatMessage("u", "fixture", MessageRole.USER, "First question", 1L)
+        val body = """{"candidates":[{"content":{"parts":[{"text":"Fixture answer"}]},"finishReason":"STOP"}]}"""
+        for (key in listOf("AQ.made-up-fixture-for-tests", "AIza" + "x".repeat(35))) {
+            lateinit var seen: Connection
+            val backend = HttpGoogleAiStudioBackend(openChatConnection = { url ->
+                Connection(url, Reply(body = body)).also { seen = it }
+            })
+            val result = backend.sendChat(
+                ChatDispatchRequest("fixture", model, listOf(prompt), emptyList(), stream = false),
+                config.copy(modelId = model, streamingEnabled = false), key
+            ) {} as ChatDispatchResult.Success
+            assertEquals("Fixture answer", result.assistantText)
+            assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", seen.url.toString())
+            assertEquals(key, seen.getRequestProperty("x-goog-api-key"))
+            assertNull(seen.getRequestProperty("Authorization"))
+            assertFalse(seen.sentBody.toString("UTF-8").contains(key))
+        }
+    }
 
     @Test fun followsEncodedPageTokenAndSortsTheCombinedCatalog() = runTest {
         val seen = mutableListOf<Connection>()
@@ -65,6 +93,22 @@ class GoogleModelDiscoveryTransportTest {
         assertEquals(2, seen.size)
         val message = (result as ModelListResult.Failure).message
         assertTrue(message, Regex("limit|quota|requests|wait", RegexOption.IGNORE_CASE).containsMatchIn(message))
+    }
+
+    @Test fun secondPage200ErrorDoesNotReturnEarlierModelsOrFollowAnotherToken() = runTest {
+        val seen = mutableListOf<Connection>()
+        val failure = backend(seen) { index ->
+            when (index) {
+                0 -> Reply(body = page("gemini-2.5-flash", "second"))
+                1 -> Reply(body = """{"models":[],"nextPageToken":"unused","error":{"code":401,"message":"Invalid API key"}}""")
+                else -> error("An error envelope must stop pagination")
+            }
+        }.listModels(config, "synthetic-key") as ModelListResult.Failure
+
+        assertTrue(failure.message, failure.message.contains("key", ignoreCase = true))
+        assertFalse(failure.message, failure.message.contains("no chat models", ignoreCase = true))
+        assertEquals(2, seen.size)
+        assertTrue(seen.all { it.disconnects == 1 })
     }
 
     @Test fun catalogRequestCountIsBoundedEvenWhenEveryPageHasANewToken() = runTest {

@@ -39,7 +39,8 @@ import kotlinx.serialization.json.put
 class HttpAnthropicMessagesBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
-    private val readTimeoutMs: Int = 120_000
+    private val readTimeoutMs: Int = 120_000,
+    private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : ChatBackend {
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
@@ -71,7 +72,7 @@ class HttpAnthropicMessagesBackend(
                     response
                 }
                 val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text).orEmpty()
-                val who = service ?: "The service"
+                val who = service ?: "The provider"
                 val detail = when {
                     model.isEmpty() -> "$who accepted the key. Pick a model to finish setting up."
                     ids.isEmpty() || ids.any { it.equals(model, ignoreCase = true) } ->
@@ -205,6 +206,7 @@ class HttpAnthropicMessagesBackend(
         allowRetry: Boolean = true
     ): Attempt {
         var conn: HttpURLConnection? = null
+        val steps = RequestSteps.start()
         return try {
             conn = open("$baseUrl/v1/messages", "POST", key, baseUrl).apply {
                 doOutput = true
@@ -216,14 +218,13 @@ class HttpAnthropicMessagesBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                live.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
-                val code = live.responseCode
+                val code = live.postOnce(bodyJson.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val errorBody = readBody(live, true).text
                     val error = RelayErrorClassifier.classifyHttpError(
                         code, errorBody, live.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
                     )
-                    val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key))))
+                    val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key)))).at(steps)
                     return if (allowRetry && shouldRetrySafer(code, errorBody, built)) Attempt.RetrySafer(failure) else Attempt.Done(failure)
                 }
                 val type = live.contentType?.lowercase().orEmpty()
@@ -242,12 +243,13 @@ class HttpAnthropicMessagesBackend(
                         parseCompleteReply(body.text, service)
                     }
                 }
-                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service))
+                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service,
+                    tools = "tools" in built.body.orEmpty()).at(steps))
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {
-            Attempt.Done(ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, service, forChat = true)))
+            Attempt.Done(ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, service, forChat = true)).at(steps))
         } finally {
             conn?.disconnect()
         }
@@ -305,6 +307,9 @@ class HttpAnthropicMessagesBackend(
                                 )
                             )
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label ->
+                                blocks += buildJsonObject { put("type", "text"); put("text", label) }
+                            }
                             blocks += buildJsonObject {
                                 put("type", "image")
                                 put("source", buildJsonObject {
@@ -347,6 +352,11 @@ class HttpAnthropicMessagesBackend(
         }
         while (turns.isNotEmpty() && turns.first().first == "assistant") turns.removeAt(0)
         while (turns.isNotEmpty() && turns.last().first == "assistant") turns.removeAt(turns.lastIndex)
+        if (turns.isNotEmpty()) request.toolRounds.forEach { round ->
+            val (said, answers) = ToolMessages.messagesRound(round)
+            turns += "assistant" to said.toMutableList()
+            turns += "user" to answers.toMutableList()
+        }
         if (turns.isEmpty()) {
             return PayloadBuildResult(
                 error = ProviderError(
@@ -357,8 +367,11 @@ class HttpAnthropicMessagesBackend(
                 )
             )
         }
-        val thinking = !safe && supportsAdaptiveThinking(model)
+        val limit = request.completionTokenBudget
+        // Thinking needs more room than a set limit leaves.
+        val thinking = !safe && limit == null && supportsAdaptiveThinking(model)
         val maxTokens = when {
+            limit != null -> limit
             safe -> SAFE_MAX_TOKENS
             thinking && effort == "max" -> 64000
             thinking && effort == "xhigh" -> 32000
@@ -376,6 +389,10 @@ class HttpAnthropicMessagesBackend(
                     })
                 }
             })
+            if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.messagesTools(request.tools))
+                if (request.toolsClosed) put("tool_choice", buildJsonObject { put("type", "none") })
+            }
             if (thinking) {
                 put("thinking", buildJsonObject {
                     put("type", "adaptive")
@@ -404,9 +421,11 @@ class HttpAnthropicMessagesBackend(
         /** The stream closed before the service said the reply was finished. */
         val interrupted: Boolean = false,
         val unsafeToRepeat: Boolean = false,
-        val usage: TokenUsage? = null
+        val usage: TokenUsage? = null,
+        /** The reply's own blocks, for sending back with a tool's answer. */
+        val blocks: JsonArray? = null
     ) {
-        fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
+        fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?, tools: Boolean = false): ChatDispatchResult {
             if (error != null) return ChatDispatchResult.Failure(error, unsafeToRepeat)
             if (interrupted && unreadable == null) {
                 // Never pass a cut-off reply off as complete. The chat keeps what arrived.
@@ -422,14 +441,24 @@ class HttpAnthropicMessagesBackend(
                         category = ProviderErrorCategory.INTERRUPTED,
                         httpStatus = code,
                         userMessage = if (text.isBlank() && thinking.isBlank())
-                            "The reply from ${service ?: "the service"} ended before an answer was ready. Tap Try again."
-                        else "The reply from ${service ?: "the service"} was cut off before it finished. " +
-                            "What arrived is kept above. Tap Try again for a full answer.",
+                            "The reply from ${service ?: "the provider"} ended before an answer was ready. Tap Try again."
+                        else "The reply from ${service ?: "the provider"} was cut off before it finished. " +
+                            "What arrived is kept above. Tap Try again for a full reply.",
                         technicalDetail = detail,
                         sourceLayer = "provider"
                     )
                 )
             }
+            val calls = if (tools && stopReason == "tool_use") ToolMessages.messagesCalls(blocks ?: JsonArray(emptyList())) else emptyList()
+            if (calls.isNotEmpty()) return ChatDispatchResult.Success(
+                assistantText = text,
+                modelId = model,
+                turnMetadata = RelayResponseParser.toMetadata(null, thinking, calls, stopReason, isTruncated = false),
+                usedVision = usedVision,
+                wasStreamed = wasStreamed,
+                usage = usage,
+                toolReply = blocks
+            )
             if (text.isBlank()) {
                 val (category, message) = when {
                     stopReason == "refusal" ->
@@ -445,7 +474,9 @@ class HttpAnthropicMessagesBackend(
                         userMessage = message,
                         technicalDetail = unreadable ?: "stop_reason=${stopReason ?: "none"}",
                         sourceLayer = "provider"
-                    )
+                    ),
+                    unsafeToRepeat = false,
+                    cutShort = stopReason == "max_tokens"
                 )
             }
             return ChatDispatchResult.Success(
@@ -467,7 +498,7 @@ class HttpAnthropicMessagesBackend(
     }
 
     private fun open(url: String, method: String, key: String, baseUrl: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+        connect(URL(url)).apply {
                 instanceFollowRedirects = false
             requestMethod = method
             connectTimeout = connectTimeoutMs
@@ -551,7 +582,7 @@ class HttpAnthropicMessagesBackend(
             if (url == null || url.host.isNullOrBlank() || (scheme != "https" && scheme != "http")) {
                 return ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Enter the service's address, starting with https://, in Models and providers.",
+                    userMessage = "Enter the provider's address, starting with https://, in Models and providers.",
                     technicalDetail = "unusable address",
                     sourceLayer = "client"
                 )
@@ -568,7 +599,7 @@ class HttpAnthropicMessagesBackend(
             if (key.isEmpty() && !onThisDevice) {
                 return ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Add your ${service ?: "service's"} API key in Models and providers.",
+                    userMessage = "Add your ${service ?: "provider's"} API key in Models and providers.",
                     technicalDetail = "no key",
                     sourceLayer = "client"
                 )
@@ -601,7 +632,7 @@ class HttpAnthropicMessagesBackend(
 
         internal fun oversizedResponseError(service: String?, detail: String) = ProviderError(
             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-            userMessage = "${service ?: "The service"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
+            userMessage = "${service ?: "The provider"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
             technicalDetail = detail,
             sourceLayer = "provider"
         )
@@ -614,7 +645,7 @@ class HttpAnthropicMessagesBackend(
                 val classified = RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)
                     ?: ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                        userMessage = "${service ?: "The service"} returned an unreadable error. Tap Try again.",
+                        userMessage = "${service ?: "The provider"} returned an unreadable error. Tap Try again.",
                         technicalDetail = SecretRedactor.redact(body.takeWhole(400)),
                         sourceLayer = "provider"
                     )
@@ -634,6 +665,7 @@ class HttpAnthropicMessagesBackend(
                 thinking = thinking.toString(),
                 stopReason = root["stop_reason"].str(),
                 usage = ReportedUsage.messages(root["usage"] as? JsonObject),
+                blocks = root["content"] as? JsonArray,
                 unreadable = if (root["content"] == null) SecretRedactor.redact(body.takeWhole(400)) else null
             )
         }
@@ -661,6 +693,8 @@ class HttpAnthropicMessagesBackend(
             var usage: TokenUsage? = null
             var nonText = false
             var firstMalformed: String? = null
+            val blocks = ToolMessages.Blocks()
+            var hidden = 0L
             val totalLimit = maxTotalChars.coerceAtLeast(0)
             val eventLimit = maxEventChars.coerceAtLeast(0)
 
@@ -675,6 +709,15 @@ class HttpAnthropicMessagesBackend(
                 if (event == null) {
                     if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.takeWhole(400))
                     return true
+                }
+                if (event["type"].str() in setOf("content_block_start", "content_block_delta")) {
+                    blocks.observe(event)
+                    val delta = event["delta"] as? JsonObject
+                    hidden += delta?.get("partial_json").str().orEmpty().length + delta?.get("signature").str().orEmpty().length
+                    if (hidden > totalLimit) {
+                        error = oversizedResponseError(service, "stream exceeded $totalLimit characters")
+                        return false
+                    }
                 }
                 when (event["type"].str()) {
                     "content_block_start" -> {
@@ -736,7 +779,7 @@ class HttpAnthropicMessagesBackend(
                         error = RelayErrorClassifier.classifySseErrorPayload(payload, ProviderRoute.ANTHROPIC_MESSAGES, service)
                             ?: ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                                userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Try again.",
+                                userMessage = "${service ?: "The provider"} returned an unreadable error while streaming. Tap Try again.",
                                 technicalDetail = SecretRedactor.redact(payload.takeWhole(400)),
                                 sourceLayer = "provider"
                             )
@@ -801,6 +844,7 @@ class HttpAnthropicMessagesBackend(
                 unreadable = if (text.isEmpty() && thinking.isEmpty() && error == null) firstMalformed else null,
                 interrupted = error == null && !sawStop && stopReason == null,
                 usage = usage,
+                blocks = blocks.finish(),
                 unsafeToRepeat = nonText || firstMalformed != null || stopReason != null || thinking.isNotEmpty()
             )
         }

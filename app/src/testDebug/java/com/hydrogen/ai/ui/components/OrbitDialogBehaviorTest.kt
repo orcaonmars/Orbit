@@ -4,9 +4,10 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hydrogen.ai.ui.createNamedComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +22,7 @@ import org.robolectric.shadows.ShadowDialog
 @GraphicsMode(GraphicsMode.Mode.LEGACY)
 @Config(sdk = [35])
 class OrbitDialogBehaviorTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private var confirms = 0
     private var dismisses = 0
@@ -79,6 +80,23 @@ class OrbitDialogBehaviorTest {
     @Test fun aHiddenDialogShowsNothing() {
         show(visible = false)
         compose.onNodeWithText("Delete chat?").assertDoesNotExist()
+    }
+
+    @Test fun aFormKeepsItsButtonsApartAndAnOffButtonDoesNothing() {
+        compose.setContent {
+            OrbitDialog(
+                title = "Chat instructions", onDismiss = { events += "dismiss" },
+                confirm = OrbitDialogAction("Save", enabled = false) { events += "save" },
+                dismiss = OrbitDialogAction("Cancel") { events += "cancel" },
+                extra = OrbitDialogAction("Clear") { events += "clear" }
+            ) { androidx.compose.material3.Text("The form") }
+        }
+        compose.onNodeWithText("The form").assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled().performClick()
+        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(listOf("clear", "cancel", "dismiss"), events) }
     }
 
     @Test fun aSingleActionDialogHasNoCancel() {

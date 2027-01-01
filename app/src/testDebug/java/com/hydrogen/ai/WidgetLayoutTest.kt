@@ -122,7 +122,7 @@ class WidgetLayoutTest {
         assertEquals(space.touch.value / 2f, res.getDimension(R.dimen.orbit_pill_radius), 0f)
         assertEquals(palette.surface.toArgb(), context.getColor(R.color.widget_surface))
         assertEquals(palette.line.toArgb(), context.getColor(R.color.widget_outline))
-        assertEquals(OrbitAccents.Sun.nightAccent.toArgb(), context.getColor(R.color.orbit_shortcut_accent))
+        assertEquals(OrbitAccents.Default.nightAccent.toArgb(), context.getColor(R.color.orbit_shortcut_accent))
         val hint = resize(create(), 320)
         assertEquals(palette.muted.toArgb(), hint.currentTextColor)
         assertEquals(OrbitTypography.bodyMedium.fontSize.value, hint.textSize, 0.5f)

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import com.hydrogen.ai.data.FileConversationStore
@@ -28,6 +27,10 @@ import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,15 +47,15 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h875dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class InterruptedReplyUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val root = TemporaryFolder()
 
     private val question = "Where is the sundial?"
     private val partial = "The sundial is"
     private val complete = "The sundial is in Gallery Seven."
-    private val incompleteNote = "Connection ended early. Partial reply saved."
+    private val incompleteNote = "The reply was cut off. Partial reply saved."
     private val otherReply = "The other exhibit has a telescope."
     private val otherDraft = "Draft about the telescope"
     private val composer = hasContentDescription("Message") and hasSetTextAction()
@@ -75,7 +78,9 @@ class InterruptedReplyUiTest {
     }
 
     private fun chat(id: String, title: String, time: Long, prompt: String, reply: String): Conversation =
-        Conversation(id, title, time, time, modelId = "museum-fixture", messages = listOf(
+        Conversation(id, title, time, time, modelId = "museum-fixture",
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(
+                RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "museum-fixture")), messages = listOf(
             ChatMessage("$id-q", "$id-turn", MessageRole.USER, prompt, time, modelId = "museum-fixture"),
             ChatMessage("$id-a", "$id-turn", MessageRole.ASSISTANT, reply, time, modelId = "museum-fixture"),
         ))
@@ -163,8 +168,13 @@ class InterruptedReplyUiTest {
                 until("First request settled") { !model.uiState.value.isSending }
                 val interrupted = model.uiState.value.activeConversation!!.messages.last()
                 assertEquals(true, interrupted.turnMetadata?.isTruncated)
+                // Never wait for the store on this thread: a save that still holds its lock needs this thread to finish.
+                fun readSaved() = CoroutineScope(Dispatchers.IO).async {
+                    store.loadConversations().single { it.id == original.id }.messages.last()
+                }
+                var saved = readSaved()
                 until("Incomplete reply saved to its own chat") {
-                    runBlocking { store.loadConversations().single { it.id == original.id }.messages.last() } == interrupted
+                    saved.isCompleted && (saved.getCompleted() == interrupted).also { if (!it) saved = readSaved() }
                 }
                 assertEquals("A dropped stream must not retry itself", 1, calls.size)
 

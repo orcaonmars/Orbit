@@ -1,7 +1,16 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
+import com.hydrogen.ai.ui.components.OrbitNote
+import com.hydrogen.ai.ui.components.OrbitFilterChip
+import com.hydrogen.ai.ui.components.orbitToggle
+import com.hydrogen.ai.ui.components.OrbitSheet
+import com.hydrogen.ai.ui.components.OrbitListRow
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
@@ -31,24 +40,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.desktop.DeskModelDraft
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.content.res.Resources
@@ -59,14 +60,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitSearchField
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -76,12 +81,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.MAX_BACKUP_KEYS
 import com.hydrogen.ai.data.CredentialBinding
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.model.GoogleModelCatalog
 import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.ProviderCapabilities
 import com.hydrogen.ai.model.ProviderCatalog
+import com.hydrogen.ai.model.ProviderCode
 import com.hydrogen.ai.model.PresetGroup
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ConnectionProblem
@@ -146,13 +153,16 @@ internal fun RelaySettingsSheet(
         discoveredReasoningModels: Set<String>?,
         openAiProtocol: com.hydrogen.ai.model.OpenAiProtocol
     ) -> Unit,
-    onCheckHealth: () -> Unit,
+    /** Tests what was just saved. True when the sheet closes at once, so a problem has to show in the chat. */
+    onCheckHealth: (closing: Boolean) -> Unit,
     onDeleteCredential: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onBrowseModels: suspend (ProviderRoute, String, String, String?) -> ModelListUiState = { _, _, _, _ -> ModelListUiState() },
     savedKeyFor: (ProviderRoute, String) -> String? = { _, _ -> null },
     /** Opens the sheet on this provider card (first-run setup); null keeps the saved provider. */
     initialPreset: ProviderPreset? = null,
+    /** The person asked for a key from [initialPreset]: open its key page once, unless a key is already saved. */
+    keyPageOnOpen: Boolean = false,
     startWithCatalog: Boolean = false,
     /** A deliberate choice from a live Desktop connection. Never written into SavedState. */
     initialPcServer: DeskModelDraft? = null,
@@ -165,9 +175,18 @@ internal fun RelaySettingsSheet(
     backupKeysEnabled: Boolean = false,
     onBackupKeysEnabled: (Boolean) -> Unit = {},
     savedConnections: List<SavedConnection> = emptyList(),
-    onSwitchSaved: (SavedConnection) -> Unit = {}
+    onSwitchSaved: (SavedConnection) -> Unit = {},
+    phoneReplyBusy: Boolean = false
 ) {
     val uiResources = LocalResources.current
+    val chooseRegistered: (String) -> Unit = { id ->
+        if (!isCheckingHealth) {
+            onSave(ProviderRoute.LOCAL_OFFLINE, "", id, null, relayConfig.maxContextTokensBudget,
+                relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+            onDismiss()
+        }
+    }
     // "Find models" saves the draft first, which changes relayConfig. A blank model is stored as the relay
     // placeholder, so detect() alone would flip the sheet from Custom/LM Studio to "Self-hosted relay" and put
     // the placeholder back in the model box. While the sheet is open, the card the user saved with wins.
@@ -182,7 +201,7 @@ internal fun RelaySettingsSheet(
     // Explicit saves below own subsequent recompositions; a server suggestion is not a verified model.
     val seed = initialPcServer.takeIf { savedWith == null }
     var preset by remember(relayConfig) { mutableStateOf(seed?.preset ?: savedPreset) }
-    var baseUrl by remember(relayConfig) { mutableStateOf(seed?.baseUrl ?: relayConfig.baseUrl) }
+    var baseUrl by remember(relayConfig) { mutableStateOf(seed?.baseUrl ?: relayConfig.baseUrl.takeUnless { relayConfig.route == ProviderRoute.PC_MODEL }.orEmpty()) }
     // A blank model is stored as the relay placeholder; don't show that for LM Studio/Ollama/Custom.
     var modelId by remember(relayConfig) {
         mutableStateOf(
@@ -212,6 +231,8 @@ internal fun RelaySettingsSheet(
         ?: "${preset.route.name}|$effectiveUrl"
     // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
     // in memory only, and discard them whenever their destination changes, including URL edits.
+    // Scanned models belong to the reviewed address. Only the separate key field supplies credentials.
+    var scanned by remember { mutableStateOf<ProviderCode?>(null) }
     var tokenInput by remember(credentialDraftKey) { mutableStateOf("") }
     var validationError by remember(credentialDraftKey) { mutableStateOf<ConnectionProblem?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
@@ -227,14 +248,16 @@ internal fun RelaySettingsSheet(
     var browseRequest by remember { mutableIntStateOf(0) }
     val onWifi = preset.showsBaseUrl && LocalServerPresets.isWifiServer(effectiveUrl)
     val storedKeyLabel = if (onWifi) null else savedKeyFor(preset.route, effectiveUrl)
-    var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
+    var modelList by remember(preset, effectiveUrl, tokenInput, scanned) {
+        val known = scanned?.takeIf { it.preset == preset && it.address == effectiveUrl }?.models.orEmpty()
+        mutableStateOf(if (known.isEmpty()) ModelListUiState() else ModelListUiState(baseUrl = effectiveUrl, modelIds = known))
+    }
     val catalogContext = LocalContext.current
     val catalogCopy = remember(catalogContext, uiResources.configuration) { ProviderCopy(catalogContext, uiResources) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
         if (browseRequest == 0 || !modelList.isLoading) return@LaunchedEffect
         modelList = onBrowseModels(preset.route, effectiveUrl, modelId, if (onWifi) null else tokenInput.ifBlank { null })
     }
-    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     @Suppress("DEPRECATION")
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -259,7 +282,54 @@ internal fun RelaySettingsSheet(
         openAiProtocol = if (isSaved) relayConfig.openAiProtocol else com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
     }
 
-    LaunchedEffect(initialPreset) { initialPreset?.let { choose(it) } }
+    /** Fills in the page from a code the person has just looked over. Saving and testing stay their own taps. */
+    fun useCode(code: ProviderCode, model: String) {
+        choose(code.preset)
+        showCatalog = false
+        scanned = code
+        tokenInput = ""
+        validationError = null
+        if (code.preset.showsBaseUrl) baseUrl = code.address
+        modelId = model
+        openAiProtocol = code.protocol
+        reasoningMode = ReasoningMode.AUTO
+        openRouterFreeOnly = model.isBlank() || ProviderPresets.isOpenRouterFreeModel(model)
+    }
+
+    // Survives a trip to the browser, but never holds the key itself.
+    var keyPageFrom by rememberSaveable { mutableStateOf<ProviderPreset?>(null) }
+    var keyPageFailed by rememberSaveable { mutableStateOf(false) }
+    var pasteNote by remember(credentialDraftKey) { mutableStateOf<Int?>(null) }
+    var pasteBottom by remember { mutableIntStateOf(0) }
+    fun openKeyPage(from: ProviderPreset) {
+        val page = keyPageFor(from) ?: return
+        keyPageFailed = !openWebPage(catalogContext, page)
+        keyPageFrom = from
+        pasteNote = null
+    }
+    // Reads the clipboard only from a tap on Paste key.
+    fun pasteKey() {
+        val copied = clipboard.getText()?.text?.trim().orEmpty()
+        val keys = copiedKeys(copied)
+        if (keys != null) { tokenInput = keys; validationError = null }
+        pasteNote = when {
+            keys != null -> R.string.setup_paste_done
+            copied.isEmpty() -> R.string.setup_paste_empty
+            else -> R.string.setup_paste_not_a_key
+        }
+    }
+
+    LaunchedEffect(initialPreset) {
+        initialPreset?.let {
+            choose(it)
+            // Only the first-run free-key offer starts on Flash-Lite. Never replace a saved choice.
+            // The auto-open flag is transient; the non-secret page marker survives Android reclaiming the app.
+            if (it == ProviderPreset.GOOGLE_GEMINI && !relayConfig.isConfigured && (keyPageOnOpen || keyPageFrom == it)) {
+                modelId = GoogleModelCatalog.FREE_SETUP_MODEL
+            }
+            if (keyPageOnOpen && keyPageFrom == null && savedKeyFor(it.route, it.defaultBaseUrl) == null) openKeyPage(it)
+        }
+    }
 
     fun persistDraftIfValid(requireModel: Boolean = true): Boolean {
         if (preset == ProviderPreset.OPENROUTER && openRouterFreeOnly &&
@@ -283,7 +353,7 @@ internal fun RelaySettingsSheet(
         val contextTokens = maxContextText.toIntOrNull()
         // Empty means automatic: the provider's own image limit.
         val imageLimit = if (maxImagesText.isBlank()) com.hydrogen.ai.model.ImageLimits.AUTOMATIC else maxImagesText.toIntOrNull()
-        if (contextTokens == null || contextTokens <= 0 || imageLimit == null || imageLimit < 0 ||
+        if (contextTokens == null || !contextTokensAllowed(contextTokens) || imageLimit == null || imageLimit < 0 ||
             imageLimit > com.hydrogen.ai.model.ImageLimits.MAX_SETTING
         ) {
             validationError = ConnectionProblem.NUMERIC_LIMIT
@@ -319,7 +389,7 @@ internal fun RelaySettingsSheet(
     val detailsScroll = rememberScrollState()
     val resultRequester = remember { BringIntoViewRequester() }
     var awaitingTestResult by remember { mutableStateOf(false) }
-    // After "Save and test connection" the result lands below the button, often off screen: scroll to it.
+    // After "Save and test" the result lands below the button, often off screen: scroll to it.
     LaunchedEffect(isCheckingHealth, readiness.lastVerifiedAtEpochMs) {
         if (awaitingTestResult && !isCheckingHealth && readiness.lastVerifiedAtEpochMs != null) {
             awaitingTestResult = false
@@ -327,14 +397,22 @@ internal fun RelaySettingsSheet(
             runCatching { resultRequester.bringIntoView() }
         }
     }
-    LaunchedEffect(preset, showCatalog) { if (!showCatalog) detailsScroll.scrollTo(0) }
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
+    LaunchedEffect(preset, showCatalog, keyPageFrom) {
+        if (showCatalog) return@LaunchedEffect
+        detailsScroll.scrollTo(0)
+        // Back from the key page, Paste key is what comes next.
+        if (keyPageFrom == preset) {
+            // The sheet may still be opening: wait until the button has a place.
+            androidx.compose.runtime.withFrameNanos { }
+            val hidden = snapshotFlow { if (detailsScroll.viewportSize == 0 || pasteBottom == 0) null else pasteBottom - detailsScroll.viewportSize }
+                .filterNotNull().first()
+            detailsScroll.scrollTo(hidden.coerceAtLeast(0))
+        }
+    }
+    OrbitSheet(
+        onDismiss = onDismiss,
         properties = ModalBottomSheetProperties(securePolicy =
-            if (initialPcServer != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+            if (initialPcServer != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)
     ) {
         Column(
             modifier = Modifier
@@ -358,6 +436,16 @@ internal fun RelaySettingsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Keep deep-linked provider setup, key return and the paired-server review on their own task.
+            if (initialPreset == null && initialPcServer == null && !keyPageOnOpen && providerSearch.isBlank()) {
+                PhoneModelComparison(selected = relayConfig.modelId.takeIf { relayConfig.route == ProviderRoute.LOCAL_OFFLINE }.orEmpty(),
+                    busy = phoneReplyBusy || isCheckingHealth) { id ->
+                    onSave(ProviderRoute.LOCAL_OFFLINE, "", id, null, relayConfig.maxContextTokensBudget,
+                        relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                        false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+                    onDismiss()
+                }
+            }
             val draft = matchConnectionDraft(
                 relayConfig, savedPreset, preset, effectiveUrl, modelId, openAiProtocol, tokenInput.isNotBlank()
             )
@@ -372,13 +460,22 @@ internal fun RelaySettingsSheet(
                 label = uiResources.getString(R.string.ui_find_a_provider),
                 clearDescription = uiResources.getString(R.string.ui_clear_provider_search)
             )
+            PcModelChoices(rememberPcModels(), providerSearch, relayConfig, enabled = !isCheckingHealth && !phoneReplyBusy) { target ->
+                onSave(ProviderRoute.PC_MODEL, target.server.url, target.model, null, relayConfig.maxContextTokensBudget,
+                    relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                    false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+                onDismiss()
+            }
+            if (providerSearch.isBlank()) PhoneModelSettingsGroup(chooseRegistered.takeUnless { isCheckingHealth })
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {
                 SectionLabel(uiResources.getString(R.string.ui_saved_connections))
                 val visibleSaved = if (showAllSaved || providerSearch.isNotBlank()) savedMatches else savedMatches.take(6)
                 visibleSaved.forEach { target ->
-                    OutlinedButton(
-                        shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                    OrbitListRow(
+                        title = target.label.ifBlank { target.modelId },
+                        subtitle = if (target.label.isBlank()) savedProviderEndpoint(target)
+                            else "${target.modelId}, ${savedProviderEndpoint(target)}",
                         onClick = {
                             focusManager.clearFocus()
                             tokenInput = ""
@@ -388,19 +485,8 @@ internal fun RelaySettingsSheet(
                             showBackups = false
                             showCatalog = false
                             onSwitchSaved(target)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(target.label.ifBlank { target.modelId }, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                if (target.label.isBlank()) savedProviderEndpoint(target)
-                                else "${target.modelId}, ${savedProviderEndpoint(target)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                    }
+                    )
                 }
                 if (providerSearch.isBlank() && savedMatches.size > 6) {
                     TextButton(onClick = { showAllSaved = !showAllSaved }, contentPadding = CatalogLinkPadding) {
@@ -408,6 +494,7 @@ internal fun RelaySettingsSheet(
                     }
                 }
             }
+            if (providerSearch.isBlank()) ProviderCodeImport(::useCode)
             val matching = ProviderCatalog.search(providerSearch).toSet()
             val groups = ProviderPreset.entries.filter { item ->
                 item in matching || listOf(item.displayTitle(uiResources), uiResources.getString(item.descriptionRes()),
@@ -476,7 +563,7 @@ internal fun RelaySettingsSheet(
                     }
                     if (!preset.showsBaseUrl) Text(
                         preset.hostLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
@@ -485,25 +572,24 @@ internal fun RelaySettingsSheet(
 
             SectionLabel(if (preset.showsBaseUrl) uiResources.getString(R.string.ui_1_server_address) else uiResources.getString(R.string.ui_1_api_key))
             if (preset.showsBaseUrl) {
-                OutlinedTextField(
+                val hint = urlHint(preset, baseUrl)
+                OrbitTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it; validationError = null },
-                    label = { Text(uiResources.getString(R.string.ui_server_url)) },
-                    placeholder = {
-                        Text(if (preset == ProviderPreset.CUSTOM) "https://api.provider.com/v1" else preset.defaultBaseUrl)
-                    },
-                    supportingText = { Text(urlHint(preset, baseUrl)?.text(uiResources).orEmpty()) },
+                    label = uiResources.getString(R.string.ui_server_url),
+                    placeholder = if (preset == ProviderPreset.CUSTOM) "https://api.provider.com/v1" else preset.defaultBaseUrl,
+                    supportingText = hint?.text(uiResources).orEmpty(),
                     isError = fieldStates.urlHasError,
                     singleLine = true,
-                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
+                hint?.details?.let { OrbitNote(null, uiResources.getString(it)) }
                 val pcServers = pcServerChoices(preset, pcWifiHost)
                 if (pcServers.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         pcServers.forEach { (label, url) ->
                             val chosen = ProviderPresets.normalizeBaseUrl(baseUrl).equals(url, ignoreCase = true)
-                            FilterChip(
+                            OrbitFilterChip(
                                 selected = chosen,
                                 onClick = { baseUrl = url; validationError = null },
                                 label = { Text(label) }
@@ -521,49 +607,71 @@ internal fun RelaySettingsSheet(
                 preset.keyRequired && !customOnPc -> uiResources.getString(R.string.ui_paste_the_api_key_from_this_provider_you_only)
                 else -> uiResources.getString(R.string.ui_optional_for_a_server_on_your_computer)
             }
+            val keyPage = keyPageFor(preset)
+            // A service with a key page and no saved key gets one clear Paste key instead of the small one in the field.
+            val offerPaste = keyPage != null && storedKeyLabel == null
+            if (offerPaste) {
+                when {
+                    preset == ProviderPreset.GOOGLE_GEMINI -> R.string.setup_google_data to R.string.setup_google_data_details
+                    preset == ProviderPreset.OPENROUTER && openRouterFreeOnly -> R.string.setup_openrouter_data to R.string.setup_openrouter_data_details
+                    else -> null
+                }?.let { (text, details) -> OrbitNote(uiResources.getString(text), uiResources.getString(details)) }
+                Column(
+                    Modifier.fillMaxWidth().onPlaced { pasteBottom = it.positionInParent().y.toInt() + it.size.height },
+                    verticalArrangement = Arrangement.spacedBy(space.s)
+                ) {
+                    if (keyPageFrom == preset) Text(
+                        if (keyPageFailed) uiResources.getString(R.string.setup_no_browser, keyPage.removePrefix("https://"))
+                        else uiResources.getString(R.string.setup_come_back),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text
+                    )
+                    OrbitButton(uiResources.getString(R.string.setup_paste_key), { pasteKey() }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+                    pasteNote?.let {
+                        Text(uiResources.getString(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+                    }
+                }
+            }
             val pastedKeyCount = if (onWifi) 0 else ProviderPresets.splitPastedKeys(tokenInput).size
             if (onWifi) Text(keyStatus, style = MaterialTheme.typography.bodySmall)
-            else OutlinedTextField(
+            else OrbitTextField(
                 value = tokenInput,
-                onValueChange = { tokenInput = it; validationError = null },
-                label = { Text(if (storedKeyLabel != null) uiResources.getString(R.string.ui_replace_api_key_optional) else uiResources.getString(preset.keyLabelRes())) },
-                supportingText = {
-                    Text(
-                        if (pastedKeyCount > 1) uiResources.getString(R.string.ui_1_d_keys_found_the_first_is_your_main, pastedKeyCount)
-                        else keyStatus
-                    )
-                },
+                onValueChange = { tokenInput = it; validationError = null; pasteNote = null },
+                label = if (storedKeyLabel != null) uiResources.getString(R.string.ui_replace_api_key_optional) else uiResources.getString(preset.keyLabelRes()),
+                supportingText = if (pastedKeyCount > 1) uiResources.getString(R.string.ui_1_d_keys_found_the_first_is_your_main, pastedKeyCount)
+                        else keyStatus,
                 isError = fieldStates.keyHasError,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 singleLine = false,
                 maxLines = 3,
-                shape = OrbitTheme.shapes.l,
-                trailingIcon = {
+                trailingIcon = if (offerPaste) null else ({
                     TextButton(onClick = {
                         clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { tokenInput = it; validationError = null }
                     }) { Text(uiResources.getString(R.string.ui_paste)) }
-                },
+                }),
                 modifier = Modifier.fillMaxWidth()
             )
-            keyPageFor(preset)?.let { page ->
-                OutlinedButton(
-                    shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                    onClick = { runCatching { uriHandler.openUri(page) } },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(uiResources.getString(R.string.ui_get_a_key_from, preset.displayTitle(uiResources))) }
+            if (keyPage != null) {
+                OrbitButton(
+                    uiResources.getString(R.string.ui_get_a_key_from, preset.displayTitle(uiResources)),
+                    onClick = { openKeyPage(preset) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OrbitButtonStyle.Secondary
+                )
+                if (storedKeyLabel == null) Text(
+                    uiResources.getString(if (preset == ProviderPreset.GOOGLE_GEMINI) R.string.setup_google_cost else R.string.provider_key_billing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
                 SwitchRow(uiResources.getString(R.string.ui_remember_api_key_on_this_phone), rememberKey) { rememberKey = it }
             }
             if (sameEndpoint && hasToken && !onWifi) {
                 if (confirmDeleteCredential) {
-                    Text(
-                        if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_remove_this_service_s_saved_key_other_service_keys)
-                        else uiResources.getString(R.string.ui_remove_this_service_s_saved_key_and_its_backup),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    OrbitProblem(if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_remove_this_service_s_saved_key_other_service_keys) else uiResources.getString(R.string.ui_remove_this_service_s_saved_key_and_its_backup), warning = true, style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { confirmDeleteCredential = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                         TextButton(onClick = {
@@ -587,14 +695,14 @@ internal fun RelaySettingsSheet(
                 }
                 if (showBackups) {
                     SwitchRow(uiResources.getString(R.string.backup_keys_use), backupKeysEnabled, onBackupKeysEnabled)
-                    Text(
+                    OrbitNote(
                         uiResources.getString(R.string.backup_keys_explain),
+                        uiResources.getString(R.string.backup_keys_explain_details),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "Some services, Google included, don't allow extra keys to get around their limits. Check " +
-                            "the service's terms first.",
+                        uiResources.getString(R.string.backup_keys_terms),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -610,26 +718,26 @@ internal fun RelaySettingsSheet(
                     }
                     if (backupKeyLabels.size < MAX_BACKUP_KEYS) {
                         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-                            OutlinedTextField(
+                            OrbitTextField(
                                 value = backupInput,
                                 onValueChange = { backupInput = it },
-                                label = { Text(uiResources.getString(R.string.ui_backup_keys)) },
-                                supportingText = { Text(uiResources.getString(R.string.ui_paste_one_key_or_several_one_per_line)) },
+                                label = uiResources.getString(R.string.ui_backup_keys),
+                                supportingText = uiResources.getString(R.string.ui_paste_one_key_or_several_one_per_line),
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                                 singleLine = false,
                                 maxLines = 3,
-                                shape = OrbitTheme.shapes.m,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            OutlinedButton(
-                                shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                            OrbitButton(
+                                uiResources.getString(R.string.ui_add),
                                 onClick = {
                                     onAddBackupKey(backupInput)
                                     backupInput = ""
                                 },
-                                enabled = backupInput.isNotBlank()
-                            ) { Text(uiResources.getString(R.string.ui_add)) }
+                                enabled = backupInput.isNotBlank(),
+                                style = OrbitButtonStyle.Secondary
+                            )
                         }
                     }
                 }
@@ -637,7 +745,7 @@ internal fun RelaySettingsSheet(
 
             SectionLabel(uiResources.getString(R.string.ui_2_choose_a_model))
             if (preset == ProviderPreset.OPENROUTER) {
-                FilterChip(
+                OrbitFilterChip(
                     selected = openRouterFreeOnly,
                     onClick = {
                         openRouterFreeOnly = !openRouterFreeOnly
@@ -650,22 +758,21 @@ internal fun RelaySettingsSheet(
                 )
                 Text(
                     text = if (openRouterFreeOnly) {
-                        "No prepaid credits needed for :free models. Usage limits still apply."
+                        uiResources.getString(R.string.provider_openrouter_free)
                     } else {
-                        "Paid models may require OpenRouter credits."
+                        uiResources.getString(R.string.provider_openrouter_paid)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedTextField(
+            OrbitTextField(
                 value = modelId,
                 onValueChange = { modelId = it; validationError = null },
-                label = { Text(uiResources.getString(R.string.ui_model_id)) },
-                supportingText = { Text(uiResources.getString(R.string.ui_select_a_model_below_or_paste_its_exact_api)) },
+                label = uiResources.getString(R.string.ui_model_id),
+                supportingText = uiResources.getString(R.string.ui_select_a_model_below_or_paste_its_exact_api),
                 isError = fieldStates.modelHasError,
                 singleLine = true,
-                shape = OrbitTheme.shapes.m,
                 modifier = Modifier.fillMaxWidth()
             )
             if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isEmpty()) {
@@ -682,8 +789,14 @@ internal fun RelaySettingsSheet(
                 ModelChoiceList(ids = GoogleModelCatalog.suggestions, selectedId = modelId.trim(), onPick = { modelId = it })
             }
             run {
-                OutlinedButton(
-                    shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                OrbitButton(
+                    when {
+                        modelList.isLoading -> uiResources.getString(R.string.ui_loading_models)
+                        modelList.failed -> uiResources.getString(R.string.ui_try_finding_models_again)
+                        preset == ProviderPreset.OPENROUTER -> uiResources.getString(R.string.ui_find_free_and_available_models)
+                        isGoogle -> uiResources.getString(R.string.ui_find_models_for_this_key)
+                        else -> uiResources.getString(R.string.ui_find_models)
+                    },
                     onClick = {
                         val problem = ProviderPresets.validate(preset, baseUrl, modelId, requireModel = false)
                         val needsKey = preset.keyRequired && !LocalServerPresets.isLocalServer(effectiveUrl) &&
@@ -697,18 +810,9 @@ internal fun RelaySettingsSheet(
                         }
                     },
                     enabled = !modelList.isLoading && effectiveUrl.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        when {
-                            modelList.isLoading -> uiResources.getString(R.string.ui_loading_models)
-                            modelList.failed -> uiResources.getString(R.string.ui_try_finding_models_again)
-                            preset == ProviderPreset.OPENROUTER -> uiResources.getString(R.string.ui_find_free_and_available_models)
-                            isGoogle -> uiResources.getString(R.string.ui_find_models_for_this_key)
-                            else -> uiResources.getString(R.string.ui_find_models)
-                        }
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OrbitButtonStyle.Secondary
+                )
                 modelDiscoveryGuidance(
                     preset = preset,
                     effectiveUrl = effectiveUrl,
@@ -790,11 +894,11 @@ internal fun RelaySettingsSheet(
                     ConnectionProblem.PICK_MODEL -> uiResources.getString(R.string.ui_pick_a_model_tap_find_models_or_type_its)
                     ConnectionProblem.FREE_ONLY -> uiResources.getString(R.string.ui_choose_openrouter_free_or_a_model_ending_in_free)
                     ConnectionProblem.MISSING_KEY -> uiResources.getString(R.string.ui_paste_an_api_key_for_first, preset.displayTitle(uiResources))
-                    ConnectionProblem.NUMERIC_LIMIT -> uiResources.getString(R.string.ui_advanced_enter_a_positive_number_for_context_tokens_and, com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
+                    ConnectionProblem.NUMERIC_LIMIT -> uiResources.getString(R.string.ui_advanced_context_tokens_at_least_and_images,
+                        java.text.NumberFormat.getIntegerInstance().format(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS), com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
                     ConnectionProblem.KEY_FIRST -> uiResources.getString(R.string.ui_paste_your_api_key_first)
                 }
-                Text(text = text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
+                OrbitProblem(text = text, style = OrbitTheme.type.bodySmall)
             }
             SectionLabel(uiResources.getString(R.string.ui_3_save_and_test))
             Text(
@@ -803,17 +907,25 @@ internal fun RelaySettingsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(
-                shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
+            OrbitButton(
+                if (isCheckingHealth) uiResources.getString(R.string.ui_checking_connection) else uiResources.getString(R.string.ui_save_and_test_connection),
+                onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth(false) } },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
-            ) { Text(if (isCheckingHealth) uiResources.getString(R.string.ui_checking_connection) else uiResources.getString(R.string.ui_save_and_test_connection)) }
-            TextButton(
-                onClick = { if (persistDraftIfValid()) onDismiss() },
+            )
+            OrbitButton(
+                uiResources.getString(R.string.ui_save_and_close),
+                onClick = {
+                    val newKey = tokenInput.isNotBlank()
+                    if (persistDraftIfValid()) {
+                        if (newKey) onCheckHealth(true)
+                        onDismiss()
+                    }
+                },
                 enabled = !isCheckingHealth && !modelList.isLoading,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(uiResources.getString(R.string.ui_save_and_close)) }
+                modifier = Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Secondary
+            )
             if (checked != null) {
                 Column(
                     modifier = Modifier.bringIntoViewRequester(resultRequester),
@@ -821,13 +933,14 @@ internal fun RelaySettingsSheet(
                 ) {
                     ConnectionStatusRow(readiness = checked, isCurrent = true)
                     com.hydrogen.ai.model.ConnectionResultNotes.of(checked).forEach { note ->
-                        Text(note, style = MaterialTheme.typography.bodySmall,
+                        Text(catalogCopy.message(note), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else if (!currentConnection && sameEndpoint) {
                 ConnectionStatusRow(readiness = readiness, isCurrent = false)
             }
+            if (currentConnection) ProviderCodeShare(relayConfig, savedConnections, preset)
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
                 Text(if (showAdvanced) uiResources.getString(R.string.ui_hide_advanced_settings) else uiResources.getString(R.string.ui_advanced_settings))
                 Icon(if (showAdvanced) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, null)
@@ -837,7 +950,7 @@ internal fun RelaySettingsSheet(
                 Text(uiResources.getString(R.string.ui_api_format), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     com.hydrogen.ai.model.OpenAiProtocol.entries.forEach { protocol ->
-                        FilterChip(
+                        OrbitFilterChip(
                             selected = openAiProtocol == protocol,
                             onClick = { openAiProtocol = protocol },
                             label = { Text(protocol.label) },
@@ -858,8 +971,7 @@ internal fun RelaySettingsSheet(
             if (searchProvider != null) {
                 Column {
                     SwitchRow(uiResources.getString(R.string.ui_search_the_web), webSearch) { webSearch = it }
-                    Text(searchDisclosure(searchProvider, uiResources), style = MaterialTheme.typography.bodySmall,
-                        color = OrbitTheme.colors.muted)
+                    OrbitNote(searchDisclosure(searchProvider, uiResources), uiResources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted_details))
                 }
             } else if (preset == ProviderPreset.OPENAI || preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
                 Text(
@@ -886,7 +998,7 @@ internal fun RelaySettingsSheet(
                     val budget = if (cleanApisBudget && mode != ReasoningMode.AUTO) {
                         com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(effectiveUrl, mode)
                     } else null
-                    FilterChip(
+                    OrbitFilterChip(
                         selected = effectiveMode == mode,
                         enabled = mode in availableModes,
                         onClick = { reasoningMode = mode },
@@ -898,30 +1010,28 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text(uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (supportsEffort && !cleanApisBudget) Text(uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                Text(uiResources.getString(R.string.ui_connection_diagnostics))
-            }
-                OutlinedTextField(
+            if (supportsEffort && cleanApisBudget) OrbitNote(uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden), uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden_details))
+            if (supportsEffort && !cleanApisBudget) OrbitNote(uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is), uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is_details))
+            OrbitButton(
+                uiResources.getString(R.string.ui_connection_diagnostics),
+                onClick = onOpenDiagnostics,
+                modifier = Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Secondary
+            )
+                OrbitTextField(
                     value = maxContextText,
                     onValueChange = { maxContextText = it.filter(Char::isDigit) },
-                    label = { Text(uiResources.getString(R.string.ui_maximum_context_tokens)) },
+                    label = uiResources.getString(R.string.ui_maximum_context_tokens),
                     singleLine = true,
-                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                OrbitTextField(
                     value = maxImagesText,
                     onValueChange = { maxImagesText = it.filter(Char::isDigit) },
-                    label = { Text(uiResources.getString(R.string.ui_maximum_images_per_request)) },
-                    placeholder = { Text(uiResources.getString(R.string.ui_automatic)) },
-                    supportingText = {
-                        Text(uiResources.getString(R.string.ui_leave_empty_to_use_the_provider_s_own_limit))
-                    },
+                    label = uiResources.getString(R.string.ui_maximum_images_per_request),
+                    placeholder = uiResources.getString(R.string.ui_automatic),
+                    supportingText = uiResources.getString(R.string.ui_leave_empty_to_use_the_provider_s_own_limit),
                     singleLine = true,
-                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
                 SwitchRow(uiResources.getString(R.string.ui_stream_responses), streamingEnabled) { streamingEnabled = it }
@@ -951,6 +1061,7 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
+                PhoneModelSettingsGroup(chooseRegistered.takeUnless { isCheckingHealth })
             }
             Spacer(modifier = Modifier.height(OrbitTheme.space.s))
         }
@@ -1002,6 +1113,9 @@ internal fun modelDiscoveryGuidance(
     return null
 }
 
+/** Orbit stores at least [HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS], so a smaller entry is refused, not raised. */
+internal fun contextTokensAllowed(value: Int?): Boolean = value != null && value >= HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS
+
 internal enum class ConnectionMatch { DIFFERENT, SAME_ENDPOINT, CURRENT }
 
 /** Credentials may be shared by origin. A test result belongs to the precise endpoint and model. */
@@ -1049,21 +1163,23 @@ internal fun pcServerChoices(preset: ProviderPreset, pcWifiHost: String?): List<
     return listOf("USB" to preset.defaultBaseUrl, "Wi-Fi" to wifi.baseUrl)
 }
 
-internal data class ProviderHint(val label: Int, val port: String? = null) {
+internal data class ProviderHint(val label: Int, val port: String? = null, val details: Int? = null) {
     fun text(resources: Resources): String = if (port == null) resources.getString(label) else resources.getString(label, port)
 }
 internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint? = when (preset) {
     ProviderPreset.LM_STUDIO, ProviderPreset.OLLAMA -> {
-        val port = preset.defaultBaseUrl.substringAfterLast(':')
+        // The USB forward must match the port the phone will contact, which may not be the default.
+        val port = runCatching { java.net.URI(ProviderPresets.normalizeBaseUrl(baseUrl)).port }.getOrNull()
+            ?.takeIf { it in 1..65535 }?.toString() ?: preset.defaultBaseUrl.substringAfterLast(':')
         when {
             LocalServerPresets.isWifiServer(ProviderPresets.normalizeBaseUrl(baseUrl)) -> if (preset == ProviderPreset.OLLAMA)
-                ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)
+                ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on, details = R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on_details) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)
             LocalServerPresets.pcHost == LocalServerPresets.EMULATOR_HOST -> ProviderHint(R.string.ui_emulator_address_for_the_pc_this_emulator_runs_on)
             else -> ProviderHint(R.string.ui_your_pc_over_usb_run_adb_reverse_tcp_tcp, port)
         }
     }
     ProviderPreset.HYDROGEN_RELAY -> ProviderHint(R.string.ui_your_relay_s_https_address_or_this_pc_s)
-    ProviderPreset.CUSTOM -> ProviderHint(R.string.ui_paste_the_address_from_the_service_s_docs_like)
+    ProviderPreset.CUSTOM -> ProviderHint(R.string.ui_paste_the_address_from_the_service_s_docs_like, details = R.string.ui_paste_the_address_from_the_service_s_docs_like_details)
     ProviderPreset.CUSTOM_ANTHROPIC -> ProviderHint(R.string.ui_the_service_s_https_anthropic_messages_api_address)
     else -> null
 }
@@ -1072,7 +1188,7 @@ internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
     )
@@ -1196,7 +1312,7 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                                 imageVector = OrbitIcons.Check,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(OrbitTheme.icon.m)
                             )
                         }
                     }
@@ -1239,7 +1355,7 @@ internal fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolea
                         .background(color, CircleShape)
                 )
                 Spacer(Modifier.width(OrbitTheme.space.s))
-                Text(label, style = MaterialTheme.typography.labelLarge)
+                Text(label, style = MaterialTheme.typography.bodyMedium)
             }
             if (isCurrent && (failed || !readiness.configured) && readiness.statusDetail.isNotBlank()) {
                 Text(
@@ -1259,7 +1375,7 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = OrbitTheme.space.touch)
-            .toggleable(
+            .orbitToggle(
                 value = checked,
                 role = Role.Switch,
                 onValueChange = onChange
@@ -1267,7 +1383,7 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        OrbitSwitch(checked)
     }
 }
 

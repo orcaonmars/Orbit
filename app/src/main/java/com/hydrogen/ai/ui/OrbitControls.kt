@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,8 +33,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,70 +43,56 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.accentEdge
 import kotlin.math.round
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** True when the phone's animations are turned off (Settings > Accessibility > Remove animations). */
 @Composable
 fun rememberReducedMotion(): Boolean = OrbitTheme.motion.reduced
 
-/** Where the dot rests when nothing is happening: 1 o'clock, which is the static logo. */
-internal const val REST_DEGREES = -60f
-/** Straight up, where the voice chat dot waits while listening. */
-internal const val TOP_DEGREES = -90f
-
 /**
  * The dot's angle on the ring, in degrees clockwise from 3 o'clock. While [spinning] it goes round once every
- * 1.2 s; when it stops it returns along the shortest arc to [rest]. Reduced motion keeps it at rest.
+ * 1.2 s; when it stops it returns along the shortest arc to [REST_DEGREES]. Reduced motion keeps it at rest.
  */
 @Composable
-internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean, rest: Float = REST_DEGREES): androidx.compose.runtime.State<Float> {
+internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): androidx.compose.runtime.State<Float> {
     val motion = OrbitTheme.motion
-    val angle = remember { Animatable(rest) }
-    LaunchedEffect(spinning, reducedMotion, rest) {
+    val angle = remember { Animatable(REST_DEGREES) }
+    LaunchedEffect(spinning, reducedMotion) {
         if (spinning && !reducedMotion) {
-            while (true) {
-                angle.animateTo(angle.value + 360f, tween(motion.cycleMs, easing = LinearEasing))
-            }
+            // An endless spec, so the system (and tests) know there is nothing to wait for.
+            angle.animateTo(angle.value + 360f, infiniteRepeatable(tween(motion.cycleMs, easing = LinearEasing)))
         } else {
-            val turns = round((angle.value - rest) / 360f)
-            val target = rest + turns * 360f
+            val turns = round((angle.value - REST_DEGREES) / 360f)
+            val target = REST_DEGREES + turns * 360f
             if (reducedMotion) angle.snapTo(target) else if (angle.value != target) angle.animateTo(target, motion.enter())
         }
     }
     return angle.asState()
 }
 
-internal fun DrawScope.drawOrbit(ringColor: Color, dotColor: Color, degrees: Float, ringWidth: Float, dotRadius: Float) {
-    val radius = size.minDimension / 2f - dotRadius
-    drawCircle(ringColor, radius = radius, center = center, style = Stroke(width = ringWidth))
-    val rad = Math.toRadians(degrees.toDouble())
-    drawCircle(
-        dotColor,
-        radius = dotRadius,
-        center = Offset(center.x + radius * cos(rad).toFloat(), center.y + radius * sin(rad).toFloat())
-    )
-}
-
 /**
- * Orbit's activity mark: a thin ring with a dot. The dot travels round while Orbit is thinking or writing and
- * rests at 1 o'clock otherwise. Decorative; the caller gives screen readers the words.
+ * The sign of life beside a reply. While Orbit is thinking or writing, one dot travels a tilted hairline orbit; at
+ * rest it is the logo. Reduced motion keeps the dot still.
+ * Decorative; the caller gives screen readers the words.
  */
 @Composable
 fun OrbitIndicator(
     spinning: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
-    ringColor: Color = OrbitTheme.colors.line,
+    ringColor: Color = OrbitTheme.colors.muted,
     dotColor: Color = OrbitTheme.colors.accent
 ) {
     val degrees by rememberOrbitAngle(spinning, rememberReducedMotion())
+    val orbit by animateFloatAsState(if (spinning) 1f else 0f, OrbitTheme.motion.enter(), label = "orbit")
     Canvas(modifier.size(size)) {
-        val s = this.size.minDimension
-        drawOrbit(ringColor, dotColor, degrees, ringWidth = s * 0.09f, dotRadius = s * 0.14f)
+        if (orbit < 1f) drawOrbitMark(ringColor.faded(1f - orbit), dotColor.faded(1f - orbit))
+        if (orbit > 0f) drawThinkingOrbit(ringColor.faded(orbit), dotColor.faded(orbit), degrees)
     }
 }
+
+private fun Color.faded(by: Float) = copy(alpha = alpha * by)
 
 /**
  * The sun button: Orbit's one filled accent circle. Send, voice chat and the dictation check use it. With
@@ -138,6 +123,7 @@ fun SunButton(
             .size(size)
             .clip(CircleShape)
             .background(fill)
+            .then(if (enabled) Modifier.accentEdge(colors, CircleShape) else Modifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -160,10 +146,8 @@ fun SunButton(
                 drawSendStop(tint, fraction)
                 if (fraction > 0f) {
                     val s = this.size.minDimension
-                    inset(s * 0.10f) {
-                        drawOrbit(tint.copy(alpha = 0.35f * fraction), tint.copy(alpha = fraction),
-                            degrees, ringWidth = s * 0.035f, dotRadius = s * 0.05f)
-                    }
+                    drawThinOrbitMark(tint.copy(alpha = 0.35f * fraction), tint.copy(alpha = fraction), degrees,
+                        radius = s * 0.35f, ringWidth = s * 0.035f, dotRadius = s * 0.05f)
                 }
             }
         } else {

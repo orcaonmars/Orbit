@@ -86,7 +86,7 @@ class CompanionStatusUxBoundaryTest {
             CompanionStatusText.approvalLine("\r\nrevoked\t", waiting = false)
         )
         assertEquals(
-            "Status on your PC is unavailable. Tap Check connection.",
+            "Status on your PC is unavailable. Tap Check pairing.",
             CompanionStatusText.approvalLine("\t\n", waiting = true)
         )
         assertEquals("Status unavailable", CompanionStatusText.taskLine("\t \n", 5))
@@ -150,7 +150,7 @@ class CompanionStatusUxBoundaryTest {
         val empty = snapshot(service = "", version = "", status = "", workEnabled = false, pairedDevices = 0, roots = 0)
         val lines = CompanionStatusText.technicalLines(unicodeSession, empty)
         assertEquals(8, lines.size)
-        assertEquals("Service:  v ()", lines[0])
+        assertEquals("Server:  v ()", lines[0])
         assertEquals("Shared folders: 0, PC work: off, Paired phones: 0", lines[1])
         assertEquals("Approval required: true", lines[2])
         assertEquals("Offers: pairing, encryption, approvals, folder allowlist", lines[3])

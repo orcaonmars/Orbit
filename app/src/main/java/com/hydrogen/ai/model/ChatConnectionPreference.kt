@@ -33,12 +33,17 @@ data class ChatConnectionPreference(
 
     companion object {
         fun capture(config: RelayConfig): ChatConnectionPreference? {
-            if (!config.isConfigured || config.route == ProviderRoute.LOCAL_OFFLINE) return null
+            if (!config.isConfigured) return null
+            // Pin an offline conversation to its local identifier, not a later global cloud default.
+            if (config.route == ProviderRoute.LOCAL_OFFLINE) return ChatConnectionPreference(
+                config.route, "", config.modelId, config.reasoningMode
+            )
             val model = config.modelId.trim()
             val url = config.effectiveBaseUrl.trimEnd('/')
             if (model.isEmpty() || model.length > 300 || url.length > 500) return null
             if (model.any { it.isISOControl() }) return null
             val uri = runCatching { URI(url) }.getOrNull() ?: return null
+            if (config.route == ProviderRoute.PC_MODEL) return ChatConnectionPreference(config.route, url, model, config.reasoningMode)
             if (uri.host.isNullOrBlank() || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
             val secure = uri.scheme.equals("https", ignoreCase = true)
             val local = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && LocalServerPresets.isPrivateServer(url)

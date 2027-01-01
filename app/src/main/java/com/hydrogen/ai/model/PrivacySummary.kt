@@ -17,17 +17,25 @@ data class PrivacyFacts(
     /** Whether Personal has saved details to disclose, not this chat’s sharing choice. */
     val hasPersonalProfile: Boolean = false,
     /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
-    val desktopPaired: Boolean = false
+    val desktopPaired: Boolean = false,
+    val toolServers: Int = 0,
+    /** Chosen chats are kept the same on the paired PC. */
+    val chatSync: Boolean = false,
+    /** A folder for online backups is set up. */
+    val onlineBackup: Boolean = false,
+    /** At least one scheduled prompt is on. */
+    val scheduledPrompts: Boolean = false,
+    val onDeviceModelChosen: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
 
 /** Where chat messages end up, from most private to least. */
-enum class MessageDestination { NOWHERE, THIS_DEVICE, EMULATOR_HOST, LOCAL_NETWORK, INTERNET }
+enum class MessageDestination { NOWHERE, THIS_DEVICE, PAIRED_PC, EMULATOR_HOST, LOCAL_NETWORK, INTERNET }
 
 /**
  * Plain-language text for the Privacy & data page. Pure Kotlin so every sentence is unit-tested: the page must
- * never claim "stays on this device" unless the endpoint really is this device.
+ * never say messages stay on the phone: a loopback address can be a USB port forward to the PC.
  */
 object PrivacySummary {
 
@@ -42,10 +50,11 @@ object PrivacySummary {
 
     fun destinationOf(route: ProviderRoute, endpointUrl: String): MessageDestination {
         if (route == ProviderRoute.LOCAL_OFFLINE) return MessageDestination.NOWHERE
+        if (route == ProviderRoute.PC_MODEL) return if (PcServer.ofUrl(endpointUrl) == null) MessageDestination.NOWHERE else MessageDestination.PAIRED_PC
         val host = hostOf(endpointUrl) ?: return MessageDestination.NOWHERE
         return when {
             isLoopback(host) -> MessageDestination.THIS_DEVICE
-            host == "10.0.2.2" -> MessageDestination.EMULATOR_HOST
+            host == LocalServerPresets.EMULATOR_HOST && LocalServerPresets.isLocalHost(host) -> MessageDestination.EMULATOR_HOST
             isPrivateNetwork(host) -> MessageDestination.LOCAL_NETWORK
             else -> MessageDestination.INTERNET
         }
@@ -56,9 +65,12 @@ object PrivacySummary {
         return listOf(
             PrivacySection(text(DEST_TITLE), messageLines(facts, text)),
             PrivacySection(text(STORE_TITLE), storedLines(facts, text)),
-            PrivacySection(text(PC_TITLE), pcLines(facts.companionPaired, facts.desktopPaired, text)),
-            PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_DRAFT))),
-            PrivacySection(text(TRACKING_TITLE), listOf(text(NO_TRACKING), text(NO_BACKUP)))
+            PrivacySection(text(PC_TITLE), pcLines(facts, text)),
+            PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_LIVE), text(MIC_DRAFT))),
+            PrivacySection(text(TRACKING_TITLE), listOfNotNull(
+                text(NO_TRACKING), text(UPDATES), text(MODEL_BROWSER), text(NO_BACKUP),
+                if (facts.onlineBackup) text(ONLINE_BACKUP) else null
+            ))
         )
     }
 
@@ -69,11 +81,13 @@ object PrivacySummary {
         }
 
     private fun messageLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
+        if (facts.route == ProviderRoute.LOCAL_OFFLINE && facts.onDeviceModelChosen) return listOf(text(ON_DEVICE_CHAT))
         val host = hostOf(facts.endpointUrl)
         val destination = destinationOf(facts.route, facts.endpointUrl)
         val first = when (destination) {
             MessageDestination.NOWHERE -> text(if (facts.route == ProviderRoute.LOCAL_OFFLINE) NO_DEVICE else NO_PROVIDER)
             MessageDestination.THIS_DEVICE -> text(DEST_PHONE, host.orEmpty())
+            MessageDestination.PAIRED_PC -> text(DEST_PC)
             MessageDestination.EMULATOR_HOST -> text(DEST_EMULATOR)
             MessageDestination.LOCAL_NETWORK -> {
                 val warning = when {
@@ -95,7 +109,8 @@ object PrivacySummary {
             facts.memoryCount == 1 -> text(MEMORY_SINGLE)
             else -> text(MEMORY_MANY, facts.memoryCount)
         }
-        return listOfNotNull(first, text(CURRENT_ONLY), memory, if (facts.hasPersonalProfile) text(PROFILE_SENT) else null)
+        return listOfNotNull(first, text(CURRENT_ONLY), memory, if (facts.hasPersonalProfile) text(PROFILE_SENT) else null,
+            if (facts.toolServers > 0) text(TOOLS_SENT) else null, if (facts.scheduledPrompts) text(SCHEDULED) else null)
     }
 
     private fun storedLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
@@ -117,14 +132,14 @@ object PrivacySummary {
                 else -> text(MANY_PROMPTS, facts.savedPromptCount)
             },
             if (facts.hasPersonalProfile) text(PROFILE_LOCAL) else null,
-            text(DRAFTS), text(KEYS)
+            text(DRAFTS), text(KEYS), if (facts.toolServers > 0) text(TOOLS_KEPT) else null
         )
     }
 
-    private fun pcLines(companionPaired: Boolean, desktopPaired: Boolean, text: PrivacyCardText): List<String> {
-        if (!companionPaired && !desktopPaired) return listOf(text(PC_NONE))
-        return listOfNotNull(if (desktopPaired) text(PC_DESKTOP) else null,
-            if (companionPaired) text(PC_FILE) else null, text(PC_APPROVE))
+    private fun pcLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
+        if (!facts.companionPaired && !facts.desktopPaired) return listOf(text(PC_NONE))
+        return listOfNotNull(if (facts.desktopPaired) text(if (facts.chatSync) PC_SYNC else PC_DESKTOP) else null,
+            if (facts.companionPaired) text(PC_FILE) else null, text(PC_APPROVE))
     }
 
     private fun isLoopback(host: String): Boolean =
@@ -140,6 +155,8 @@ object PrivacySummary {
         return octets[0] == 10 ||
             (octets[0] == 192 && octets[1] == 168) ||
             (octets[0] == 172 && octets[1] in 16..31) ||
-            (octets[0] == 169 && octets[1] == 254)
+            (octets[0] == 169 && octets[1] == 254) ||
+            // Orbit also accepts plain http here (some routers and private networks between your devices use it).
+            (octets[0] == 100 && octets[1] in 64..127)
     }
 }

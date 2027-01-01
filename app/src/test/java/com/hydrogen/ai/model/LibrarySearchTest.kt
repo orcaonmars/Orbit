@@ -41,6 +41,20 @@ class LibrarySearchTest {
         assertTrue(results.currentChats(listOf(first.copy(temporary = true))).isEmpty())
     }
 
+    @Test fun anEarlierVersionIsFoundOnlyWhenNothingShownMatches() {
+        val question = msg("Name a tree").copy(id = "q")
+        val old = msg("A redwood", MessageRole.ASSISTANT).copy(id = "old")
+        val shown = MessageVersions.addVersion(listOf(question, old), 1, msg("An oak", MessageRole.ASSISTANT).copy(id = "new"))
+        val chat = chat("Log", *shown.toTypedArray())
+
+        val hit = ConversationListTools.searchLibrary(listOf(chat), emptyList(), "redwood")
+        assertEquals(listOf(chat), hit.chats)
+        assertEquals("A redwood", hit.previews.getValue(chat.id).snippet)
+        assertEquals(1, hit.previews.getValue(chat.id).matchingMessages)
+        assertEquals("An oak", ConversationListTools.preview(chat, "a")?.snippet)
+        assertTrue(ConversationListTools.searchLibrary(listOf(chat), emptyList(), "birch").chats.isEmpty())
+    }
+
     @Test fun attachmentAndMarkdownResultsAlsoOpenInsideTheChat() {
         val message = msg("See the **field** notes").copy(attachments = listOf(attachment))
         val chat = chat("Log", message, msg("Last entry"))

@@ -55,7 +55,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         onSurface = p.text,
         surfaceVariant = p.surface2,
         onSurfaceVariant = p.muted,
-        // Elevated surfaces get a warm neutral lift, never an accent tint.
+        // Elevated surfaces get a neutral lift, never an accent tint.
         surfaceTint = p.line,
         inverseSurface = p.text,
         inverseOnSurface = p.bg,
@@ -63,7 +63,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         onError = p.bg,
         errorContainer = lerp(p.bg, p.negative, 0.18f),
         onErrorContainer = p.text,
-        outline = lerp(p.line, p.muted, 0.63f),
+        outline = p.fieldLine,
         outlineVariant = p.line,
         // Material applies its own alpha to the scrim.
         scrim = p.scrim.copy(alpha = 1f),
@@ -99,39 +99,35 @@ private fun Typography.withFamily(family: FontFamily): Typography = copy(
 private val base = Typography().withFamily(OrbitFonts.Sans)
 
 /**
- * Bundled Geist for controls and reply text, Instrument Serif for greetings, empty states and large titles.
+ * Bundled Schibsted Grotesk throughout. Greetings, empty states and page titles are at weight 600.
  * Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
- * (15/21), and the meta style labelSmall (12/16). Code uses [OrbitFonts.Mono] at 13.5/20.
+ * (15/21), labels are labelMedium (13/18) and captions bodySmall (12/16). labelLarge and
+ * labelSmall are not for screens: only stock Material components read them. Code uses [OrbitFonts.Mono] at 13.5/20.
  */
 internal val OrbitTypography = base.copy(
-    // Instrument Serif ships at regular weight. Keep labels and actions in Geist.
-    displayLarge = base.displayLarge.copy(fontFamily = OrbitFonts.Serif),
-    displayMedium = base.displayMedium.copy(fontFamily = OrbitFonts.Serif),
-    headlineLarge = base.headlineLarge.copy(fontFamily = OrbitFonts.Serif),
+    displayLarge = base.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+    displayMedium = base.displayMedium.copy(fontWeight = FontWeight.SemiBold),
+    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
     displaySmall = base.displaySmall.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 34.sp,
         lineHeight = 40.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineSmall = base.headlineSmall.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = base.headlineMedium.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.28).sp
     ),
     titleLarge = base.titleLarge.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp
@@ -140,9 +136,9 @@ internal val OrbitTypography = base.copy(
     titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
     bodyLarge = base.bodyLarge.copy(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
     bodyMedium = base.bodyMedium.copy(fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    bodySmall = base.bodySmall.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    bodySmall = base.bodySmall.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
 )
 
@@ -150,6 +146,9 @@ internal val OrbitTypography = base.copy(
 internal val OrbitCodeStyle = OrbitTypography.bodyMedium.copy(
     fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp
 )
+
+/** For a technical report that is read once. */
+internal val OrbitCodeSmall = OrbitCodeStyle.copy(fontSize = 12.sp, lineHeight = 18.sp)
 
 /** Current appearance plus a way to change it, for the Appearance sheet. Null in previews and tests. */
 @Immutable

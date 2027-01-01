@@ -55,7 +55,7 @@ internal fun ScreenshotSaveButton(result: ScreenshotResults) {
             val resolver = context.contentResolver
             val verified = try {
                 withContext(Dispatchers.IO) {
-                    val file = ChatBackupFile.Ready(listOf(result.exportText().toByteArray(Charsets.UTF_8)))
+                    val file = ChatBackupFile.Ready(result.exportText().toByteArray(Charsets.UTF_8))
                     file.writeVerified(
                         output = { ensureActive(); resolver.openOutputStream(uri, "wt") },
                         readBack = { resolver.openInputStream(uri) }

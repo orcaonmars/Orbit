@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.hydrogen.ai.MainActivity
 import com.hydrogen.ai.R
+import com.hydrogen.ai.inOpenProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +25,8 @@ import kotlinx.coroutines.launch
 class DesktopAlertService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var active: Job? = null
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.inOpenProfile())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,7 +77,7 @@ class DesktopAlertService : Service() {
                     readDesktopAlertSnapshots(vault, ::allowed, emit)
                 },
                 status = { watch.value = it },
-                changes = { pairing, updates -> allowed(); alerts.apply(pairing, updates) }
+                changes = { pairing, updates -> allowed(); alerts.apply(pairing, updates.without(onScreen)) }
             )
             if (result == DesktopAlertStatus.PAIR_CHANGED || result == DesktopAlertStatus.NO_PERMISSION ||
                 result == DesktopAlertStatus.NOT_AVAILABLE) alerts.forgetAll()
@@ -104,7 +107,7 @@ class DesktopAlertService : Service() {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open = PendingIntent.getActivity(this, DESKTOP_WATCH_ID, launch, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, DESKTOP_WATCH_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_reply)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
             .setContentTitle(getString(R.string.ui_watching_your_desktop_tasks))
             .setContentText(getString(R.string.ui_orbit_checks_your_paired_pc_for_up_to_an))
             .setContentIntent(open)
@@ -119,6 +122,9 @@ class DesktopAlertService : Service() {
         const val STOP = "com.hydrogen.ai.action.STOP_WATCHING_DESKTOP_TASKS"
         private val watch = MutableStateFlow(DesktopAlertStatus.IDLE)
         val status = watch.asStateFlow()
+
+        /** What the open PC screen shows right now. Nothing while Orbit is in the background. */
+        @Volatile var onScreen: (DesktopTaskKey) -> Boolean = { false }
 
         fun start(context: Context) {
             if (watch.value.active) return
@@ -153,7 +159,10 @@ class DesktopAlertService : Service() {
             } else {
                 context.stopService(service)
             }
-            if (clearNotices) DesktopAlertNotifications(context).forgetAll()
+            if (clearNotices) {
+                DesktopFollowService.stop(context)
+                DesktopAlertNotifications(context).forgetAll()
+            }
         }
     }
 }

@@ -97,10 +97,10 @@ object GroundingSources {
         return result
     }
 
-    fun toMarkdownFooter(sources: List<WebSource>): String {
+    fun toMarkdownFooter(sources: List<WebSource>, heading: String = "Sources"): String {
         if (sources.isEmpty()) return ""
         return buildString {
-            append("\n\n**Sources**\n")
+            append("\n\n**").append(heading).append("**\n")
             sources.forEachIndexed { index, source ->
                 if (index > 0) append('\n')
                 val displayTitle = source.title.ifBlank { source.domain }

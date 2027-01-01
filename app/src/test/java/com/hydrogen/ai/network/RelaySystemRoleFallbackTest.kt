@@ -7,7 +7,10 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
 import java.util.Collections
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
@@ -37,9 +40,9 @@ class RelaySystemRoleFallbackTest {
         server?.stop(0)
     }
 
-    private fun reply(ex: HttpExchange, status: Int, json: String) {
+    private fun reply(ex: HttpExchange, status: Int, json: String, type: String = "application/json") {
         val bytes = json.toByteArray(Charsets.UTF_8)
-        ex.responseHeaders.add("Content-Type", "application/json")
+        ex.responseHeaders.add("Content-Type", type)
         ex.sendResponseHeaders(status, bytes.size.toLong())
         ex.responseBody.use { it.write(bytes) }
     }
@@ -146,16 +149,77 @@ class RelaySystemRoleFallbackTest {
 
     @Test
     fun recognisesTemplateRefusals() {
-        assertTrue(HttpGeminiHydrogenRelayBackend.rejectsSystemRole(400, TEMPLATE_REFUSAL))
-        assertTrue(
-            HttpGeminiHydrogenRelayBackend.rejectsSystemRole(
-                500, """{"error":"Conversation roles must alternate user/assistant/user/assistant/..."}"""
-            )
-        )
-        assertFalse(HttpGeminiHydrogenRelayBackend.rejectsSystemRole(400, """{"error":"Context length exceeded"}"""))
-        assertFalse(HttpGeminiHydrogenRelayBackend.rejectsSystemRole(200, TEMPLATE_REFUSAL))
-        assertFalse(HttpGeminiHydrogenRelayBackend.rejectsSystemRole(null, TEMPLATE_REFUSAL))
-        assertFalse(HttpGeminiHydrogenRelayBackend.rejectsSystemRole(503, """{"error":"system overloaded"}"""))
+        fun rejects(status: Int?, body: String, own: Boolean) =
+            HttpGeminiHydrogenRelayBackend.rejectsSystemRole(status, body, own)
+        val alternation = """{"error":"Conversation roles must alternate user/assistant/user/assistant/..."}"""
+        for (own in listOf(true, false)) {
+            for (refusal in listOf(TEMPLATE_REFUSAL, alternation, """{"error":"This model does not support a system prompt"}""")) {
+                assertTrue(refusal, rejects(400, refusal, own))
+                for (status in listOf(null, 200, 408, 499)) assertFalse("$status", rejects(status, refusal, own))
+            }
+            assertFalse(rejects(400, """{"error":"Context length exceeded"}""", own))
+            assertFalse(rejects(503, """{"error":"system overloaded"}""", own))
+            assertFalse(rejects(500, VAGUE, own))
+            // Only the user's own server may report a template error as its own failure.
+            for (status in listOf(500, 502)) for (refusal in listOf(TEMPLATE_REFUSAL, alternation)) {
+                assertEquals("$status $refusal", own, rejects(status, refusal, own))
+            }
+        }
+    }
+
+    /** A hosted service's address, answered by the local server: nothing leaves this PC. */
+    private fun postsTo(hosted: Boolean, status: Int, body: String, stream: Boolean = false, again: Boolean = false): Int {
+        requests.clear()
+        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        s.executor = Executors.newSingleThreadExecutor()
+        s.createContext("/v1/chat/completions") { ex ->
+            val messages = Json.parseToJsonElement(ex.requestBody.readBytes().toString(Charsets.UTF_8))
+                .jsonObject["messages"]!!.jsonArray.map { it.jsonObject }
+            requests += messages
+            if ("system" !in roles(messages)) reply(ex, 200, okReply)
+            else reply(ex, status, body, if (stream) "text/event-stream" else "application/json")
+        }
+        s.start()
+        try {
+            val local = "http://127.0.0.1:${s.address.port}"
+            val backend = HttpGeminiHydrogenRelayBackend(openChatConnection = { url ->
+                URL(local + url.path).openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            })
+            val base = if (hosted) "https://api.example.com" else local
+            repeat(if (again) 2 else 1) {
+                runBlocking {
+                    backend.sendChat(request("some-model").copy(stream = stream),
+                        RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, base, "some-model", streamingEnabled = stream), "test-key") { }
+                }
+            }
+            return requests.size
+        } finally {
+            s.stop(0)
+        }
+    }
+
+    @Test
+    fun aHostedChatIsSentAgainOnlyAfterAClearRefusal() {
+        for (body in listOf(VAGUE, TEMPLATE_REFUSAL)) {
+            for (status in listOf(500, 502, 408)) assertEquals("$status $body", 1, postsTo(hosted = true, status, body))
+        }
+        assertEquals(2, postsTo(hosted = true, 400, TEMPLATE_REFUSAL))
+    }
+
+    @Test
+    fun anOwnServerMayReportATemplateErrorAs500() {
+        assertEquals(2, postsTo(hosted = false, 500, TEMPLATE_REFUSAL))
+        assertEquals(1, postsTo(hosted = false, 500, VAGUE))
+    }
+
+    @Test
+    fun anErrorInsideAStartedReplyIsNotSentAgainButTryAgainWorks() {
+        val event = "data: {\"error\":{\"type\":\"invalid_request_error\",\"message\":\"System role not supported\"}}\n\n"
+        for (hosted in listOf(true, false)) {
+            assertEquals("hosted=$hosted", 1, postsTo(hosted, 200, event, stream = true))
+            assertEquals("One send each time the person asks", 2, postsTo(hosted, 200, event, stream = true, again = true))
+            assertEquals("The second leaves the system message out", listOf("user", "assistant", "user"), roles(requests.last()))
+        }
     }
 
     @Test
@@ -174,5 +238,6 @@ class RelaySystemRoleFallbackTest {
     private companion object {
         const val TEMPLATE_REFUSAL =
             """{"error":"Error rendering prompt with jinja template: System role not supported"}"""
+        const val VAGUE = """{"error":{"message":"The system failed while processing your prompt."}}"""
     }
 }

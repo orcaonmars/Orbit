@@ -227,7 +227,7 @@ class RenderExportContractTest {
     @Test
     fun exportMarksInProgressReplyUntilCompletedAndDropsEmptyDispatched() {
         val question = msg("1", MessageRole.USER, "Outline please")
-        val marker = "_(response still in progress)_"
+        val marker = "_(reply still in progress)_"
         fun snapshot(reply: ChatMessage) = ConversationMarkdownExporter.export(conv("c3", "Outline", 2L, listOf(question, reply)))
 
         val dispatched = snapshot(msg("2", MessageRole.ASSISTANT, "", MessageStatus.DISPATCHED))

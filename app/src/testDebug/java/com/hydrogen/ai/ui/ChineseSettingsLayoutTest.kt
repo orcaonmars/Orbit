@@ -2,7 +2,6 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,7 +12,20 @@ import com.hydrogen.ai.companion.CompanionCapabilities
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.R
+import com.hydrogen.ai.network.PreflightValidator
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatsLoadProblem
+import com.hydrogen.ai.data.LocalAttachmentStorage
+import com.hydrogen.ai.model.DocxTextExtractor
+import com.hydrogen.ai.model.FileAttachPolicy
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.runBlocking
 import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.model.ProviderReadiness
@@ -29,6 +41,7 @@ import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.model.ScreenshotPreset
 import com.hydrogen.ai.ui.voice.localizedRecordingLabel
 import com.hydrogen.ai.model.VoiceConversation
+import com.hydrogen.ai.network.PhotoBatchReader
 import com.hydrogen.ai.network.RelayCarry
 import com.hydrogen.ai.network.RelayErrorClassifier
 import com.hydrogen.ai.network.RetryAfterPolicy
@@ -37,8 +50,16 @@ import com.hydrogen.ai.ui.voice.VoiceChatScreen
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.RequestStep
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.NetworkErrorClassifier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +72,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
 class ChineseSettingsLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     @Test fun phoneLocaleSelectsChineseAndSearchRemainsUsableAtDoubleTextSize() {
         var opened = 0
@@ -75,9 +96,9 @@ class ChineseSettingsLayoutTest {
         compose.onNodeWithText("粘贴分享码").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, opened); assertEquals(1, imported); assertEquals(1, pasted) }
     }
-    @Test fun morningGreetingKeepsTheNameAtDoubleTextSize() {
-        compose.atLargeType { EmptyChatGreeting(8, "Demo", null, 100.dp) }
-        compose.onNodeWithText("早上好，Demo", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+    @Test fun aLongModelNameFitsAtDoubleTextSize() {
+        compose.atLargeType { EmptyChatTitle("Harbour Atlas 4.5 Large", "临时对话", 36.dp) }
+        compose.onNodeWithText("Harbour Atlas 4.5 Large", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
     }
 
     @Test fun voiceStatusAndScreenReaderActionRespectThePhoneLanguage() {
@@ -120,6 +141,124 @@ class ChineseSettingsLayoutTest {
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
     }
 
+    @Test fun aReplyThatWasCutOffIsExplainedInChineseAlsoInOlderChats() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        for (word in listOf("reply", "answer")) assertEquals(
+            "DeepSeek的回复在完成前中断了。已收到的部分保留在上方。点按“重试”可获取完整回复。",
+            copy.message("The reply from DeepSeek was cut off before it finished. What arrived is kept above. Tap Try again for a full $word."))
+        assertEquals("DeepSeek的回复在给出答案前就结束了。请点按“重试”。",
+            copy.message("The reply from DeepSeek ended before an answer was ready. Tap Try again."))
+    }
+
+    @Test fun noticesAboutWhatIsSentAreInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        fun photos(from: Int, count: Int, bytes: Long = 64) = (from until from + count).map {
+            AttachmentManifestItem("photo-$it", "photo-$it.png", "image/png", bytes, "content://test/$it")
+        }
+        fun asked(id: String, photos: List<AttachmentManifestItem>, text: String = "?") =
+            ChatMessage(id, id, MessageRole.USER, text, 1L, attachments = photos)
+        fun said(config: RelayConfig, vararg messages: ChatMessage) = PreflightValidator.assess(messages.toList(), config).let {
+            it.warnings + listOfNotNull(it.blockingError?.userMessage)
+        }.map(copy::message)
+        val eight = RelayConfig(maxImagesPerRequest = 8)
+        assertEquals(listOf("这条消息有 40 张照片，一次请求放不下清晰的原图。Orbit 会先分 2 批读取，再回答。"), said(eight, asked("a", photos(1, 40))))
+        assertEquals(listOf("这条消息有 10 张照片，每次请求最多 8 张，因此其中 4 张会拼成带编号的网格图。").map { it.substringBefore("其中") },
+            said(eight, asked("a", photos(1, 10))).map { it.substringBefore("其中") })
+        assertEquals("本次请求未包含 1 张较早的照片，每次最多 8 张。照片仍保存在本机。",
+            said(eight, asked("a", photos(1, 1)), asked("b", photos(2, 8))).first())
+        assertEquals("无法发送“photo-1.png”：图片格式不受支持，或大小超过 1 MB。文件仍保存在本机。",
+            said(eight.copy(maxImageBytes = 1024 * 1024), asked("a", photos(1, 1, 5_000_000))).last())
+        val small = eight.copy(maxContextTokensBudget = 4_096)
+        val long = said(small, asked("a", emptyList(), "word ".repeat(9_000)))
+        assertTrue(long.last(), long.last().startsWith("这次请求太长，模型无法一次读完（约 "))
+        val old = said(small, asked("a", emptyList(), "word ".repeat(3_000)), asked("b", emptyList()))
+        assertEquals(listOf("对话较长，最早的 1 条消息不会发给此模型，但仍保留在对话中。"), old)
+        assertEquals("对话较长，最早的 12 条消息不会发给此模型，但仍保留在对话中。",
+            copy.message("Long chat: the oldest 12 messages aren't sent to this model. They stay in the chat."))
+        assertEquals("这条消息有 90 张照片。其中 3 张即使拼图也放不下，不会发送；照片仍保存在本机。",
+            copy.message("This message has 90 photos. 3 of them won't fit even in grids and will not be sent; they stay saved on this phone."))
+    }
+
+    @Test fun importErrorsAreInChineseAndKeepTheFileName() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val storage = LocalAttachmentStorage(File(app.filesDir, "import-errors"), maxPersistBytes = 2L * 1024 * 1024)
+        suspend fun reason(mime: String = "image/png", size: Long = 0, open: () -> InputStream?) =
+            (storage.importFromStream("tour.x", mime, size, open) as AttachmentImportResult.Failure).reason
+        val named = listOf(
+            reason("text/plain") { null }, reason(size = 9L * 1024 * 1024) { null }, reason { null },
+            reason { throw IOException("offline") }, reason { ByteArrayInputStream(ByteArray(0)) },
+            "Cannot open 'tour.x'.", "'tour.x' looks like a binary file, not text.", "'tour.x' has no pages.", "Could not read the file: tour.x",
+            "'tour.x' is password-protected and cannot be opened.", "'tour.x' is not a readable PDF.",
+            "'tour.x' is too big. Attach a Word file under 24 MB.", "'tour.x' is too big. Add a Word file under 24 MB.",
+            "'tour.x' has no text Orbit can read, so it can't go in a project. A scanned PDF can still be attached to a message.",
+            "Projects keep text, code, PDF and Word files. 'tour.x' is not one of those."
+        ) + listOf("tour.doc", "tour.docx", "tour.pdf", "tour.x").map(FileAttachPolicy::unsupportedMessage) +
+            listOf(DocxTextExtractor.REASON_ENCRYPTED, DocxTextExtractor.REASON_NO_TEXT, DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.REASON_ERROR)
+                .map { FileAttachPolicy.wordFailureMessage("tour.x", it) }
+        for (english in named) {
+            val shown = copy.message(english)
+            assertTrue("$english -> $shown", shown.contains("tour.") && shown.any { it in '\u4e00'..'\u9fff' })
+        }
+        for (english in listOf(
+            "Couldn’t open this photo. Choose it again or check file access.", "Couldn't make room for attachments on this phone.",
+            "This file is too large to attach, or it can't be read.", "That screenshot changed or is no longer available. Choose it again.",
+            "Orbit was not given access to that file."
+        )) assertNotEquals(english, copy.message(english))
+        assertEquals("有 4 张照片未能添加：a.png, b, c.png, d.png…。请检查文件访问权限和可用存储空间。",
+            copy.message("Couldn’t add 4 photos: a.png, b, c.png, d.png…. Check file access and available storage."))
+        assertEquals("有 2 张照片未能添加。请检查文件访问权限和可用存储空间。",
+            copy.message("Couldn’t add 2 photos. Check file access and available storage."))
+    }
+
+    @Test fun photoReadingFailuresSayWhatMayBeCountedInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val count = PhotoBatchReader.MAY_STILL_COUNT
+        val part = "This happened while Orbit was reading photos 21 to 40 of 60."
+        assertEquals("服务商没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
+            copy.message("The service sent back no notes for photos 21 to 40. $count $part"))
+        val offline = copy.message("This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved.")
+        assertEquals(offline + "问题发生在 Orbit 读取全部 40 张照片时。", copy.message(
+            "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved." +
+                " This happened while Orbit was reading all 40 photos."))
+        val opaque = "Vendor text stays exact. $count $part"
+        assertEquals(opaque, copy.message(opaque))
+    }
+
+    @Test fun aConnectionLostAfterSendingIsExplainedInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val counts = "服务商仍可能计算这次用量。"
+        val sent = "你的消息已发出，但没有收到回复。"
+        fun lost(step: RequestStep, hosted: Boolean) = NetworkErrorClassifier.afterSending(
+            NetworkErrorClassifier.classify(java.net.SocketException("Connection reset"), "https://api.example.com", null, forChat = true)
+                .copy(lastStep = step), hosted).userMessage
+        val saved = app.getString(R.string.ui_your_message_is_saved)
+        for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to "回复已经开始，但在完成前中断了。")) {
+            assertEquals(text + saved, copy.message(lost(step, hosted = false)))
+            assertEquals(text + counts + saved, copy.message(lost(step, hosted = true)))
+        }
+        val read = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = lost(RequestStep.SENT, hosted = true) +
+            " ${PhotoBatchReader.MAY_STILL_COUNT} This happened while Orbit was reading photos 21 to 40 of 60.")
+        val photos = copy.message(NetworkErrorClassifier.countedOnce(ChatDispatchResult.Failure(read)).error.userMessage)
+        assertTrue(photos, photos.startsWith(sent))
+        assertEquals(photos, 1, Regex("服务商仍可能").findAll(photos).count())
+        // A busy error inside a reply that had begun, with and without a long wait asked for.
+        val busy = "Example is busy right now. Try again in a minute, or pick another model."
+        assertEquals(copy.message(busy) + counts, copy.message(busy + NetworkErrorClassifier.MAY_COUNT_IT))
+        val waited = copy.message("$busy${NetworkErrorClassifier.MAY_COUNT_IT} The server asked Orbit to wait about 45 seconds before trying again.")
+        assertTrue(waited, waited.startsWith(copy.message(busy) + counts) && !waited.contains("The server"))
+    }
+
+    @Test @Config(qualifiers = "en-rUS")
+    fun theEnglishPhotoStringsMatchWhatTheReaderWrites() {
+        val res = RuntimeEnvironment.getApplication().resources
+        assertEquals(PhotoBatchReader.MAY_STILL_COUNT, res.getString(R.string.photo_may_still_count))
+    }
+
     @Config(qualifiers = "zh-rTW-w320dp-h568dp-mdpi")
     @Test fun traditionalChineseUsesTheEnglishFallbackWithoutJoiningSentences() {
         val app = RuntimeEnvironment.getApplication()
@@ -131,7 +270,7 @@ class ChineseSettingsLayoutTest {
         val readiness = ProviderReadiness(configured = true, authenticated = VerificationState.FAIL,
             statusDetail = "Add your Anthropic-compatible API key to start chatting.")
         compose.atLargeType { ConnectionStatusRow(readiness, isCurrent = true) }
-        compose.onNodeWithText("连接出现问题", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("需要处理", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("添加兼容 Anthropic 的 API 密钥后即可开始对话。", useUnmergedTree = true)
             .assertIsDisplayed().assertTextFits()
     }
@@ -144,9 +283,12 @@ class ChineseSettingsLayoutTest {
         assertEquals(opaque, deskProblemCopy(app.resources, opaque))
         val copy = ProviderCopy(app, app.resources)
         assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。", copy.restoreResult("Restored 1 chat. 2 already on this phone."))
+        assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。已从备份添加 3 个副本。",
+            copy.restoreResult("Restored 1 chat. 2 already on this phone. Added 3 copies from the backup."))
+        assertEquals("已从备份添加 1 个副本。", copy.restoreResult("Added 1 copy from the backup."))
         assertEquals("文件过大，无法导入。", copy.restoreResult("The file is too large to import."))
-        assertEquals("已设为 Example:model。尚未测试连接。",
-            copy.message("Set to Example:model. The connection hasn't been tested yet."))
+        assertEquals("已设为 Example:model。尚未测试。",
+            copy.message("Set to Example:model. Not tested yet."))
         assertEquals("记忆中已有：Demo note", copy.message("Already in memory: Demo note"))
         assertEquals("PDF，共 6 页", app.resources.getQuantityString(R.plurals.locale_pdf_pages, 6, 6))
         assertEquals("无法打开笔记。", app.resources.getString(SavedPanel.MEMORY.statusResource(PanelProblem.UNREADABLE)))
@@ -174,7 +316,7 @@ class ChineseSettingsLayoutTest {
         val resources = RuntimeEnvironment.getApplication().resources
         assertEquals("Demo-A 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
             deleteModelText(resources, "Demo-A", inUse = true, replacement = null))
-        assertEquals("此操作将移除 3 个已保存的模型，以及此手机上为 Demo server 保存的 API 密钥。对话会保留，Orbit 将先切换到 Demo-B。",
+        assertEquals("这会移除 Demo server 的 3 个已保存模型和 API 密钥。对话会保留。Orbit 会先切换到 Demo-B。",
             deleteProviderText(resources, "Demo server", 3, inUse = true, replacement = "Demo-B"))
         assertEquals(listOf(
             "LIGHT" to "精简：发送最近 4 轮对话，以及更早内容的简要摘要",
@@ -189,7 +331,7 @@ class ChineseSettingsLayoutTest {
         fun classified(code: Int, body: String, wait: String? = null) =
             RelayErrorClassifier.classifyHttpError(code, body, retryAfterHeader = wait, serviceName = "Demo service")
         val auth = classified(401, """{"error":"opaque auth diagnostic"}""")
-        assertEquals("Demo service 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。", copy.message(auth.userMessage))
+        assertEquals("Demo service 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。", copy.message(auth.userMessage))
         assertEquals("opaque auth diagnostic", auth.technicalDetail)
         val rate = classified(429, """{"error":"Too many requests per minute"}""", "30")
         assertEquals("短时间内向 Demo service 发出的请求太多。请在 30 秒后重试。", copy.message(rate.userMessage))
@@ -197,12 +339,12 @@ class ChineseSettingsLayoutTest {
         assertEquals("Demo service 目前正在限制请求次数，但未确认你的额度是否已用完。请等一分钟后重试。",
             copy.message(unknown.userMessage))
         val region = classified(403, """{"error":"unsupported_country"}""")
-        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务。", copy.message(region.userMessage))
+        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务商。", copy.message(region.userMessage))
         val unavailable = RetryAfterPolicy.withWaitExplained(classified(503, "{}"), 130)
         assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Orbit 等待约 3 分钟后再重试。",
             copy.message(unavailable.userMessage))
         val billing = classified(402, """{"error":{"message":"Billing verification failed. Demo provider detail"}}""")
-        assertEquals("Demo service 无法验证此账号的账单或付款方式，因此请求在到达模型前就被拒绝了。额度并未用完，但验证通过前也无法使用免费额度。请在 Demo service 网站检查付款方式。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
+        assertEquals("Demo service 无法验证你的付款方式，因此没有产生用量。请在 Demo service 网站检查。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
             copy.message(billing.userMessage))
         val unrelated = "A provider diagnostic should not be translated even if it mentions Try again in 5 seconds."
         assertEquals(unrelated, copy.message(unrelated))
@@ -211,29 +353,48 @@ class ChineseSettingsLayoutTest {
     @Test fun AndroidFeedbackKeepsCountsPrivacyAndOpaqueNames() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
-        assertEquals("服务正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
+        assertEquals("服务商正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
         assertEquals("第 3 张，共 12 张，4 KB，仅保留在此设备", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = true))
         assertEquals("第 3 张，共 12 张，4 KB", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = false))
         assertEquals("已移至 Demo project。", copy.message("Moved to Demo project."))
         assertEquals("分享内容：文字已添加到草稿，正在将照片添加到草稿，已跳过 2 项不支持的内容。",
             copy.message("Shared: text added to your draft, adding photos to the draft, 2 unsupported item(s) skipped."))
+        assertEquals("分享内容：正在将照片添加到草稿，已略过 2 张重复的照片。",
+            copy.message("Shared: adding photos to the draft, 2 repeated photo(s) left out."))
         assertEquals("分享内容：正在将照片添加到草稿，已跳过超出 500 张上限的 3 张照片。",
             copy.message("Shared: adding photos to the draft, 3 photo(s) over the 500-photo limit skipped."))
-        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的连接、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
-            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
+        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的模型、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
+            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved models, prompts, assistants or cached files. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+    }
+
+    @Test fun connectionResultsAreInThePhoneLanguageAndKeepTheModelName() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("已找到服务器，列出 2 个模型。其中有“demo-model”。此处不检查密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Server found with 2 models; 'demo-model' is listed. The key isn't checked here. Send a message to test a reply."))
+        assertEquals("已在你的 Wi-Fi 上找到模型服务器，列出 1 个模型。其中没有“demo-model”，请从列表中选择一个模型。不会通过未加密的 Wi-Fi 发送密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Model server found on your Wi-Fi with 1 model; 'demo-model' isn't listed. No key is sent over plain Wi-Fi. Send a message to test a reply."))
+        assertEquals("已连接，服务商列出 0 个模型。首次对话成功后才能确认密钥有效。",
+            copy.message("Connected. The provider lists 0 models; model list is empty. Your key is confirmed by your first chat."))
+        assertEquals("Google AI Studio 已接受用于“demo-model”的密钥（HTTP 200）。请发送一条消息来测试回复。",
+            copy.message("Google AI Studio key accepted for 'demo-model' (HTTP 200). Send a message to test a reply."))
+        assertEquals("此检查只确认能否访问，不确认剩余额度。请发送一条简短的文字消息来测试回复。",
+            copy.message(com.hydrogen.ai.model.ConnectionResultNotes.QUOTA_CAVEAT))
+        val unknown = "Server found with 2 models; something new. Try it."
+        assertEquals(unknown, copy.message(unknown))
     }
 
     @Test fun actualRecoveryAndRetriedClassifierExplainWhatWasKept() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
         val auth = RelayErrorClassifier.classifyHttpError(401, "demo diagnostic", serviceName = "Demo")
-        assertEquals("Demo 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
+        assertEquals("Demo 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
             copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
         assertEquals("Unknown text. Orbit also tried your 1 backup key.",
             copy.message("Unknown text. Orbit also tried your 1 backup key."))
-        assertEquals("对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。",
+        assertEquals("Orbit 无法读取全部已保存的对话。旧的对话文件已保留，可以在设置中导出。",
             copy.message(ChatsLoadProblem(recoveryLimited = true).notice))
         assertEquals("有 2 个已保存的对话和 1 条消息无法读取，未予载入。副本保留在此手机上。",
             copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))

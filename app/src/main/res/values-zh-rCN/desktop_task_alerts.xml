@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_task_alert_review_needed">有一项电脑任务待审核</string>
-    <string name="desktop_task_alert_channel_description">已配对电脑上的任务提问、审核和完成提醒。</string>
+    <string name="desktop_task_alert_plan">有一份 Fleet 计划待审核</string>
+    <string name="desktop_task_alert_attention">有一项电脑任务需要你处理</string>
+    <string name="desktop_task_alert_run_ready">Fleet 运行已完成，请在电脑上查看结果</string>
+    <string name="desktop_follow_on_phone">在手机上跟进</string>
+    <string name="desktop_stop_following">停止跟进</string>
+    <string name="desktop_running_channel">正在运行的电脑任务</string>
+    <plurals name="desktop_turn_count">
+        <item quantity="other">%1$d 轮</item>
+    </plurals>
+    <string name="desktop_follow_unavailable">无法跟进此任务。请检查与电脑的连接。</string>
 </resources>

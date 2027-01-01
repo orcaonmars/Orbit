@@ -24,7 +24,6 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,7 +50,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class SettingsLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     @Test fun deleteTextSaysWhatHappensAndFollowsTheCopyRules() {
         val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
@@ -67,7 +66,7 @@ class SettingsLayoutTest {
         assertTrue(texts[1], texts[1].contains("switch to Qwen 2.5 first"))
         assertTrue(texts[2], texts[2].contains("Add another model first"))
         assertTrue(texts[3], texts[3].contains("its saved model and any API key saved for LM Studio, 10.0.2.2"))
-        assertTrue(texts[4], texts[4].contains("its 3 saved models") && texts[4].endsWith("switch to Gemini 2.5 Flash first."))
+        assertTrue(texts[4], texts[4].contains("the 3 saved models and API key for LM Studio, 10.0.2.2") && texts[4].endsWith("switch to Gemini 2.5 Flash first."))
         assertTrue(texts[5], texts[5].contains("Add a model from another provider first"))
         for (t in texts) {
             assertFalse(t, t.contains('—') || t.contains('–') || t.contains('!') || t.contains('·') || t.contains('&'))
@@ -185,7 +184,7 @@ class SettingsLayoutTest {
         var opened = 0
         compose.atLargeType {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l)) {
-                ModelRow(model, true, caption, { opened++ }, {}, {}, {})
+                ModelRow(model, true, caption, { opened++ }, {}, {}, {}, {})
             }
         }
         fits(model.label)
@@ -196,8 +195,29 @@ class SettingsLayoutTest {
         compose.runOnIdle { assertEquals(1, opened) }
     }
 
+    @Test fun aModelCanBeHiddenFromItsMenuAndHiddenOnesOpenAtLargeType() {
+        val model = SavedConnection(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://models.example.org", "quiet-model",
+            label = "Quiet model")
+        var hides = 0
+        var toggles = 0
+        compose.atLargeType {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l)) {
+                ModelRow(model, false, null, {}, {}, {}, {}, { hides++ })
+                ModelRow(model.copy(label = "Tucked away", hidden = true), false, "Office", {}, {}, {}, {}, {})
+                HiddenModelsRow(2, false) { toggles++ }
+            }
+        }
+        fits("Show 2 hidden models")
+        compose.onNodeWithText("Office, Hidden", substring = true).assertExists()
+        compose.onNodeWithText("Show 2 hidden models").performScrollTo().assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Options for Quiet model").performScrollTo().performClick()
+        compose.onNodeWithText("Hide from this list").performClick()
+        compose.runOnIdle { assertEquals(1, toggles); assertEquals(1, hides) }
+    }
+
     @Test fun modelPickerAnnouncesLoadingAndFailureThenRetriesOnce() {
-        val message = "Couldn’t load models. Check your connection and try again."
+        val message = "Couldn’t load models. Check your network and try again."
         val catalog = mutableStateOf(ModelListUiState(isLoading = true))
         var requests = 0
         compose.atLargeType {

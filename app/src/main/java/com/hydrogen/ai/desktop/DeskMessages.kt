@@ -15,7 +15,28 @@ internal data class DeskFolder(
 )
 internal data class DeskInfo(
     val name: String, val version: String, val folders: List<DeskFolder>,
-    val fleetReadPage: Boolean = false, val fileReview: Boolean = false
+    val fleetReadPage: Boolean = false, val fileReview: Boolean = false, val fleetLead: Boolean = false,
+    /** The PC can show and change which model does each task. */
+    val fleetLeadPicks: Boolean = false,
+    /** The PC takes a new Fleet goal from a phone. */
+    val fleetLeadStart: Boolean = false,
+    /** A new Fleet goal can come with a screenshot. */
+    val fleetLeadPicture: Boolean = false,
+    /** The PC takes an answer to a request from a running agent program. */
+    val fleetDecide: Boolean = false,
+    /** True while the PC lets this phone answer its settings agent. */
+    val settingsApprovals: Boolean = false,
+    /** The PC can show its work on GitHub pull requests. */
+    val pullRequests: Boolean = false,
+    /** The PC can sync chats. The owner still has to turn it on there. */
+    val chatSync: Boolean = false,
+    val fleetLeadProgramReview: Boolean = false,
+    /** The PC takes guidance for a lead run that is under way, and tries unfinished work again. */
+    val fleetLeadSteer: Boolean = false,
+    /** The PC can redo finished files that the owner's branch changed too. */
+    val fleetLeadUpdate: Boolean = false,
+    /** The PC can lend its models. The owner still has to turn it on there. */
+    val pcModels: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -164,7 +185,19 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
     return DeskInfo(
         desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders(),
         fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
-        fileReview = get("fileReview") == JsonPrimitive(true)
+        fileReview = get("fileReview") == JsonPrimitive(true),
+        chatSync = get("chatSync") == JsonPrimitive(true),
+        pcModels = get("pcModels") == JsonPrimitive(true),
+        fleetLead = get("fleetLead") == JsonPrimitive(true),
+        fleetLeadProgramReview = get("fleetLeadProgramReview") == JsonPrimitive(true),
+        fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true),
+        fleetLeadSteer = get("fleetLeadSteer") == JsonPrimitive(true),
+        fleetLeadUpdate = get("fleetLeadUpdate") == JsonPrimitive(true),
+        fleetLeadStart = get("fleetLeadStart") == JsonPrimitive(true),
+        fleetLeadPicture = get("fleetLeadStart") == JsonPrimitive(true) && get("fleetLeadPicture") == JsonPrimitive(true),
+        fleetDecide = get("fleetDecide") == JsonPrimitive(true),
+        settingsApprovals = get("settingsApprovals") == JsonPrimitive(true),
+        pullRequests = get("pullRequests") == JsonPrimitive(true)
     )
 }
 
@@ -179,7 +212,7 @@ internal fun JsonObject.summary() = DeskSummary(
 /** Optional view fields may be omitted or, from other encoders, sent as null. Both mean absent. */
 private fun JsonObject.present(key: String) = get(key)?.takeUnless { it is JsonNull }
 private fun JsonObject.optional(key: String) = present(key)?.jsonPrimitive?.asText()
-private fun JsonObject.step(): DeskStep {
+internal fun JsonObject.step(): DeskStep {
     val title = string("title")
     val command = optional("command")
     val diff = optional("diff")

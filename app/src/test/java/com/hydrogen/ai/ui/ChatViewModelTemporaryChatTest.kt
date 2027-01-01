@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryPersonalStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
@@ -155,7 +156,7 @@ class ChatViewModelTemporaryChatTest {
         assertTrue(state.activeConversation!!.messages.any { it.content == "Secret question" })
         assertTrue(state.savedConversations.none { it.temporary })
         assertTrue(s.store.everSaved.none { c -> c.temporary || c.messages.any { it.content == "Secret question" } })
-        assertEquals("No saved messages to back up yet.", s.vm.backupExport.begin { error("Nothing to save") })
+        assertEquals(BackupNotice.NOTHING_TO_SAVE, s.vm.backupExport.begin { error("Nothing to save") })
         assertFalse(s.vm.exportAllMarkdown().contains("Secret question"))
     }
 
@@ -193,7 +194,7 @@ class ChatViewModelTemporaryChatTest {
         assertTrue(ChatExport.chat(chat).isEmpty)
         assertFalse(s.vm.exportAllMarkdown().contains("Profile marker"))
         assertTrue(s.store.everSaved.none { it.temporary })
-        assertEquals("No saved messages to back up yet.", s.vm.backupExport.begin { error("No export") })
+        assertEquals(BackupNotice.NOTHING_TO_SAVE, s.vm.backupExport.begin { error("No export") })
 
         s.vm.leaveTemporaryChat()
         assertEquals(saved, s.vm.uiState.value.activeConversationId)

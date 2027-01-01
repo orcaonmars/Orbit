@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -7,7 +8,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.ConversationMarkdownExporter
+import com.hydrogen.ai.model.ShareWords
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import java.io.File
 import java.io.OutputStream
@@ -40,11 +41,11 @@ internal class ChatExport private constructor(val fileName: String, private val 
     val isEmpty: Boolean get() = selection.isEmpty()
 
     /** Do not open a destination after deletion, an edit, a move, or a backup restore replaced the selection. */
-    fun save(current: List<Conversation>, open: () -> OutputStream?): Boolean {
+    fun save(current: List<Conversation>, words: ShareWords = ShareWords(), open: () -> OutputStream?): Boolean {
         val byId = current.associateBy { it.id }
         if (isEmpty || selection.any { byId[it.id] != it }) return false
         val output = open() ?: return false
-        output.bufferedWriter(Charsets.UTF_8).use { ConversationMarkdownExporter.writeAll(selection, it) }
+        output.bufferedWriter(Charsets.UTF_8).use { ConversationMarkdownExporter.writeAll(selection, it, words) }
         return true
     }
 
@@ -84,22 +85,24 @@ internal object ChatShare {
 
     private fun directory(context: Context) = File(context.cacheDir, "documents/shared-chats")
 
+    /** For files on their way to another app. [clearOld] empties it a day later. */
+    fun folder(context: Context): File = directory(context).apply { mkdirs() }
+
     fun clearOld(context: Context, now: Long = System.currentTimeMillis()) {
         directory(context).listFiles()?.forEach {
             if (it.isFile && it.lastModified() < now - KEEP_MS) it.delete()
         }
     }
 
-    fun prepare(context: Context, chat: Conversation): Intent? {
+    fun prepare(context: Context, chat: Conversation, words: ShareWords = shareWords(context.resources)): Intent? {
         if (!ConversationMarkdownExporter.hasContent(chat)) return null
-        val text = ConversationMarkdownExporter.export(chat)
+        val text = ConversationMarkdownExporter.export(chat, words)
         val send = Intent(Intent.ACTION_SEND)
-            .putExtra(Intent.EXTRA_SUBJECT, ConversationListTools.normalizeTitle(chat.title) ?: "Orbit chat")
+            .putExtra(Intent.EXTRA_SUBJECT, ConversationListTools.normalizeTitle(chat.title) ?: words.untitled)
         if (text.length <= TEXT_LIMIT) return send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         // An explicit share is allowed, but temporary chats must never become a cache file.
         if (chat.temporary) return null
-        val folder = directory(context).apply { mkdirs() }
-        val file = File.createTempFile("orbit-chat-", ".md", folder)
+        val file = File.createTempFile("orbit-chat-", ".md", folder(context))
         try {
             file.writeText(text, Charsets.UTF_8)
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
@@ -126,7 +129,7 @@ internal fun rememberChatDocuments(
     // Use the platform queue for system UI, even when the composition uses a custom frame dispatcher.
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
     fun notify(text: String) {
-        scope.launch(main) { Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show() }
+        scope.launch(main) { OrbitNotices.show(text) }
     }
 
     LaunchedEffect(Unit) {
@@ -138,7 +141,7 @@ internal fun rememberChatDocuments(
             val saved = withContext(Dispatchers.IO) {
                 try {
                     isExternalDocument(uri, context.packageName) &&
-                        request?.save(conversations) { context.contentResolver.openOutputStream(uri, "wt") } == true
+                        request?.save(conversations, shareWords(uiResources)) { context.contentResolver.openOutputStream(uri, "wt") } == true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -152,7 +155,7 @@ internal fun rememberChatDocuments(
         share = { chat ->
             scope.launch {
                 try {
-                    val send = withContext(Dispatchers.IO) { ChatShare.prepare(context, chat) }
+                    val send = withContext(Dispatchers.IO) { ChatShare.prepare(context, chat, shareWords(uiResources)) }
                     if (send == null) notify(uiResources.getString(R.string.ui_try_copying_a_shorter_part_of_this_chat))
                     else withContext(main) { context.startActivity(Intent.createChooser(send, uiResources.getString(R.string.ui_share_chat))) }
                 } catch (e: CancellationException) {

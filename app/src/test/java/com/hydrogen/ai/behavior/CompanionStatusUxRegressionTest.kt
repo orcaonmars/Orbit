@@ -62,7 +62,7 @@ class CompanionStatusUxRegressionTest {
         assertNull(CompanionStatusText.safetyWarning(health))
         assertEquals(
             listOf(
-                "Service: synthetic-companion v1.0.0 (paired)",
+                "Server: synthetic-companion v1.0.0 (paired)",
                 "Shared folders: 2, PC work: on, Paired phones: 1",
                 "Approval required: true",
                 "Offers: encryption, approvals",
@@ -115,7 +115,7 @@ class CompanionStatusUxRegressionTest {
     @Test
     fun pairedPhoneBeforeFirstCheckShowsOnlyTheCheckPromptAndSessionDetails() {
         assertEquals(
-            listOf("Not checked yet. Tap Check connection."),
+            listOf("Not checked yet. Tap Check pairing."),
             CompanionStatusText.summary(paired = true, health = null)
         )
         assertNull(CompanionStatusText.safetyNote(null))

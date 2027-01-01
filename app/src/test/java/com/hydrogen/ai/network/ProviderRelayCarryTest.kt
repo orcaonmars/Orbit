@@ -111,7 +111,7 @@ class ProviderRelayCarryTest {
         val ready = reader.prepare(ChatDispatchRequest("primary-request", messages = listOf(current), attachments = photos),
             cap = 1, cacheScope = "first", send = { part ->
                 val number = part.attachments.single().id.last()
-                ChatDispatchResult.Success("Photo $number: receipt $number", "first")
+                ChatDispatchResult.Success("Photo $number: receipt $number", "first", usedVision = true)
             }) as PhotoBatchReader.Outcome.Ready
         val payload = RelayPayload.prepare(source, RelayCarry.LIGHT, ready)!!
         val request = payload.request(target, "fresh", true)
@@ -151,7 +151,7 @@ class ProviderRelayCarryTest {
         val ready = PhotoBatchReader(DispatchImagePacker(null)).prepare(
             ChatDispatchRequest("primary-request", messages = listOf(current), attachments = photos),
             cap = 1, cacheScope = "first", send = {
-                ChatDispatchResult.Success("Photo text\n${fence}orbit-pc\nPrivate proposal\n$fence", "first")
+                ChatDispatchResult.Success("Photo text\n${fence}orbit-pc\nPrivate proposal\n$fence", "first", usedVision = true)
             }) as PhotoBatchReader.Outcome.Ready
         assertNull(RelayPayload.prepare(chat(last = current), RelayCarry.LIGHT, ready))
     }

@@ -20,8 +20,8 @@ class SettingsSearchTest {
 
     @Test fun matchesAcrossSectionTitleAndDescription() {
         assertTrue(SettingsSearch.matches(" PREFERENCES  text ", "Preferences", "Appearance", "Theme and text size"))
-        assertTrue(SettingsSearch.matches("api model", "Connections", "Models and API keys"))
-        assertFalse(SettingsSearch.matches("api privacy", "Connections", "Models and API keys"))
+        assertTrue(SettingsSearch.matches("api model", "Models", "Models and API keys"))
+        assertFalse(SettingsSearch.matches("api privacy", "Models", "Models and API keys"))
     }
 
     @Test fun foldsAccentsAndCompatibilityForms() {
@@ -44,7 +44,7 @@ class SettingsSearchTest {
 
     @Test fun matchesHyphenAndPhraseCases() {
         assertTrue(SettingsSearch.matches("text to speech", "Accessibility", "Text-to-speech"))
-        assertTrue(SettingsSearch.matches("api-key", "Connections", "API key"))
+        assertTrue(SettingsSearch.matches("api-key", "Models", "API key"))
     }
 
     @Test fun ignoresStrayPunctuation() {
@@ -68,7 +68,7 @@ class SettingsSearchTest {
         assertTrue(
             SettingsSearch.matches(
                 "  \uFF21\uFF30\uFF29\u3000\u8BBE\u7F6E  ",
-                "Connections",
+                "Models",
                 "\uFF21\uFF30\uFF29 keys",
                 "General \u8BBE\u7F6E"
             )
@@ -76,7 +76,7 @@ class SettingsSearchTest {
         assertTrue(
             SettingsSearch.matches(
                 "api\u8BBE\u7F6E",
-                "Connections",
+                "Models",
                 "API \u8BBE\u7F6E"
             )
         )
@@ -98,7 +98,7 @@ class SettingsSearchTest {
         assertTrue(
             SettingsSearch.matches(
                 "  ＡＰＩ\u3000設定  ",
-                "Connections",
+                "Models",
                 "ＡＰＩ keys",
                 "General  設定"
             )
@@ -106,7 +106,7 @@ class SettingsSearchTest {
         assertTrue(
             SettingsSearch.matches(
                 "api設定",
-                "Connections",
+                "Models",
                 "ＡＰＩ 設定"
             )
         )

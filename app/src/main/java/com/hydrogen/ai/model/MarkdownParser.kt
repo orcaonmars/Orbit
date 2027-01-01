@@ -1,12 +1,17 @@
 package com.hydrogen.ai.model
 
-/** One run of inline text with its formatting. [url] is only ever an http(s) link. */
+/**
+ * One run of inline text with its formatting. [url] is only ever an http(s) link. For a formula, [text] is the source
+ * as written, `$` signs included, so everything that reads text keeps it; [math] is the LaTeX inside.
+ */
 data class MdSpan(
     val text: String,
     val bold: Boolean = false,
     val italic: Boolean = false,
     val code: Boolean = false,
-    val url: String? = null
+    val url: String? = null,
+    val math: String? = null,
+    val displayMath: Boolean = false
 )
 
 /** Block-level structure of a chat reply, kept free of Compose so it can be unit tested. */
@@ -16,9 +21,15 @@ sealed interface MdBlock {
     data class ListItem(val marker: String, val indent: Int, val spans: List<MdSpan>) : MdBlock
     data class Quote(val spans: List<MdSpan>) : MdBlock
 
-    /** [closed] is false while a streaming reply has opened a fence but not yet closed it. */
-    data class CodeBlock(val language: String, val code: String, val closed: Boolean) : MdBlock
+    /** [closed] is false while a streaming reply has opened a fence but not yet closed it. [meta] is what follows the language. */
+    data class CodeBlock(val language: String, val code: String, val closed: Boolean, val meta: String = "") : MdBlock
     data object Rule : MdBlock
+
+    /**
+     * A formula on its own line. [source] is the text as written. [latex] is null while a streaming reply has opened
+     * the formula but not yet closed it, and then the source is shown.
+     */
+    data class Math(val source: String, val latex: String?) : MdBlock
 
     /** GitHub-style table. Every row has exactly [align].size cells. */
     data class Table(
@@ -32,28 +43,39 @@ enum class MdAlign { START, CENTER, END }
 
 /**
  * Small, forgiving Markdown subset used by chat models: fenced code, headings, bullet/numbered
- * lists, block quotes, rules and inline bold/italic/code/links. Never throws; unknown syntax
+ * lists, block quotes, rules, LaTeX formulas and inline bold/italic/code/links. Never throws; unknown syntax
  * falls through as plain text so no reply content is ever lost.
  */
 object MarkdownParser {
     const val MAX_INPUT_CHARS = 200_000
 
-    private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*).*$""")
+    private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*)(.*)$""")
     private val HEADING = Regex("""^(#{1,6})\s+(.*)$""")
     private val RULE = Regex("""^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$""")
     private val LIST_ITEM = Regex("""^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$""")
-    private const val ESCAPABLE = "\\`*_[]()#+-.!>~|"
+    private const val ESCAPABLE = "\\`*_[]()#+-.!>~|$"
     private val DELIMITER_CELL = Regex("""^:?-+:?$""")
     const val MAX_TABLE_COLUMNS = 20
     const val MAX_TABLE_ROWS = 500
 
-    fun parse(markdown: String): List<MdBlock> {
+    fun parse(markdown: String): List<MdBlock> = parseLines(readable(markdown)) { _, _ -> }
+
+    /** The part of [markdown] that is shown. */
+    internal fun readable(markdown: String): String {
         var limit = minOf(markdown.length, MAX_INPUT_CHARS)
         if (
             limit > 0 && limit < markdown.length &&
             markdown[limit - 1] in '\uD800'..'\uDBFF' && markdown[limit] in '\uDC00'..'\uDFFF'
         ) limit--
-        val lines = markdown.take(limit).replace("\r\n", "\n").split('\n')
+        return markdown.take(limit)
+    }
+
+    /**
+     * [onSettled] gets a line number and how many blocks come before it, whenever no later text can change those
+     * blocks and the lines from there on read the same on their own.
+     */
+    internal fun parseLines(markdown: String, onSettled: (line: Int, blocks: Int) -> Unit): List<MdBlock> {
+        val lines = markdown.replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<MdBlock>()
         val paragraph = mutableListOf<String>()
         fun flushParagraph() {
@@ -80,8 +102,17 @@ object MarkdownParser {
         while (i < lines.size) {
             val line = lines[i]
             val trimmed = line.trim()
+            val formula = if (MathText.opensBlock(trimmed)) formulaAt(lines, i) else null
             if (itemMarker != null && trimmed.isNotEmpty()) {
                 val indented = line.takeWhile { it == ' ' || it == '\t' }.replace("\t", "    ").length >= 2
+                if (formula != null && (indented || !blankSinceItem)) {
+                    // Several lines can look like list items of their own ("- x"), so the formula goes in whole.
+                    itemText.append(if (blankSinceItem) "\n\n" else "\n").append(formula.block.source)
+                    blankSinceItem = false
+                    i = formula.nextLine
+                    formula.rest?.let { itemText.append(' ').append(it) }
+                    continue
+                }
                 val plainLine = LIST_ITEM.matchEntire(line) == null && HEADING.matchEntire(trimmed) == null &&
                     !RULE.matches(trimmed) && !trimmed.startsWith(">") && !trimmed.startsWith("|") &&
                     FENCE.matchEntire(trimmed) == null &&
@@ -93,6 +124,13 @@ object MarkdownParser {
                     continue
                 }
                 flushItem()
+            }
+            if (formula != null) {
+                flushParagraph()
+                blocks += formula.block
+                i = formula.nextLine
+                formula.rest?.let { paragraph += it }
+                continue
             }
             val fence = FENCE.matchEntire(trimmed)?.takeUnless {
                 // "```inline```" on one line is not an opening fence.
@@ -117,7 +155,8 @@ object MarkdownParser {
                     codeLines += stripIndent(lines[i], fenceIndent)
                     i++
                 }
-                blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed)
+                blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed, fence.groupValues[3].trim())
+                if (closed && i < lines.size) onSettled(i, blocks.size)
                 continue
             }
 
@@ -144,6 +183,8 @@ object MarkdownParser {
                 trimmed.isEmpty() -> {
                     flushParagraph()
                     blankSinceItem = true
+                    // Indented lines after a blank one can still belong to the list item above.
+                    if (itemMarker == null && i + 1 < lines.size) onSettled(i + 1, blocks.size)
                 }
                 heading != null -> {
                     flushParagraph()
@@ -156,6 +197,7 @@ object MarkdownParser {
                 listItem != null -> {
                     flushParagraph()
                     flushItem()
+                    if (i + 1 < lines.size) onSettled(i, blocks.size)
                     val rawMarker = listItem.groupValues[2]
                     itemMarker = if (rawMarker[0].isDigit()) rawMarker.dropLast(1) + "." else "•"
                     itemIndent = (listItem.groupValues[1].replace("\t", "    ").length / 2).coerceAtMost(4)
@@ -174,6 +216,29 @@ object MarkdownParser {
         flushItem()
         flushParagraph()
         return blocks
+    }
+
+    private class Formula(val block: MdBlock.Math, val rest: String?, val nextLine: Int)
+
+    /** The displayed formula that opens on line [start], with any words after its end, or null for ordinary text. */
+    private fun formulaAt(lines: List<String>, start: Int): Formula? {
+        val text = StringBuilder()
+        val close = if (lines[start].trim().startsWith("$$")) "$$" else "\\]"
+        var next = start
+        while (next < lines.size && text.length <= MathText.MAX_SOURCE_CHARS) {
+            val line = lines[next].trim()
+            if (line.isEmpty()) break
+            if (next > start) text.append('\n')
+            text.append(line)
+            next++
+            if (line.indexOf(close, if (next == start + 1) 2 else 0) < 0) continue
+            // Closed, but not math: ordinary text after all.
+            val found = MathText.at(text.toString(), 0) ?: return null
+            val rest = text.substring(found.end).trim().ifEmpty { null }
+            return Formula(MdBlock.Math(found.source, found.latex), rest, next)
+        }
+        // No end before the next blank line. Keep the source as it is rather than reading it as Markdown.
+        return if (MathText.opensUnfinished(lines[start].trim())) Formula(MdBlock.Math(text.toString(), null), null, next) else null
     }
 
     /**
@@ -309,7 +374,13 @@ object MarkdownParser {
         while (i < text.length) {
             val c = text[i]
             val prev = if (i > 0) text[i - 1] else ' '
+            val formula = if (c == '$' || c == '\\') MathText.at(text, i) else null
             when {
+                formula != null -> {
+                    emit()
+                    out += MdSpan(formula.source, bold = bold, italic = italic, math = formula.latex, displayMath = formula.display)
+                    i = formula.end
+                }
                 c == '\\' && i + 1 < text.length && text[i + 1] in ESCAPABLE -> {
                     buf.append(text[i + 1])
                     i += 2
@@ -492,5 +563,39 @@ object MarkdownParser {
         if (!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) return false
         // A clickable destination needs an actual host, not a bare scheme or misleading user-info prefix.
         return !uri.host.isNullOrBlank() && uri.rawUserInfo == null && (uri.port == -1 || uri.port in 1..65535)
+    }
+}
+
+/**
+ * Reads a reply again and again while it grows. Blocks that no later word can change are kept, so each frame only reads
+ * the last few lines. The result is always what [MarkdownParser.parse] gives for the same text.
+ */
+class GrowingMarkdown {
+    private var settled = ""
+    private val kept = mutableListOf<MdBlock>()
+
+    /** Characters read by the last call. */
+    internal var read = 0
+        private set
+
+    fun parse(markdown: String): List<MdBlock> {
+        val text = MarkdownParser.readable(markdown)
+        if (!text.startsWith(settled)) {
+            settled = ""
+            kept.clear()
+        }
+        val tail = text.substring(settled.length)
+        read = tail.length
+        var line = 0
+        var count = 0
+        val blocks = MarkdownParser.parseLines(tail) { at, before -> line = at; count = before }
+        val all = kept + blocks
+        if (line > 0) {
+            var end = 0
+            repeat(line) { end = tail.indexOf('\n', end) + 1 }
+            settled = text.substring(0, settled.length + end)
+            kept += blocks.subList(0, count)
+        }
+        return all
     }
 }

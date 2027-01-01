@@ -1,5 +1,6 @@
 package com.hydrogen.ai.model
 
+import com.hydrogen.ai.data.decode
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.encode
 import kotlinx.serialization.encodeToString

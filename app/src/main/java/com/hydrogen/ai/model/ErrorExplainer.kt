@@ -26,13 +26,18 @@ object ErrorExplainer {
         ownServer: Boolean = false,
         resources: Resources? = null
     ): List<String> {
-        val svc = serviceName ?: wording(resources, R.string.ui_the_service, "the service")
-        val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1\$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the service's website")
+        val svc = serviceName ?: wording(resources, R.string.ui_the_service, "the provider")
+        val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1\$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the provider's website")
         val keyStep = keyPage?.let { wording(resources, R.string.ui_you_can_make_a_new_key_at, "You can make a new key at %1\$s.", hostOf(it)) }
+        if (error.sourceLayer == ProviderError.PC_LINK) return listOf(
+            wording(resources, R.string.pc_models_step_awake, "Check that the PC is awake with Orbit and LM Studio or Ollama open."),
+            wording(resources, R.string.pc_models_step_switch, "In Orbit on the PC, open Phone and check that “Let paired phones chat with these models” is on."),
+            wording(resources, R.string.pc_models_step_away, "Away from home, connect both devices to Tailscale and pair with the PC’s Tailscale address.")
+        )
         return when (error.category) {
             ProviderErrorCategory.UNCONFIGURED -> listOf(
                 wording(resources, R.string.ui_open_models_and_providers, "Open Models and providers."),
-                wording(resources, R.string.ui_pick_a_service_and_paste_its_key_or_connect, "Pick a service and paste its key, or connect a model on your PC.")
+                wording(resources, R.string.ui_pick_a_service_and_paste_its_key_or_connect, "Pick a provider and paste its key, or connect a model on your PC.")
             )
             ProviderErrorCategory.PREFLIGHT_BLOCKED -> listOf(
                 wording(resources, R.string.ui_remove_the_file_or_image_the_message_names, "Remove the file or image the message names."),
@@ -76,7 +81,7 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.QUOTA_DAILY_429 -> listOf(
                 wording(resources, R.string.ui_wait_until_the_daily_limit_resets_usually_the_next, "Wait until the daily limit resets, usually the next day."),
-                wording(resources, R.string.ui_or_switch_to_another_service_or_a_model_on, "Or switch to another service or a model on your PC. Orbit never switches to a paid service by itself.")
+                wording(resources, R.string.ui_or_switch_to_another_service_or_a_model_on, "Or switch to another provider or a model on your PC. Orbit never switches to a paid provider by itself.")
             )
             ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429 -> listOf(
                 waitStep(error.retryAfterSeconds, resources, wording(resources, R.string.ui_wait_a_minute_then_tap_try_again, "Wait a minute, then tap Try again.")),
@@ -86,20 +91,33 @@ object ErrorExplainer {
                 waitStep(error.retryAfterSeconds, resources, wording(resources, R.string.ui_wait_a_moment_then_tap_try_again, "Wait a moment, then tap Try again.")),
                 wording(resources, R.string.ui_if_it_keeps_failing_pick_another_model, "If it keeps failing, pick another model.")
             )
-            ProviderErrorCategory.NETWORK_TIMEOUT -> networkSteps(error.sourceLayer, ownServer, resources)
+            ProviderErrorCategory.NETWORK_TIMEOUT -> if (NetworkErrorClassifier.lostAfterSending(error) && ownServer) {
+                listOf(
+                    wording(resources, R.string.ui_wait_a_moment_then_tap_try_again, "Wait a moment, then tap Try again."),
+                    // A server that had started to reply was running. One that got no further may have just stopped.
+                    if (error.lastStep == RequestStep.REPLY_STARTED) wording(resources, R.string.ui_or_pick_a_smaller_model, "Or pick a smaller model.")
+                    else wording(resources, R.string.error_step_server_still_running, "If it keeps failing, check that the server is still running.")
+                )
+            } else if (NetworkErrorClassifier.lostAfterSending(error)) {
+                networkSteps(NetworkErrorClassifier.OTHER, ownServer = false, resources)
+            } else {
+                networkSteps(error.sourceLayer, ownServer, resources)
+            }
             ProviderErrorCategory.CANCELLED -> listOf(wording(resources, R.string.ui_tap_try_again_to_send_it_again, "Tap Try again to send it again."))
             ProviderErrorCategory.UNKNOWN_PROTOCOL -> listOf(
                 wording(resources, R.string.ui_check_the_server_address_in_models_and_providers, "Check the server address in Models and providers."),
-                wording(resources, R.string.ui_check_the_format_most_services_use_openai_claude_models, "Check the format: most services use OpenAI, Claude models use Anthropic."),
+                wording(resources, R.string.ui_check_the_format_most_services_use_openai_claude_models, "Check the format: most providers use OpenAI, Claude models use Anthropic."),
                 wording(resources, R.string.ui_if_it_keeps_happening_tap_copy_details_and_keep, "If it keeps happening, tap Copy details and keep it for help.")
             )
             ProviderErrorCategory.OUT_OF_CREDITS -> listOf(
                 wording(resources, R.string.ui_add_credits_or_turn_on_billing_on, "Add credits or turn on billing on %1\$s.", site),
-                wording(resources, R.string.ui_or_pick_a_service_with_a_free_tier_or, "Or pick a service with a free tier, or a model on your PC."),
-                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches services by itself.")
+                wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the provider bills separately."),
+                wording(resources, R.string.ui_or_pick_a_service_with_a_free_tier_or, "Or pick a provider with a free tier, or a model on your PC."),
+                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches providers by itself.")
             )
             ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
                 wording(resources, R.string.ui_check_the_plan_balance_and_billing_status_on, "Check the plan, balance and billing status on %1\$s.", site),
+                wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the provider bills separately."),
                 wording(resources, R.string.ui_if_you_have_credits_check_that_your_plan_includes, "If you have credits, check that your plan includes this model."),
                 wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_with, "If the account looks fine there, contact %1\$s support with the error details.", svc),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_or_changes_plans_by, "Orbit never pays for anything or changes plans by itself.")
@@ -108,7 +126,7 @@ object ErrorExplainer {
                 wording(resources, R.string.ui_open_and_check_the_payment_method_or_account_verification, "Open %1\$s and check the payment method or account verification on its billing page.", site),
                 wording(resources, R.string.ui_a_free_allowance_won_t_work_until_that_check, "A free allowance won't work until that check passes."),
                 wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_and, "If the account looks fine there, contact %1\$s support and include the text under Details.", svc),
-                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches services by itself.")
+                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches providers by itself.")
             )
             ProviderErrorCategory.MODEL_NOT_FOUND -> if (ownServer) {
                 listOf(
@@ -134,13 +152,13 @@ object ErrorExplainer {
                 wording(resources, R.string.ui_or_pick_another_model_for_now, "Or pick another model for now.")
             )
             ProviderErrorCategory.REGION_UNAVAILABLE -> listOf(
-                wording(resources, R.string.ui_this_service_isn_t_offered_where_you_are, "This service isn't offered where you are."),
-                wording(resources, R.string.ui_pick_another_service_or_a_model_on_your_pc, "Pick another service, or a model on your PC.")
+                wording(resources, R.string.ui_this_service_isn_t_offered_where_you_are, "This provider isn't offered where you are."),
+                wording(resources, R.string.ui_pick_another_service_or_a_model_on_your_pc, "Pick another provider, or a model on your PC.")
             )
             ProviderErrorCategory.INTERRUPTED -> listOf(
                 wording(resources, R.string.ui_the_part_that_arrived_is_kept_but_it_may, "The part that arrived is kept, but it may stop mid-sentence."),
-                wording(resources, R.string.ui_tap_try_again_for_a_full_answer, "Tap Try again for a full answer."),
-                wording(resources, R.string.ui_if_it_keeps_happening_check_your_connection_or_pick, "If it keeps happening, check your connection or pick another model.")
+                wording(resources, R.string.ui_tap_try_again_for_a_full_answer, "Tap Try again for a full reply."),
+                wording(resources, R.string.ui_if_it_keeps_happening_check_your_connection_or_pick, "If it keeps happening, check your network or pick another model.")
             )
         }
     }
@@ -161,7 +179,8 @@ object ErrorExplainer {
                 userMessage = entry.message,
                 technicalDetail = entry.detail,
                 retryAfterSeconds = entry.retryAfterSeconds,
-                sourceLayer = entry.sourceLayer
+                sourceLayer = entry.sourceLayer,
+                lastStep = entry.lastStep
             ),
             serviceName = entry.service,
             keyPage = keyPage,
@@ -171,6 +190,8 @@ object ErrorExplainer {
     }
 
     private fun networkSteps(layer: String, ownServer: Boolean, resources: Resources?): List<String> = when (layer) {
+        // Orbit itself closed. Nothing is known to be wrong with the connection.
+        "local_lifecycle" -> emptyList()
         NetworkErrorClassifier.DNS -> listOf(
             wording(resources, R.string.ui_check_that_wi_fi_or_mobile_data_is_on, "Check that Wi-Fi or mobile data is on."),
             wording(resources, R.string.ui_if_you_typed_the_address_check_its_spelling_in, "If you typed the address, check its spelling in Models and providers.")
@@ -200,7 +221,7 @@ object ErrorExplainer {
         }
         NetworkErrorClassifier.TLS -> listOf(
             wording(resources, R.string.ui_check_that_the_phone_s_date_and_time_are, "Check that the phone's date and time are right."),
-            wording(resources, R.string.ui_try_another_network_some_public_wi_fi_blocks_secure, "Try another network. Some public Wi-Fi blocks secure connections.")
+            wording(resources, R.string.ui_try_another_network_some_public_wi_fi_blocks_secure, "Try another network. Some public Wi-Fi blocks secure addresses.")
         )
         NetworkErrorClassifier.UNREACHABLE -> listOf(
             wording(resources, R.string.ui_check_that_this_phone_and_the_server_are_on, "Check that this phone and the server are on the same network."),
@@ -213,7 +234,7 @@ object ErrorExplainer {
             )
         } else {
             listOf(
-                wording(resources, R.string.ui_check_your_connection, "Check your connection."),
+                wording(resources, R.string.ui_check_your_connection, "Check your network."),
                 wording(resources, R.string.ui_then_tap_try_again, "Then tap Try again.")
             )
         }
@@ -244,16 +265,29 @@ object ErrorExplainer {
             appendLine("Orbit error report")
             appendLine("Time: ${formatTime(entry.atEpochMs, timeZone)}")
             appendLine("Problem: ${entry.title}")
-            appendLine("Service: ${entry.service ?: entry.serverHost.ifEmpty { "Your server" }}")
+            appendLine("Provider: ${entry.service ?: entry.serverHost.ifEmpty { "Your server" }}")
             if (entry.modelId.isNotBlank()) appendLine("Model: ${entry.modelId}")
             entry.httpStatus?.let { appendLine("Status: $it") }
             appendLine("Where: ${entry.sourceLayer}")
+            entry.lastStep?.let { appendLine(lastStepText(it)) }
             entry.retryAfterSeconds?.let { appendLine("Retry after: $it s") }
             appendLine("Message: ${entry.message}")
             if (entry.detail.isNotBlank()) appendLine("Details: ${entry.detail}")
             appendLine("App: Orbit $appVersion")
             append("Chat text and API keys are never included.")
         }
+
+    /** What the failed request had done, for "Details" and the copied report, which stays English. */
+    fun lastStepText(step: RequestStep, resources: Resources? = null): String {
+        val (id, english) = when (step) {
+            RequestStep.CONNECTING -> R.string.error_step_connecting to "Last step: connecting. The request wasn't sent."
+            RequestStep.CONNECTED -> R.string.error_step_connected to
+                "Last step: connected. The request may not have been sent in full."
+            RequestStep.SENT -> R.string.error_step_sent to "Last step: request sent. No reply had started."
+            RequestStep.REPLY_STARTED -> R.string.error_step_reply_started to "Last step: the provider had started to answer."
+        }
+        return resources?.getString(id) ?: english
+    }
 
     /** Every entry, newest first, for "Copy all" and "Share" in the error log. */
     fun reportAll(entries: List<ErrorLogEntry>, appVersion: String, timeZone: TimeZone = TimeZone.getDefault()): String =

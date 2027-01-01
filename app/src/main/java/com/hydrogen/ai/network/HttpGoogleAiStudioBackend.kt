@@ -38,7 +38,9 @@ class HttpGoogleAiStudioBackend(
     private val connectTimeoutMs: Int = 8_000,
     private val readTimeoutMs: Int = 60_000,
     /** Metadata transport seam for synthetic model-list tests; generation keeps its fixed official endpoint. */
-    private val openModelConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
+    private val openModelConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    /** The same for sending a chat: tests take the official address and answer from a local server instead. */
+    private val openChatConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : ChatBackend {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -228,8 +230,9 @@ class HttpGoogleAiStudioBackend(
             "$baseUrl/models/$model:generateContent"
         }
         var conn: HttpURLConnection? = null
+        val steps = RequestSteps.start()
         try {
-            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            conn = openChatConnection(URL(endpoint)).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -242,15 +245,14 @@ class HttpGoogleAiStudioBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                live.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
-                val code = live.responseCode
+                val code = live.postOnce(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val errBody = readStream(live, true)
                     return@withContext ChatDispatchResult.Failure(
                         RelayErrorClassifier.classifyHttpError(
                             code, errBody, live.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
                         )
-                    )
+                    ).at(steps)
                 }
                 var sources = emptyList<WebSource>()
                 val collectSources: (String) -> Unit = { payload -> sources = GroundingSources.collect(payload, sources) }
@@ -269,13 +271,13 @@ class HttpGoogleAiStudioBackend(
                     val metadata = result.turnMetadata ?: GeminiTurnMetadata()
                     result.copy(turnMetadata = metadata.copy(webSearch = WebSearchResult(sources)))
                 } else {
-                    result
+                    result.at(steps)
                 }
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {
-            ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, SERVICE_NAME, forChat = true))
+            ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, SERVICE_NAME, forChat = true)).at(steps)
         } finally {
             conn?.disconnect()
         }
@@ -332,7 +334,8 @@ class HttpGoogleAiStudioBackend(
                         }
                     }
                 }
-                meta?.toolCalls?.forEach { call ->
+                // A request Orbit answered already has its result in the text. A bare request without one would be refused.
+                meta?.toolCalls?.filterNot { it.answered || it.executed }?.forEach { call ->
                     parts += buildJsonObject {
                         put(
                             "functionCall",
@@ -365,6 +368,7 @@ class HttpGoogleAiStudioBackend(
                     when (val loaded = loader.loadImage(att.localUri, att.mimeType)) {
                         is ImageLoadResult.Success -> {
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label -> parts += buildJsonObject { put("text", label) } }
                             parts += buildJsonObject {
                                 put(
                                     "inlineData",
@@ -412,14 +416,20 @@ class HttpGoogleAiStudioBackend(
                     }
                 )
             }
-            put("contents", JsonArray(contents))
-            if (!thinkingLevel.isNullOrBlank()) {
+            put("contents", JsonArray(contents + request.toolRounds.flatMap(ToolMessages::googleRound)))
+            if (!thinkingLevel.isNullOrBlank() || request.completionTokenBudget != null) {
                 put("generationConfig", buildJsonObject {
-                    put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
+                    request.completionTokenBudget?.let { put("maxOutputTokens", it) }
+                    if (!thinkingLevel.isNullOrBlank()) put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
                 })
             }
             if (webSearch) {
                 put("tools", buildJsonArray { add(buildJsonObject { put("google_search", buildJsonObject {}) }) })
+            } else if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.googleTools(request.tools))
+                if (request.toolsClosed) put("toolConfig", buildJsonObject {
+                    put("functionCallingConfig", buildJsonObject { put("mode", "NONE") })
+                })
             }
         }
         return PayloadBuildResult(body = root, usedVision = usedVision)

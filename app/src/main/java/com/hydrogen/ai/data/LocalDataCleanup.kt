@@ -1,5 +1,9 @@
 package com.hydrogen.ai.data
 
+import android.content.Context
+
+import com.hydrogen.ai.model.offline.ModelStore
+import com.hydrogen.ai.schedule.ScheduledPrompts
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -39,18 +43,46 @@ internal object LocalDataCleanup {
         filesDir: File,
         cacheDir: File,
         deleteConnections: () -> Unit = { SafeFileReplace.deleteSnapshot(File(filesDir, "hydrogen_connections.json")) }
+    ) = deleteScreenFiles(filesDir, cacheDir, deleteConnections) { ModelStore.deleteAll(filesDir) }
+
+    /** Full profile wipe: only forget load receipts once the model files are gone. */
+    fun deleteScreenFiles(
+        context: Context,
+        deleteConnections: () -> Unit = { SafeFileReplace.deleteSnapshot(File(context.filesDir, "hydrogen_connections.json")) },
+        deleteModels: () -> Unit = { ModelStore.deleteAll(context.filesDir) }
+    ) = deleteScreenFiles(context.filesDir, context.cacheDir, deleteConnections) {
+        deleteModels()
+        val receipts = context.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)
+        val loadKeys = receipts.all.keys.filter { it.matches(Regex("[0-9a-f]{64}")) }
+        if (loadKeys.isNotEmpty()) {
+            val editor = receipts.edit()
+            loadKeys.forEach { editor.remove(it) }
+            if (!editor.commit()) throw IOException("Could not clear phone model load receipts")
+        }
+    }
+
+    private fun deleteScreenFiles(
+        filesDir: File, cacheDir: File, deleteConnections: () -> Unit, deleteModels: () -> Unit
     ) {
         val attempts = DeletionAttempts()
         attempts.run(deleteConnections)
-        listOf("hydrogen_prompts.json", "hydrogen_personas.json")
+        attempts.run(deleteModels)
+        listOf("hydrogen_prompts.json", "hydrogen_personas.json", "orbit_chat_sync.json", ScheduledPrompts.FILE)
             .forEach { name -> attempts.run { SafeFileReplace.deleteSnapshot(File(filesDir, name)) } }
         listOf(
             File(filesDir, "hydrogen_attachments"),
             File(cacheDir, "camera"),
             File(cacheDir, "documents"),
-            File(cacheDir, "orbit_grids")
+            File(cacheDir, "orbit_grids"),
+            File(cacheDir, AppBackups.FOLDER)
         ).forEach { root -> attempts.run { deleteContents(root.toPath()) } }
         attempts.finish()
+    }
+
+    /** One folder and everything in it. */
+    fun deleteTree(root: File) {
+        deleteContents(root.toPath())
+        Files.deleteIfExists(root.toPath())
     }
 
     private fun deleteContents(root: Path) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.ui.ModelListUiState
@@ -34,7 +35,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -69,7 +69,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class DeskConnectionsLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private fun show(dark: Boolean, content: @Composable () -> Unit) {
         compose.atLargeType {
@@ -210,6 +210,9 @@ class DeskConnectionsLayoutTest {
                 { _, _ -> error("No automatic request") }, { error("No automatic check") })
         }
         compose.onNodeWithText("No folders are shared", substring = true).assertTextFits()
+        compose.runOnIdle { page.value = DeskFilePage.Options(DeskFileChoice(choice.root), emptyList(), false) }
+        compose.onNodeWithText("No items to show. Tap Shared folders to choose another folder.").assertTextFits()
+        compose.onNodeWithText("Shared folders").assertHasClickAction()
         compose.runOnIdle { page.value = DeskFilePage.Options(DeskFileChoice(choice.root), listOf(choice), true) }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Request text preview"))
         compose.onNodeWithText(name, useUnmergedTree = true).assertTextFits()

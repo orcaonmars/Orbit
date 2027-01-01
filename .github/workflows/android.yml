@@ -2,6 +2,7 @@ name: Android verification
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -21,15 +22,42 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          submodules: true
+
+      - name: Test the native metadata copy limit
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/metadata_text_test.cpp -o "$RUNNER_TEMP/metadata-text-test"
+          "$RUNNER_TEMP/metadata-text-test"
+
+      - name: Check read-only model input
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/model_input_test.cpp -o "$RUNNER_TEMP/model-input-test"
+          "$RUNNER_TEMP/model-input-test"
+
+      - name: Check native output timing
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/generation_timing_test.cpp -o "$RUNNER_TEMP/generation-timing-test"
+          "$RUNNER_TEMP/generation-timing-test"
 
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
+
+      - name: Check the packed drawing libraries against their packages
+        working-directory: scripts/drawings
+        run: npm ci --ignore-scripts && npm run check
+
+      - name: Check the release workflow and its notes
+        run: python .github/scripts/test_release.py
+
+      - name: Check the project page, store pictures and documentation links
+        run: python scripts/check-pages.py
 
       - name: Set up JDK 21
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: '21'
+          # The exact build in docs/BUILDING.md. Change every workflow and that page together.
+          java-version: '21.0.13+9.0.LTS'
           cache: gradle
 
       - name: Verify Wrapper bootstrap
@@ -49,14 +77,26 @@ jobs:
           git status --porcelain > "$RUNNER_TEMP/orbit-worktree.txt"
           mkdir -p ci-results
           git rev-parse HEAD > ci-results/commit.txt
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
           cp "$RUNNER_TEMP/orbit-worktree.txt" ci-results/worktree.txt
           java -version > ci-results/java.txt 2>&1
           bash gradlew --version > ci-results/gradle.txt
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed > ci-results/android-sdk.txt
 
       - name: Run JVM, lint, debug and unsigned release gates
+        timeout-minutes: 25
         shell: bash
         run: |
+          # This usually takes under 10 minutes. A stuck test prints nothing, so show where its threads wait.
+          (
+            sleep 1080
+            for pid in $(pgrep -f GradleWorkerMain); do
+              echo "::warning::Tests are still running. Look for the test's name under \"Main Thread\" or \"Test worker\"."
+              timeout 30 jstack "$pid" || true
+            done
+          ) &
+          watch=$!
+          trap 'kill "$watch" 2>/dev/null || true' EXIT
           # APK compression runs inside the build JVM, not the test process.
           bash gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8' \
             -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
@@ -65,6 +105,10 @@ jobs:
       - name: Verify all three offline UI-flow passes
         if: always()
         run: python3 .github/scripts/check_user_flows.py app/build/test-results/testDebugUnitTest
+
+      - name: Verify all 28 screen goldens
+        if: always()
+        run: python3 .github/scripts/check_screen_goldens.py app
 
       - name: Check debug packaging diagnostics
         if: always()
@@ -85,6 +129,13 @@ jobs:
           python3 .github/scripts/check_test_results.py app/build/test-results/testDebugUnitTest \
             --require-performance --output ci-results/jvm-results.json
 
+      - name: Score the offline photo benchmark
+        if: always()
+        shell: bash
+        run: |
+          python3 .github/scripts/test_photo_benchmark.py
+          python3 scripts/photo_benchmark.py score app/build/photo-benchmark/report.json --require-complete
+
       - name: Record APK checksums
         if: always()
         shell: bash
@@ -104,3 +155,38 @@ jobs:
             ci-results/
             app/build/test-results/testDebugUnitTest/TEST-*.xml
             app/build/reports/lint-results-debug.*
+            app/build/photo-benchmark/*.json
+            app/build/reports/screen-goldens/
+
+  reproducible-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Check the comparison script
+        run: python3 scripts/reproducible_build.py self-test
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          # The exact build in docs/BUILDING.md. Change every workflow and that page together.
+          java-version: '21.0.13+9.0.LTS'
+
+      - name: Verify Wrapper bootstrap
+        shell: bash
+        run: |
+          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' < /dev/null
+
+      - name: Build the unsigned release APK twice and compare
+        run: python3 scripts/reproducible_build.py

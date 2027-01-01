@@ -71,8 +71,8 @@ object VoiceInputPolicy {
     private fun isCjkNoSpaceContext(codePoint: Int): Boolean =
         isCjkNoSpaceScript(codePoint) || Character.UnicodeBlock.of(codePoint) in CJK_CONTEXT_BLOCKS
 
-    /** The mic takes the Send button's place while there is nothing to send. */
-    fun showMicInsteadOfSend(
+    /** Voice chat sends what it hears by itself, so it only starts while there is nothing waiting to be sent. */
+    fun canStartVoiceChat(
         voiceAvailable: Boolean,
         isSending: Boolean,
         draftText: String,

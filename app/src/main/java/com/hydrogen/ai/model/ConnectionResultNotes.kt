@@ -1,7 +1,7 @@
 package com.hydrogen.ai.model
 
 /**
- * The lines under the connection status row after "Save and test connection". A failed or not-set-up connection
+ * The lines under the connection status row after "Save and test". A failed or not-set-up connection
  * already prints its detail inside the status row, so nothing repeats it here and the quota note (which only makes
  * sense after a success) stays away.
  */
@@ -25,6 +25,8 @@ object ConnectionResultNotes {
 
     fun of(r: ProviderReadiness): List<String> = buildList {
         if (!statusRowShowsDetail(r) && r.statusDetail.isNotBlank()) add(r.statusDetail)
+        // A model that has just replied needs no hint to try one.
+        if (r.textGeneration == VerificationState.PASS) return@buildList
         // Most success details already end with the "send a message" hint, so don't say it twice.
         if (succeeded(r)) add(if (r.statusDetail.trimEnd().endsWith(TEST_HINT)) QUOTA_ONLY else QUOTA_CAVEAT)
     }

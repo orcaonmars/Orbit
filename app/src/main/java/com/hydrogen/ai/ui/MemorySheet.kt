@@ -1,5 +1,12 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
+import com.hydrogen.ai.ui.components.OrbitNote
+import com.hydrogen.ai.ui.components.orbitToggle
+import com.hydrogen.ai.ui.components.OrbitSheet
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
@@ -15,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,13 +29,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,12 +84,7 @@ fun MemorySheet(
     val space = OrbitTheme.space
     val orbit = OrbitTheme.colors
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -97,8 +94,9 @@ fun MemorySheet(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(uiResources.getString(R.string.studio_settings_memory), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            Text(
+            OrbitNote(
                 uiResources.getString(R.string.memory_overview_disclosure),
+                uiResources.getString(R.string.memory_overview_disclosure_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -113,7 +111,7 @@ fun MemorySheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = OrbitTheme.space.row)
-                        .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
+                        .orbitToggle(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -126,7 +124,7 @@ fun MemorySheet(
                         )
                     }
                     // The whole row toggles; the switch itself is decorative for accessibility.
-                    Switch(checked = enabled, onCheckedChange = null)
+                    OrbitSwitch(enabled)
                 }
             }
 
@@ -141,17 +139,15 @@ fun MemorySheet(
             }
             // The add action lives inside the field (and on the keyboard's Done key) so it stays
             // reachable while the keyboard covers the bottom of the sheet.
-            OutlinedTextField(
+            OrbitTextField(
                 value = newText,
                 onValueChange = {
                     newText = it.take(UserMemory.MAX_ITEM_CHARS)
                     addError = null
                 },
-                label = { Text(uiResources.getString(R.string.ui_new_note)) },
-                placeholder = { Text(uiResources.getString(R.string.ui_e_g_i_prefer_metric_units)) },
-                supportingText = {
-                    Text(addError ?: "${newText.length} / ${UserMemory.MAX_ITEM_CHARS}")
-                },
+                label = uiResources.getString(R.string.ui_new_note),
+                placeholder = uiResources.getString(R.string.ui_e_g_i_prefer_metric_units),
+                supportingText = addError ?: "${newText.length} / ${UserMemory.MAX_ITEM_CHARS}",
                 trailingIcon = {
                     IconButton(onClick = submitNew, enabled = newText.isNotBlank()) {
                         Icon(OrbitIcons.Add, contentDescription = uiResources.getString(R.string.ui_add_note))
@@ -165,7 +161,8 @@ fun MemorySheet(
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { submitNew() }),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false
             )
 
             OrbitSectionHeader(
@@ -203,44 +200,39 @@ fun MemorySheet(
                 )
             }
             if (items.isNotEmpty() && visible.isEmpty()) {
-                Surface(
-                    shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, orbit.line),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(R.string.memory_no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(OrbitTheme.space.l)
-                    )
-                }
+                Text(
+                    stringResource(R.string.memory_no_matches),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = orbit.muted,
+                    modifier = Modifier.padding(horizontal = space.xs, vertical = space.s)
+                )
             }
             visible.forEach { item ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (editingId == item.id) {
                         Column(modifier = Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-                            OutlinedTextField(
+                            OrbitTextField(
                                 value = editText,
                                 onValueChange = {
                                     editText = it.take(UserMemory.MAX_ITEM_CHARS)
                                     editError = null
                                 },
-                                label = { Text(uiResources.getString(R.string.ui_edit_note)) },
-                                supportingText = { Text(editError ?: "${editText.length} / ${UserMemory.MAX_ITEM_CHARS}") },
+                                label = uiResources.getString(R.string.ui_edit_note),
+                                supportingText = editError ?: "${editText.length} / ${UserMemory.MAX_ITEM_CHARS}",
                                 isError = editError != null,
                                 maxLines = 4,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = false
                             )
                             FlowRow(modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                                 TextButton(onClick = { editingId = null; editError = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-                                TextButton(
+                                OrbitButton(
+                                    uiResources.getString(R.string.reply_code_save),
                                     enabled = editText.isNotBlank(),
                                     onClick = {
                                         val unchanged = UserMemory.clean(editText) == item.text
@@ -250,8 +242,9 @@ fun MemorySheet(
                                         } else {
                                             editError = uiResources.getString(R.string.ui_another_note_already_says_that)
                                         }
-                                    }
-                                ) { Text(uiResources.getString(R.string.reply_code_save)) }
+                                    },
+                                    style = OrbitButtonStyle.Secondary
+                                )
                             }
                         }
                     } else {

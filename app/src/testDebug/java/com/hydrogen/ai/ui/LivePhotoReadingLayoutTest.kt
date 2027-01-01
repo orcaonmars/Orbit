@@ -23,7 +23,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,6 +43,7 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.WhatsNew
 import com.hydrogen.ai.network.ChatBackend
@@ -74,7 +74,44 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class LivePhotoReadingLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
+
+    @Test fun coverageAndRetryStayReadableAtLargeType() {
+        var retries = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                HydrogenAITheme(darkTheme = true) {
+                    PhotoCoverageNotice(PhotoCoverage((46..60).toList(), listOf(2, 41, 42, 43, 44, 45)),
+                        canRetry = true, sending = false) { retries++ }
+                }
+            }
+        }
+        compose.onNodeWithText("Orbit couldn’t confirm delivery of photos 46–60.", substring = true)
+            .assertIsDisplayed()
+        compose.onNodeWithText("Photos 2, 41–45 were available only in the overview.", substring = true)
+            .assertIsDisplayed()
+        val retry = compose.onNodeWithText("Retry incomplete batches").assertIsDisplayed().assertIsEnabled()
+        val bounds = retry.getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= 48.dp)
+        retry.performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun chineseCoverageShowsSingleMissingPhotoWithoutAnUnsafeRetry() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                HydrogenAITheme(darkTheme = false) {
+                    PhotoCoverageNotice(PhotoCoverage(listOf(8), listOf(1, 2), maybeCounted = true),
+                        canRetry = false, sending = false) { error("Old reply") }
+                }
+            }
+        }
+        compose.onNodeWithText("Orbit 无法确认第 8 张照片是否发送成功。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("第 1–2 张照片只出现在总览图中。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("服务商仍可能把未完成的请求计入用量。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("重试未完成的批次").assertDoesNotExist()
+    }
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun realChatKeepsTheRangeAndFocusedStopVisibleAtLargeType() {
@@ -108,7 +145,9 @@ class LivePhotoReadingLayoutTest {
                 }
             },
             imageSheetComposer = object : ImageSheetComposer {
-                override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int) =
+                override suspend fun compose(
+                    items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+                ) =
                     items.first().copy(id = "sheet-$firstNumber")
                 override fun discard(item: AttachmentManifestItem) = Unit
             }
@@ -139,9 +178,9 @@ class LivePhotoReadingLayoutTest {
                 photos.forEach { check(model.addStagedAttachment(it)) }
                 model.updateDraft("Find the cheapest item")
             }
-            val stack = compose.onNodeWithContentDescription("Review 200 photos")
+            val stack = compose.onNodeWithContentDescription("196 more photos")
             stack.performScrollTo().activateByKeyboard()
-            compose.onNodeWithText("Photo 1 of 200").assertIsDisplayed()
+            compose.onNodeWithText("Photo 5 of 200").assertIsDisplayed()
             compose.onNodeWithContentDescription("Close preview").performClick()
             assertEquals("Reviewing the private copies does not send", 0, requests.get())
             assertEquals(200, model.uiState.value.stagedAttachments.size)
@@ -160,7 +199,7 @@ class LivePhotoReadingLayoutTest {
             assertEquals(200, status.total)
             val caption = compose.onNodeWithText("Reading 1 to 40 of 200", useUnmergedTree = true)
             val ring = compose.onNodeWithContentDescription("Photo reading progress", useUnmergedTree = true)
-            val stop = compose.onNodeWithContentDescription("Stop response")
+            val stop = compose.onNodeWithContentDescription("Stop reply")
             fun assertVisibleProgress(): Float {
                 caption.assertIsDisplayed().assertTextFits()
                 ring.assertIsDisplayed()

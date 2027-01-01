@@ -19,11 +19,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -46,7 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class ChatLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     @Test fun attachmentChoicesStackAndGiveEverySourceATarget() {
         val selected = mutableListOf<String>()
@@ -81,9 +82,14 @@ class ChatLayoutTest {
                 }
             }
         }
-        for (action in listOf("Send message", "Stop response")) {
-            compose.onNodeWithContentDescription(action)
-                .assertIsDisplayed().assertHasClickAction().performClick()
+        for ((action, order) in listOf("Send message" to null, "Stop reply" to -1f)) {
+            val button = compose.onNodeWithContentDescription(action).assertIsDisplayed().assertHasClickAction()
+            val node = button.fetchSemanticsNode()
+            // Stop comes first in the composer; the group keeps it from jumping ahead of the rest of the screen.
+            assertEquals(action, order, node.config.getOrNull(SemanticsProperties.TraversalIndex))
+            assertEquals(true, generateSequence(node.parent) { it.parent }
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.IsTraversalGroup) })
+            button.performClick()
         }
         compose.runOnIdle { assertEquals(listOf("send", "stop"), events) }
     }
@@ -147,18 +153,22 @@ class ChatLayoutTest {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 EmptyChatPlaceholder(
                     configured = false, onOpenSettings = { events.add("settings") },
-                    onSetupProvider = { events.add("setup") }, onOpenDesktop = { events.add("desktop") },
+                    onSetupProvider = { events.add(it.name) }, onOpenDesktop = { events.add("desktop") },
                     onUsePrompt = {}
                 )
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assertTextFits()
-        for (title in listOf("Google Gemini", "More providers", "Orbit Desktop")) {
+        for (title in listOf("Get a free Gemini key", "More providers", "OpenRouter free models", "A model on your PC")) {
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
             compose.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp)
                 .assertHasClickAction().performClick()
+            when (title) {
+                "OpenRouter free models" -> compose.onNodeWithText("Paste a key instead").performScrollTo().performClick()
+                "A model on your PC" -> compose.onNodeWithText("Orbit Desktop").performScrollTo().performClick()
+            }
         }
-        compose.runOnIdle { assertEquals(listOf("setup", "settings", "desktop"), events) }
+        compose.runOnIdle { assertEquals(listOf("GOOGLE_GEMINI", "settings", "OPENROUTER", "desktop"), events) }
     }
 
     @Test fun unavailableAttachmentsHaveADistinctSpokenLabel() {

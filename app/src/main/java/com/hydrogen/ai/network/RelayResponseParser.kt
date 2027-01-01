@@ -19,7 +19,8 @@ data class ToolCallFragment(
     val index: Int,
     val id: String?,
     val name: String?,
-    val arguments: String?
+    val arguments: String?,
+    internal val chatSignatures: Map<String, String> = emptyMap()
 )
 
 data class ParsedAssistantChunk(
@@ -110,7 +111,8 @@ object RelayResponseParser {
             val index = (obj["index"] as? JsonPrimitive)?.intOrNull ?: position
             if (index < 0) return@mapIndexedNotNull null
             ToolCallFragment(index, obj["id"].stringValue(), fn?.get("name").stringValue(),
-                fn?.get("arguments").stringValue() ?: (fn?.get("arguments") as? JsonObject)?.toString())
+                fn?.get("arguments").stringValue() ?: (fn?.get("arguments") as? JsonObject)?.toString(),
+                ToolMessages.chatSignatures(obj))
         }.orEmpty() else emptyList()
         val toolCalls = if (fragmented) emptyList() else rawCalls?.mapIndexedNotNull { position, el ->
             val obj = el as? JsonObject ?: return@mapIndexedNotNull null
@@ -119,7 +121,8 @@ object RelayResponseParser {
             ToolCallRecord(
                 id = obj["id"].stringValue() ?: "call_${name}_$position",
                 name = name,
-                argumentsJson = (fn["arguments"].stringValue() ?: (fn["arguments"] as? JsonObject)?.toString() ?: "{}")
+                argumentsJson = (fn["arguments"].stringValue() ?: (fn["arguments"] as? JsonObject)?.toString() ?: "{}"),
+                chatSignatures = ToolMessages.chatSignatures(obj)
             )
         }.orEmpty()
         return ParsedAssistantChunk(

@@ -57,7 +57,7 @@ class CompanionStatusUxContractTest {
     @Test
     fun pairedCardMovesFromUncheckedToConnectedWithTwoSharedFolders() {
         assertEquals("Paired with your PC", CompanionStatusText.headline(paired = true))
-        assertEquals(listOf("Not checked yet. Tap Check connection."), CompanionStatusText.summary(true, null))
+        assertEquals(listOf("Not checked yet. Tap Check pairing."), CompanionStatusText.summary(true, null))
         assertNull(CompanionStatusText.safetyNote(null))
         assertNull(CompanionStatusText.safetyWarning(null))
 
@@ -123,7 +123,7 @@ class CompanionStatusUxContractTest {
         val health = snapshot(status = "unpaired", workEnabled = false, roots = 0, caps = noCaps)
         assertEquals(
             listOf(
-                "Service: synthetic-companion v9.9.9 (unpaired)",
+                "Server: synthetic-companion v9.9.9 (unpaired)",
                 "Shared folders: 0, PC work: off, Paired phones: 0",
                 "Approval required: true",
                 "Offers: none",
@@ -189,7 +189,7 @@ class CompanionStatusUxContractTest {
             CompanionStatusText.approvalLine(" Waiting_Review ", waiting = true)
         )
         assertEquals(
-            "Status on your PC is unavailable. Tap Check connection.",
+            "Status on your PC is unavailable. Tap Check pairing.",
             CompanionStatusText.approvalLine("", waiting = true)
         )
     }
@@ -203,7 +203,7 @@ class CompanionStatusUxContractTest {
         )
         val lan = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that it is sharing files and the address is right, then tap Check pairing.",
             lan
         )
         assertFalse(lan.contains("Wi-Fi mode"))

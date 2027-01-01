@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.runtime.mutableFloatStateOf
 import android.content.Context
 import androidx.annotation.StringRes
@@ -8,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.hydrogen.ai.ui.math.mathSpeech
 import com.hydrogen.ai.ui.voice.SpeechFocus
 import com.hydrogen.ai.model.PlaybackGeneration
 import com.hydrogen.ai.model.ReplyPlaybackPolicy
@@ -74,7 +75,7 @@ class MessageSpeaker(context: Context) {
 
     /** Reads [markdown] aloud from the start. False when there is nothing speakable in it. */
     fun speak(messageId: String, markdown: String): Boolean {
-        val chunks = SpeakableText.chunk(SpeakableText.fromMarkdown(markdown))
+        val chunks = SpeakableText.chunk(SpeakableText.fromMarkdown(markdown, codeNote = null, formula = ::mathSpeech))
         if (chunks.isEmpty()) return false
         playback.advance()
         paused = false
@@ -141,7 +142,7 @@ class MessageSpeaker(context: Context) {
         val id = speakingId
         shutdown()
         if (id != null) {
-            Toast.makeText(appContext, reason, Toast.LENGTH_LONG).show()
+            OrbitNotices.show(reason)
             onFinished?.invoke(id, false)
         }
     }

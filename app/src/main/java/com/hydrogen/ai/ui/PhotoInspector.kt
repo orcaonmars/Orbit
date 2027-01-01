@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -23,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -201,15 +201,14 @@ private fun PhotoNumberEntry(count: Int, onGo: (Int) -> Unit) {
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = OrbitTheme.space.m),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
-        OutlinedTextField(
+        OrbitTextField(
             value = input,
             onValueChange = { input = it.take(11) },
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            label = { Text(uiResources.getString(R.string.ui_number)) },
-            supportingText = { Text(uiResources.getString(R.string.ui_choose_1_to, count)) },
+            label = uiResources.getString(R.string.ui_number),
+            supportingText = uiResources.getString(R.string.ui_choose_1_to, count),
             isError = input.isNotEmpty() && number == null,
             singleLine = true,
-            shape = OrbitTheme.shapes.m,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { go() })
         )

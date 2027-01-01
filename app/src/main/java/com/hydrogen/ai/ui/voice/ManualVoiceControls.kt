@@ -13,11 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,56 +21,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
 
 /** Choose before permission or capture. A new session never silently inherits an open microphone. */
 @Composable
-internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, onDismiss: () -> Unit, onLive: (() -> Unit)? = null) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        shape = OrbitTheme.shapes.xl,
-        title = { Text(uiResources.getString(R.string.ui_voice_chat), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium) },
-        text = {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
-            ) {
-                VoiceChoice(uiResources.getString(R.string.ui_push_to_talk_03fc694), uiResources.getString(R.string.ui_hold_and_release_to_send_or_tap_the_center)) { onSelect(true) }
-                VoiceChoice(uiResources.getString(R.string.ui_hands_free_1209697), uiResources.getString(R.string.ui_listen_now_and_after_each_reply_pausing_sends_your)) { onSelect(false) }
-                Text(note, Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+    OrbitDialog(
+        title = uiResources.getString(R.string.ui_voice_chat),
+        onDismiss = onDismiss,
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { onDismiss() }
+    ) {
+        VoiceChoice(uiResources.getString(R.string.ui_push_to_talk_03fc694), uiResources.getString(R.string.ui_hold_and_release_to_send_or_tap_the_center)) { onSelect(true) }
+        VoiceChoice(uiResources.getString(R.string.ui_hands_free_1209697), uiResources.getString(R.string.ui_listen_now_and_after_each_reply_pausing_sends_your)) { onSelect(false) }
+        Text(note, Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
+        if (onLive != null) VoiceChoice(uiResources.getString(R.string.live_title), uiResources.getString(R.string.live_hint), onLive)
+    }
 }
 
 @Composable
-private fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
+internal fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(OrbitTheme.shapes.l).background(OrbitTheme.colors.surface2)
             .clickable(role = Role.Button, onClick = select).padding(OrbitTheme.space.m)
     ) {
-        Text(title, Modifier.fillMaxWidth(), color = OrbitTheme.colors.accent, style = OrbitTheme.type.titleMedium)
+        Text(title, Modifier.fillMaxWidth(), color = OrbitTheme.colors.text, style = OrbitTheme.type.titleSmall)
         Text(detail, Modifier.fillMaxWidth(), color = OrbitTheme.colors.text, style = OrbitTheme.type.bodyMedium)
     }
 }
 
 /** The adjacent tap button provides the same turn without holding, including with TalkBack and keys. */
 @Composable
-internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
+internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?, heldLabel: Int = R.string.ui_release_to_send) {
     val uiResources = LocalResources.current
     val start by rememberUpdatedState(onHold)
     val colors = OrbitTheme.colors
     Column(
         Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             .clip(OrbitTheme.shapes.l).background(if (held) colors.accentFill else colors.surface2)
+            .then(if (held) Modifier.accentEdge(colors, OrbitTheme.shapes.l) else Modifier)
             .semantics(mergeDescendants = true) { hideFromAccessibility() }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -96,8 +88,8 @@ internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
             }.padding(OrbitTheme.space.s),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(if (held) uiResources.getString(R.string.ui_release_to_send) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
+        Text(if (held) uiResources.getString(heldLabel) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center, color = if (held) colors.onAccent else colors.accent,
-            style = OrbitTheme.type.labelLarge)
+            style = OrbitTheme.type.bodyMedium)
     }
 }

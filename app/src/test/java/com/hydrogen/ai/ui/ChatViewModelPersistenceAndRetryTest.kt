@@ -78,6 +78,7 @@ class ChatViewModelPersistenceAndRetryTest {
                 updatedAtEpochMs = 200L,
                 route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
                 modelId = "gemini-2.5-flash",
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
                 messages = listOf(
                     ChatMessage(
                         id = "u1",
@@ -436,6 +437,8 @@ class ChatViewModelPersistenceAndRetryTest {
 
             vm.updateDraft("Check three images")
             vm.sendMessage()
+            assertEquals(3, vm.uiState.value.photoJobPrompt!!.review.requests)
+            vm.confirmPhotoJob()
             advanceUntilIdle()
             // Once sent, the tray is gone and the notice says what happened to the photos.
             assertEquals(1, vm.uiState.value.preflightWarnings.size)
@@ -593,7 +596,8 @@ class ChatViewModelPersistenceAndRetryTest {
             val answer = ChatMessage(id = "old-answer", correlationId = "old", role = MessageRole.ASSISTANT,
                 content = "y".repeat(20000), createdAtEpochMs = 2L, status = MessageStatus.COMPLETED)
             store.saveConversations(listOf(Conversation(id = "long", title = "Long", createdAtEpochMs = 1L,
-                updatedAtEpochMs = 2L, route = config.route, modelId = config.modelId, messages = listOf(old, answer))))
+                updatedAtEpochMs = 2L, route = config.route, modelId = config.modelId, messages = listOf(old, answer),
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config))))
             val captured = mutableListOf<ChatDispatchRequest>()
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
@@ -741,6 +745,60 @@ class ChatViewModelPersistenceAndRetryTest {
     }
 
     @Test
+    fun aSlowDiskNeverHoldsUpTheWordsOfAReplyInALongHistory() = runTest(testDispatcher) {
+        val root = Files.createTempDirectory("hydrogen-vm-slow-disk").toFile()
+        try {
+            val text = "Words about the harbour and the early ferry. ".repeat(23_000)
+            val old = (0 until 20).map { i -> Conversation("old$i", "Old $i", 1L, 2L + i, modelId = "gemini-2.5-flash",
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
+                messages = listOf(ChatMessage("m$i", "m$i", MessageRole.USER, text, 1L))) }
+            assertTrue(old.sumOf { it.messages.single().content.length } > 20_000_000)
+            val files = FileConversationStore(root, testDispatcher)
+            files.saveConversations(old)
+            val saves = mutableListOf<Long>()
+            var writing = 0
+            val slow = object : ConversationStore by files {
+                override suspend fun saveConversations(conversations: List<Conversation>) {
+                    assertEquals("Saves never overlap", 1, ++writing)
+                    saves += testScheduler.currentTime
+                    kotlinx.coroutines.delay(1_500)
+                    files.saveConversations(conversations)
+                    writing--
+                }
+            }
+            var streamed = 0L
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = RelayHealthResult.Reachable(true, "ok")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                    val start = testScheduler.currentTime
+                    repeat(200) { i ->
+                        kotlinx.coroutines.delay(50)
+                        onStreamDelta(StreamDelta(textDelta = "$i "))
+                    }
+                    streamed = testScheduler.currentTime - start
+                    return ChatDispatchResult.Success((0 until 200).joinToString("") { "$it " }, config.modelId, wasStreamed = true)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(slow, FakeConfigStore(testConfig()), creds, backend) { testScheduler.currentTime }
+            advanceUntilIdle()
+            saves.clear()
+            vm.updateDraft("Tell me more")
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals("Only the 200 waits of 50 ms, none for the disk", 10_000L, streamed)
+            // The question, one save about every 2 s of the 10 s, and the finished reply.
+            assertTrue("${saves.size} saves", saves.size in 6..8)
+            saves.drop(1).dropLast(1).zipWithNext { a, b -> assertTrue("$saves", b - a >= 1_900) }
+            val stored = files.loadConversations()
+            assertEquals(20, stored.size)
+            assertEquals(vm.uiState.value.activeConversation!!.messages.last().content, stored.first().messages.last().content)
+            assertEquals(MessageStatus.COMPLETED, stored.first().messages.last().status)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun temporaryChatStreamingNeverCheckpointsToStorage() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-temp-checkpoint").toFile()
         val holdForever = CompletableDeferred<Unit>()
@@ -827,11 +885,14 @@ class ChatViewModelPersistenceAndRetryTest {
                     failWrites = true
                     now = 3_500L
                     repeat(100) { onStreamDelta(StreamDelta(textDelta = "x")) }
+                    // Saving no longer holds the words up, so let the attempt run.
+                    repeat(50) { kotlinx.coroutines.yield() }
                     // Only the first attempt in this time window may hit the failed store.
                     val attemptedBeforeRecovery = saveCount
                     failWrites = false
                     now = 6_000L
                     onStreamDelta(StreamDelta(textDelta = " recovered"))
+                    repeat(50) { kotlinx.coroutines.yield() }
                     recoverySaveIncrement = saveCount - attemptedBeforeRecovery
                     checkpointed.complete(Unit)
                     hold.await()
@@ -950,6 +1011,98 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(MessageStatus.COMPLETED, answer.status)
             assertEquals("Fresh answer", answer.content)
             assertFalse(vm.uiState.value.isSending)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aReplyInterruptedMidChatIsNeverResentAloneAndRetryKeepsItsTextAndTheLaterMessages() = runTest(testDispatcher) {
+        val directory = Files.createTempDirectory("orbit-mid-chat-retry").toFile()
+        try {
+            val store: ConversationStore = FileConversationStore(directory, testDispatcher)
+            fun message(id: String, role: MessageRole, text: String, status: MessageStatus = MessageStatus.COMPLETED) =
+                ChatMessage(id = id, correlationId = "c-$id", role = role, content = text, createdAtEpochMs = 1L, status = status)
+            store.saveConversations(listOf(Conversation(
+                id = "chat", title = "Chat", createdAtEpochMs = 1L, updatedAtEpochMs = 2L,
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash",
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
+                messages = listOf(
+                    message("u1", MessageRole.USER, "First"),
+                    message("a1", MessageRole.ASSISTANT, "Half an answer", MessageStatus.STREAMING),
+                    message("u2", MessageRole.USER, "Second"),
+                    message("a2", MessageRole.ASSISTANT, "Later answer")
+                )
+            )))
+            var calls = 0
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    calls++
+                    return ChatDispatchResult.Success("Whole answer", config.modelId, wasStreamed = false)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend)
+            advanceUntilIdle()
+            assertEquals("Reopening must not resend", 0, calls)
+            val interrupted = vm.uiState.value.activeConversation!!.messages[1]
+            assertTrue(interrupted.error!!.userMessage.contains("may still count it"))
+
+            vm.retryMessage("a1")
+            advanceUntilIdle()
+
+            assertEquals(1, calls)
+            val saved = store.loadConversations().single().messages
+            assertEquals(listOf("First", "Whole answer", "Second", "Later answer"), saved.map { it.content })
+            assertEquals(listOf("Half an answer"), saved[1].otherVersions.single().messages.map { it.content })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun openingASearchResultShowsTheVersionThatHoldsTheWordsAndKeepsTheOther() = runTest(testDispatcher) {
+        val directory = Files.createTempDirectory("orbit-search-version").toFile()
+        try {
+            val store: ConversationStore = FileConversationStore(directory, testDispatcher)
+            fun message(id: String, role: MessageRole, text: String) =
+                ChatMessage(id = id, correlationId = "c-$id", role = role, content = text, createdAtEpochMs = 1L)
+            fun chat(id: String, updated: Long, messages: List<ChatMessage>) = Conversation(
+                id = id, title = id, createdAtEpochMs = 1L, updatedAtEpochMs = updated,
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash", messages = messages)
+            val versions = com.hydrogen.ai.model.MessageVersions.addVersion(
+                listOf(message("q", MessageRole.USER, "Name a tree"), message("old", MessageRole.ASSISTANT, "A redwood")),
+                1, message("new", MessageRole.ASSISTANT, "An oak"))
+            store.saveConversations(listOf(
+                chat("other", 9L, listOf(message("o", MessageRole.USER, "Hello"))), chat("trees", 2L, versions)))
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult = error("Searching must not send anything")
+            }
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), InMemoryRelayCredentialStore(), backend)
+            advanceUntilIdle()
+
+            vm.openSearchResult("trees", "oak")
+            advanceUntilIdle()
+            assertEquals("An oak", vm.uiState.value.activeConversation!!.messages.last().content)
+
+            vm.openSearchResult("trees", " redwood ")
+            advanceUntilIdle()
+            val opened = vm.uiState.value.activeConversation!!
+            assertEquals("trees", opened.id)
+            assertEquals("A redwood", opened.messages.last().content)
+            assertEquals("Reading must not move the chat", 2L, opened.updatedAtEpochMs)
+            val saved = store.loadConversations().first { it.id == "trees" }.messages.last()
+            assertEquals("An oak", saved.otherVersions.single().messages.single().content)
         } finally {
             directory.deleteRecursively()
         }

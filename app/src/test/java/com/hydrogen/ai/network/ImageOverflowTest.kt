@@ -255,7 +255,9 @@ class ImageOverflowTest {
     ) : ImageSheetComposer {
         val made = mutableListOf<Pair<List<String>, Int>>()
         val discarded = mutableListOf<String>()
-        override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+        override suspend fun compose(
+            items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+        ): AttachmentManifestItem {
             onCompose?.invoke(made.size + 1)
             made += items.map { it.id } to firstNumber
             return AttachmentManifestItem("sheet${made.size}", "grid", "image/jpeg", 1L, "file:/cache/sheet${made.size}.jpg")
@@ -304,13 +306,15 @@ class ImageOverflowTest {
 
     @Test fun aFailedGridIsReportedInsteadOfMisnumbered() = runTest {
         val failing = object : ImageSheetComposer {
-            override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem? = null
+            override suspend fun compose(
+                items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+            ): AttachmentManifestItem? = null
             override fun discard(item: AttachmentManifestItem) = Unit
         }
         val packed = DispatchImagePacker(failing).pack(request(listOf(user("u", "", (1..9).map(::image)))), 8)
         val sent = packed.request.messages.single()
         assertEquals((1..7).map { "p$it" }, sent.attachments.map { it.id })
-        assertEquals("[Orbit note: 2 of the 9 photos could not be included.]", sent.content)
+        assertEquals("[Orbit note: photos 8 to 9 could not be attached. Do not guess at missing photos.]", sent.content)
         assertEquals(setOf("p8", "p9"), packed.request.omittedAttachmentIds)
     }
 

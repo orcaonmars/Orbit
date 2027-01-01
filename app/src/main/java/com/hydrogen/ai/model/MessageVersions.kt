@@ -32,6 +32,15 @@ object MessageVersions {
         return messages.take(index) + newFirst.copy(otherVersions = all, versionIndex = all.size)
     }
 
+    /**
+     * Like [addVersion], but the messages after [index] stay with [newFirst]. The old message is kept alone, for a
+     * retry in the middle of a chat that must not hide what was said later.
+     */
+    fun addVersionKeepingRest(messages: List<ChatMessage>, index: Int, newFirst: ChatMessage): List<ChatMessage> {
+        require(index in messages.indices) { "No message at $index" }
+        return addVersion(messages.take(index + 1), index, newFirst) + messages.drop(index + 1)
+    }
+
     /** Shows version [target] (from 0) of the turn starting at [index]. Returns [messages] itself when nothing changes. */
     fun switchTo(messages: List<ChatMessage>, index: Int, target: Int): List<ChatMessage> {
         if (index !in messages.indices) return messages
@@ -45,6 +54,25 @@ object MessageVersions {
         if (chosen.isEmpty()) return messages
         val rest = all.filterIndexed { i, _ -> i != target }
         return messages.take(index) + chosen.first().copy(otherVersions = rest, versionIndex = target) + chosen.drop(1)
+    }
+
+    /**
+     * [messages] switched to show a message that fits [wanted], preferring what is shown already and then newer turns.
+     * Null when no version holds one.
+     */
+    fun revealing(messages: List<ChatMessage>, wanted: (ChatMessage) -> Boolean): List<ChatMessage>? {
+        if (messages.any(wanted)) return messages
+        for (index in messages.indices.reversed()) {
+            for (target in count(messages[index]) - 1 downTo 0) {
+                val switched = switchTo(messages, index, target)
+                if (switched === messages) continue
+                // A stored version is always a smaller tree than the one around it, so this ends.
+                val stored = switched.drop(index).let { listOf(it.first().withoutVersions()) + it.drop(1) }
+                val found = revealing(stored, wanted) ?: continue
+                return switched.take(index + 1) + found.drop(1)
+            }
+        }
+        return null
     }
 
     /** Every message, hidden versions included, for questions like "does any message still use this file". */

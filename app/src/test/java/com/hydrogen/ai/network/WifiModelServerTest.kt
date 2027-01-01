@@ -11,6 +11,7 @@ import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.RequestStep
 import com.hydrogen.ai.ui.pcServerChoices
 import com.hydrogen.ai.ui.urlHint
 import java.io.BufferedInputStream
@@ -218,6 +219,23 @@ class WifiModelServerTest {
     }
 
     @Test
+    fun aFailureOverWifiSaysHowFarItGot() {
+        fun lastStep(port: Int): RequestStep? {
+            val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, wifiUrl(port), "qwen3-8b", streamingEnabled = false)
+            val result = runBlocking { backend().sendChat(request(stream = false), config, null) { } }
+            return (result as ChatDispatchResult.Failure).error.lastStep
+        }
+        assertEquals(RequestStep.CONNECTING, lastStep(ServerSocket(0).use { it.localPort }))
+        RawServer { _, _ -> }.use { server ->
+            assertEquals(RequestStep.SENT, lastStep(server.port))
+            assertEquals(1, server.requests.size)
+        }
+        RawServer { _, out -> out.write(jsonReply(500, "{}")) }.use { server ->
+            assertEquals(RequestStep.REPLY_STARTED, lastStep(server.port))
+        }
+    }
+
+    @Test
     fun nonStreamedChatWithContentLengthOrReadToCloseWorks() {
         val reply = """{"id":"x","object":"chat.completion","model":"qwen3-8b","choices":[{"index":0,"message":{"role":"assistant","content":"Blue"},"finish_reason":"stop"}]}"""
         // Content-Length body
@@ -292,7 +310,8 @@ class WifiModelServerTest {
         val health = runBlocking { backend().checkHealth(config, null) }
         val healthMessage = (health as RelayHealthResult.Failure).error.userMessage
         assertEquals(HttpGeminiHydrogenRelayBackend.wifiUnreachableMessage(wifiUrl(closedPort)), healthMessage)
-        assertTrue(healthMessage.contains("OLLAMA_HOST=0.0.0.0"))
+        assertTrue(healthMessage.contains("set OLLAMA_HOST to the PC's private address and port"))
+        assertFalse("Never open Ollama on every network", healthMessage.contains("0.0.0.0"))
         assertTrue(healthMessage.contains("Private networks only"))
     }
 

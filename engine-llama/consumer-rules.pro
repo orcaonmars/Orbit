@@ -1,0 +1,3 @@
+-keep class com.orbit.engine.NativeEngine { *; }
+-keep interface com.orbit.engine.NativeEngine$Sink { *; }
+-keepclassmembers class * implements com.orbit.engine.NativeEngine$Sink { void chunk(byte[]); }

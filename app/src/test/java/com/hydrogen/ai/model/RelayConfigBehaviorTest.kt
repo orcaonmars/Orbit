@@ -84,7 +84,7 @@ class RelayConfigBehaviorTest {
 
     @Test fun anthropicExplainsWhoBills() {
         val caps = RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES).capabilities()
-        assertEquals("Limits and billing come from your account with this service. Orbit never pays for anything.",
+        assertEquals("Limits and billing come from your account with this provider. Orbit never pays for anything.",
             caps.sharedQuotaNote)
         assertEquals(ProviderCapabilities().sharedQuotaNote,
             RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY).capabilities().sharedQuotaNote)

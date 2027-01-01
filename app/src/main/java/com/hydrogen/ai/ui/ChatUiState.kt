@@ -12,6 +12,7 @@ import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.ProviderCapabilities
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.RelayConfig
 
@@ -79,6 +80,8 @@ data class PhotoReadingStatus(val replyId: String, val first: Int, val last: Int
 /** A reply that is waiting before it tries again, with the line to show in place of Thinking. */
 data class ReplyWait(val replyId: String, val label: String)
 
+data class ReplyAsked(val replyId: String, val atEpochMs: Long)
+
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
@@ -86,7 +89,11 @@ data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
     val activeConversationId: String? = null,
     val draftText: String = "",
+    /** Long pastes of this session, which the message box shows as cards. Never saved: the draft has every word. */
+    val pastes: List<String> = emptyList(),
     val parkedDrafts: Map<String, ParkedChatDraft> = emptyMap(),
+    /** Messages of every chat that wait for a reply to finish, in the order they will go. */
+    val queued: List<QueuedMessage> = emptyList(),
     val stagedAttachments: List<AttachmentManifestItem> = emptyList(),
     val preflightWarnings: List<String> = emptyList(),
     val relayConfig: RelayConfig = RelayConfig(),
@@ -103,6 +110,8 @@ data class ChatUiState(
     /** A sent message of yours being edited in the composer; sending makes a new version of it (the old one is kept). */
     val editingMessageId: String? = null,
     val draftBeforeEdit: ParkedChatDraft? = null,
+    /** Unsent edits by chat, without the one in the message box. Read them with [editsOf]. */
+    val unsentEdits: Map<String, ChatEdits> = emptyMap(),
     /** Notes the user asked Orbit to remember; stored only on this device and added to the system message. */
     val memoryItems: List<MemoryItem> = emptyList(),
     val memoryEnabled: Boolean = true,
@@ -123,16 +132,19 @@ data class ChatUiState(
     val photoReading: PhotoReadingStatus? = null,
     /** Set while Orbit asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
     val photoJobPrompt: PhotoJobPrompt? = null,
-    /** True only for the one send the person just approved in [photoJobPrompt]. Never saved. */
-    val photoJobConfirmed: Boolean = false,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
+    /** When the newest reply was asked for, so a long wait can say how long it has been. Never saved. */
+    val replyAsked: ReplyAsked? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
     val importingPhotoChats: Set<String> = emptySet(),
     /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */
     internal val temporaryProfileGrant: String? = null,
     /** A provider handoff waiting for the person to read what would be sent. */
     val relayReview: RelayReviewPrompt? = null,
+    /** A tool a model wants to use, waiting for a yes or no. */
+    val toolAsk: com.hydrogen.ai.mcp.ToolAsk? = null,
+    val pictureSheet: PictureSheet? = null,
     val relayOrder: com.hydrogen.ai.data.RelayOrder = com.hydrogen.ai.data.RelayOrder()
 ) {
     val importingPhotos: Boolean
@@ -142,6 +154,22 @@ data class ChatUiState(
     /** The open chat's project, if it has one that still exists. */
     val activeProject: com.hydrogen.ai.model.Project?
         get() = com.hydrogen.ai.model.Projects.projectOf(activeConversation, projects)
+
+    /**
+     * The open chat's saved service and model when they can't be restored, for example an address Orbit no longer
+     * accepts. The next message would go to [relayConfig] instead, so the chat says so. Choosing a model clears it.
+     */
+    val unavailableConnection: com.hydrogen.ai.model.ChatConnectionPreference?
+        get() = activeConversation?.preferredConnection?.takeIf { it.applyTo(relayConfig) == null }
+
+    /**
+     * True when the open chat has messages but no saved service, as after restoring a backup. [relayConfig] is then
+     * only what was used last, perhaps in another chat, so nothing is sent until the person picks a model or keeps
+     * this one. A connection that can't be saved is never asked about, because the answer couldn't be kept.
+     */
+    val needsConnectionChoice: Boolean
+        get() = readiness.configured && activeConversation?.let { it.messages.isNotEmpty() && it.preferredConnection == null } == true &&
+            com.hydrogen.ai.model.ChatConnectionPreference.capture(relayConfig) != null
 
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeConversationId }
@@ -157,7 +185,12 @@ data class ChatUiState(
     internal val activeTemporaryGrant: String?
         get() = temporaryProfileGrant?.takeIf { isTemporaryChat && !personal.isEmpty && !relayConfig.webSearchEnabled }
 
-    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean) = PrivacyFacts(
+    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean, toolServers: Int = 0, chatSync: Boolean = false,
+        onlineBackup: Boolean = false, scheduled: Boolean = false) = PrivacyFacts(
+        scheduledPrompts = scheduled,
+        onDeviceModelChosen = relayConfig.route == ProviderRoute.LOCAL_OFFLINE && relayConfig.isConfigured,
+        onlineBackup = onlineBackup,
+        chatSync = chatSync,
         route = relayConfig.route,
         endpointUrl = relayConfig.effectiveBaseUrl,
         companionPaired = companion.isPaired,
@@ -166,7 +199,8 @@ data class ChatUiState(
         memoryEnabled = memoryEnabled,
         savedPromptCount = promptCount,
         hasPersonalProfile = !personal.isEmpty,
-        desktopPaired = desktopPaired
+        desktopPaired = desktopPaired,
+        toolServers = toolServers
     )
 }
 
@@ -184,17 +218,52 @@ data class RelayReviewPrompt(
     val summarized: Boolean,
     val photoCount: Int,
     val continuing: Boolean,
-    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>
+    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>,
+    val spendReview: SendReview? = null
 )
 
-/** What the ask-first dialog shows: the photos, the requests they take, and the price where Orbit knows it. */
-data class PhotoJobPrompt(
-    /** The chat this send belongs to; Send does nothing if another chat is open by then. */
-    val conversationId: String?,
+internal sealed interface ChatSend {
+    data object Draft : ChatSend
+    /** [continuing] asks only for the rest of a stopped reply. */
+    data class Retry(val messageId: String, val continuing: Boolean = false) : ChatSend
+    data class Compare(val modelId: String) : ChatSend
+}
+
+/** What the selected model would cost and how many photo requests it needs. */
+data class SendReview(
     val photos: Int,
     val requests: Int,
     val nanoUsd: Long?,
     val spentNanoUsd: Long,
     val capNanoUsd: Long?,
-    val reachesCap: Boolean
+    val reachesCap: Boolean,
+    val recoveringPhotos: Boolean,
+    /** Where it would go: the service's name, or the address of a server that is not a known service. */
+    val destination: String = "",
+    val modelId: String = "",
+    /** Sent over plain http to a server on the local network. */
+    val unencrypted: Boolean = false,
+    /** Earlier requests in this chat with no known cost, so [spentNanoUsd] leaves them out. */
+    val unpricedRequests: Int = 0,
+    /** Photos and files of the question that a restore couldn't bring back, so it would go without them. */
+    val missingFiles: Int = 0
 )
+
+/** A one-use review bound to the chat, request and connection that produced the estimate. Never saved. */
+class PhotoJobPrompt internal constructor(
+    state: ChatUiState,
+    internal val action: ChatSend,
+    val review: SendReview
+) {
+    private val chat = state.activeConversation
+    private val connection = state.relayConfig
+    private val grant = state.activeTemporaryGrant
+    private val draft = state.draftText
+    private val attachments = state.stagedAttachments
+    private val editing = state.editingMessageId
+
+    internal fun matches(state: ChatUiState): Boolean =
+        chat == state.activeConversation && connection == state.relayConfig && grant == state.activeTemporaryGrant &&
+            (action != ChatSend.Draft || (draft == state.draftText && attachments == state.stagedAttachments &&
+                editing == state.editingMessageId))
+}

@@ -11,7 +11,7 @@ object ContextWindowTrimmer {
     const val LARGE_CONTEXT_BUDGET_CHARS = 400_000
 
     /**
-     * Well-known hosted services (OpenAI, Anthropic, Google, OpenRouter, Mistral, Groq) run models with at least
+     * Well-known hosted services, among them every one that Orbit offers, run models with at least
      * 32k tokens of context, so they get room for a real conversation plus a message full of photos. About 25k tokens.
      */
     const val HOSTED_CONTEXT_BUDGET_CHARS = 100_000
@@ -26,7 +26,7 @@ object ContextWindowTrimmer {
      */
     fun budgetFor(config: RelayConfig): Int {
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE_CONTEXT_BUDGET_CHARS
-        if (config.route == ProviderRoute.LOCAL_OFFLINE) return ContextWindowPolicy.DEFAULT_BUDGET_CHARS
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return ContextWindowPolicy.DEFAULT_BUDGET_CHARS
         val host = runCatching { java.net.URI(config.effectiveBaseUrl.trim()).host }.getOrNull().orEmpty().lowercase()
         if (config.route == ProviderRoute.ANTHROPIC_MESSAGES && host.isOn("anthropic.com")) {
             return LARGE_CONTEXT_BUDGET_CHARS
@@ -36,7 +36,10 @@ object ContextWindowTrimmer {
     }
 
     private val HOSTED_DOMAINS = listOf(
-        "openai.com", "anthropic.com", "googleapis.com", "openrouter.ai", "mistral.ai", "groq.com"
+        "openai.com", "anthropic.com", "googleapis.com", "openrouter.ai", "mistral.ai", "groq.com",
+        "deepseek.com", "x.ai", "moonshot.cn", "moonshot.ai", "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com",
+        "bigmodel.cn", "z.ai", "siliconflow.cn", "siliconflow.com", "volces.com", "minimaxi.com", "minimax.io",
+        "together.xyz", "together.ai", "fireworks.ai", "cerebras.ai", "perplexity.ai", "cohere.com", "cohere.ai"
     )
 
     private fun String.isOn(domain: String): Boolean = this == domain || endsWith(".$domain")

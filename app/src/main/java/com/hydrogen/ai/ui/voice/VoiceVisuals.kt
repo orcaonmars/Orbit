@@ -9,7 +9,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.paneTitle
 import com.hydrogen.ai.ui.theme.OrbitIcons
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -66,12 +72,11 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.ui.SunButton
-import com.hydrogen.ai.ui.TOP_DEGREES
+import com.hydrogen.ai.ui.drawThinOrbitMark
 import com.hydrogen.ai.ui.rememberOrbitAngle
 import com.hydrogen.ai.ui.rememberReducedMotion
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import kotlin.math.cos
-import kotlin.math.sin
+import com.hydrogen.ai.ui.theme.accentEdge
 
 private val BarWidth = 3.dp
 private val BarGap = 3.dp
@@ -142,8 +147,8 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
 private val OrbSize = 168.dp
 
 /**
- * The voice chat orb: a thin ring with the sun dot.
- * Listening: the ring breathes with your voice, the dot waits at the top. Thinking: the dot orbits.
+ * The voice chat orb: the Orbit mark as a thin line.
+ * Listening: it breathes with your voice, with the dot at rest. Thinking: it turns.
  * Speaking: the ring turns accent and two faint rings ripple out. Reduced motion keeps everything still.
  */
 @Composable
@@ -151,7 +156,9 @@ fun VoiceOrb(
     phase: VoiceConversation.Phase,
     listening: Boolean,
     level: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Across the ring. The ripples need half as much again. */
+    size: Dp = OrbSize
 ) {
     val colors = OrbitTheme.colors
     val reducedMotion = rememberReducedMotion()
@@ -165,8 +172,7 @@ fun VoiceOrb(
     val orbScale by animateFloatAsState(targetScale, OrbitTheme.motion.tap(), label = "orb-scale")
     val degrees by rememberOrbitAngle(
         spinning = phase == VoiceConversation.Phase.THINKING,
-        reducedMotion = reducedMotion,
-        rest = TOP_DEGREES
+        reducedMotion = reducedMotion
     )
     val ripple = if (speaking && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "orb-ripple")
@@ -180,12 +186,13 @@ fun VoiceOrb(
     } else {
         null
     }
-    val dotColor = colors.accentFill
+    val dotColor = colors.accentEdge
     // Room around the ring for the ripples.
-    Canvas(modifier.size(OrbSize * 1.5f)) {
-        val ringRadius = size.minDimension / 3f
+    val dotSize = if (size < OrbSize) 3.dp else 7.dp
+    Canvas(modifier.size(size * 1.5f)) {
+        val ringRadius = this.size.minDimension / 3f
         val stroke = 2.dp.toPx()
-        val dotRadius = 7.dp.toPx()
+        val dotRadius = dotSize.toPx()
         if (ripple != null) {
             repeat(2) { i ->
                 val p = (ripple.value + i * 0.5f) % 1f
@@ -197,16 +204,7 @@ fun VoiceOrb(
             }
         }
         scale(orbScale) {
-            drawCircle(ringColor, radius = ringRadius, style = Stroke(width = stroke))
-            val rad = Math.toRadians(degrees.toDouble())
-            drawCircle(
-                dotColor,
-                radius = dotRadius,
-                center = Offset(
-                    center.x + ringRadius * cos(rad).toFloat(),
-                    center.y + ringRadius * sin(rad).toFloat()
-                )
-            )
+            drawThinOrbitMark(ringColor, dotColor, degrees, ringRadius, stroke, dotRadius)
         }
     }
 }
@@ -228,33 +226,31 @@ internal fun VoiceChatScreen(
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
     manual: ManualVoiceTurn? = null,
-    onHold: () -> ((Boolean) -> Unit)? = { null }
+    onHold: () -> ((Boolean) -> Unit)? = { null },
+    live: LiveLook? = null
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
-    BackHandler(onBack = onEnd)
-    val motion = OrbitTheme.motion
-    val status = when {
-        manual == null -> uiResources.getString(when (phase) {
-            VoiceConversation.Phase.SPEAKING -> R.string.ui_speaking_tap_to_interrupt
-            VoiceConversation.Phase.THINKING -> R.string.ui_thinking
-            VoiceConversation.Phase.LISTENING -> when {
-                muted -> R.string.ui_mic_off
-                listening -> R.string.ui_listening
-                else -> R.string.ui_tap_to_talk
-            }
-        })
-        phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.ui_speaking_tap_to_stop)
-        phase == VoiceConversation.Phase.THINKING -> uiResources.getString(R.string.ui_thinking_mic_off)
-        muted -> uiResources.getString(R.string.ui_mic_muted)
-        manual.finishing -> uiResources.getString(R.string.ui_finishing)
-        manual.preview != null -> uiResources.getString(R.string.ui_mic_off_ready_to_send)
-        listening -> uiResources.getString(R.string.ui_listening)
-        else -> uiResources.getString(R.string.ui_push_to_talk_mic_off)
+    // The screen shrinks a little with the swipe, and springs back when the swipe is given up.
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler { progress ->
+        try {
+            progress.collect { backProgress = it.progress }
+            onEnd()
+        } catch (cancelled: CancellationException) {
+            backProgress = 0f
+            throw cancelled
+        }
     }
+    val motion = OrbitTheme.motion
+    val status = voiceStatus(uiResources, phase, listening, muted, manual, live)
     Column(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                scaleX = 1f - (1f - BACK_SCALE) * backProgress
+                scaleY = scaleX
+            }
             .background(colors.bg)
             // Absorb taps outside the controls without exposing a phantom full-screen button.
             .pointerInput(Unit) { detectTapGestures(onTap = {}) }
@@ -270,7 +266,7 @@ internal fun VoiceChatScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = if (manual != null) uiResources.getString(R.string.ui_push_to_talk, note) else uiResources.getString(R.string.ui_hands_free, note),
+                text = live?.header ?: if (manual != null) uiResources.getString(R.string.ui_push_to_talk, note) else uiResources.getString(R.string.ui_hands_free, note),
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
@@ -284,7 +280,7 @@ internal fun VoiceChatScreen(
                     .focusProperties { canFocus = false }
                     .semantics { hideFromAccessibility() }
                     .clickable(
-                        enabled = phase != VoiceConversation.Phase.THINKING &&
+                        enabled = phase != VoiceConversation.Phase.THINKING && (live == null || phase == VoiceConversation.Phase.SPEAKING) &&
                             (manual == null || phase == VoiceConversation.Phase.SPEAKING),
                         onClick = onOrbTap
                     ),
@@ -312,8 +308,8 @@ internal fun VoiceChatScreen(
                     .heightIn(min = 72.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                Text(
-                    text = caption.orEmpty(),
+                if (!caption.isNullOrBlank()) Text(
+                    text = caption,
                     modifier = Modifier.fillMaxWidth().semantics {
                         // Announce a stopped mic's recovery prompt, not each partial word or spoken caption.
                         if (phase == VoiceConversation.Phase.LISTENING && !listening && !muted) {
@@ -346,25 +342,15 @@ internal fun VoiceChatScreen(
             ) {
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
             }
-            val action = when {
-                manual == null -> orbActionLabel(phase, muted, listening)?.let { uiResources.getString(it) }
-                phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.reply_stop_reading)
-                phase == VoiceConversation.Phase.THINKING || muted || manual.held || manual.finishing -> null
-                manual.active -> uiResources.getString(R.string.ui_finish_and_send)
-                else -> uiResources.getString(R.string.ui_start_talking)
-            }
+            val action = voiceAction(uiResources, phase, listening, muted, manual, live)
             if (action != null) {
                 VoiceRoundButton(
                     onClick = onOrbTap,
                     label = action,
-                    background = colors.accentFill
+                    background = colors.accentFill,
+                    edge = colors.accentEdge
                 ) {
-                    val icon = when {
-                        phase == VoiceConversation.Phase.SPEAKING -> OrbitIcons.Stop
-                        listening || manual?.active == true -> OrbitIcons.Check
-                        else -> OrbitIcons.Waveform
-                    }
-                    Icon(icon, contentDescription = null, tint = colors.onAccent)
+                    Icon(voiceActionIcon(phase, listening, manual), contentDescription = null, tint = colors.onAccent)
                 }
             }
             VoiceRoundButton(
@@ -377,6 +363,52 @@ internal fun VoiceChatScreen(
         }
     }
 }
+
+/** What Orbit is doing, in words. */
+internal fun voiceStatus(
+    uiResources: android.content.res.Resources,
+    phase: VoiceConversation.Phase, listening: Boolean, muted: Boolean, manual: ManualVoiceTurn?, live: LiveLook?
+): String = live?.status ?: when {
+    manual == null -> uiResources.getString(when (phase) {
+        VoiceConversation.Phase.SPEAKING -> R.string.ui_speaking_tap_to_interrupt
+        VoiceConversation.Phase.THINKING -> R.string.ui_thinking
+        VoiceConversation.Phase.LISTENING -> when {
+            muted -> R.string.ui_mic_off
+            listening -> R.string.ui_listening
+            else -> R.string.ui_tap_to_talk
+        }
+    })
+    phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.ui_speaking_tap_to_stop)
+    phase == VoiceConversation.Phase.THINKING -> uiResources.getString(R.string.ui_thinking_mic_off)
+    muted -> uiResources.getString(R.string.ui_mic_muted)
+    manual.finishing -> uiResources.getString(R.string.ui_finishing)
+    manual.preview != null -> uiResources.getString(R.string.ui_mic_off_ready_to_send)
+    listening -> uiResources.getString(R.string.ui_listening)
+    else -> uiResources.getString(R.string.ui_push_to_talk_mic_off)
+}
+
+/** What a tap on the ring does now, or null when it does nothing. */
+internal fun voiceAction(
+    uiResources: android.content.res.Resources,
+    phase: VoiceConversation.Phase, listening: Boolean, muted: Boolean, manual: ManualVoiceTurn?, live: LiveLook?
+): String? = when {
+    // A live model hears for itself when a turn is over.
+    live != null && phase == VoiceConversation.Phase.LISTENING && !muted -> null
+    manual == null -> orbActionLabel(phase, muted, listening)?.let { uiResources.getString(it) }
+    phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.reply_stop_reading)
+    phase == VoiceConversation.Phase.THINKING || muted || manual.held || manual.finishing -> null
+    manual.active -> uiResources.getString(R.string.ui_finish_and_send)
+    else -> uiResources.getString(R.string.ui_start_talking)
+}
+
+internal fun voiceActionIcon(phase: VoiceConversation.Phase, listening: Boolean, manual: ManualVoiceTurn?) = when {
+    phase == VoiceConversation.Phase.SPEAKING -> OrbitIcons.Stop
+    listening || manual?.active == true -> OrbitIcons.Check
+    else -> OrbitIcons.Waveform
+}
+
+/** How small the voice screen gets while Back is being swiped. */
+private const val BACK_SCALE = 0.92f
 
 private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, listening: Boolean): Int? = when (phase) {
     VoiceConversation.Phase.SPEAKING -> if (muted) R.string.reply_stop_reading else R.string.ui_interrupt_and_talk
@@ -393,6 +425,7 @@ private fun VoiceRoundButton(
     onClick: () -> Unit,
     label: String,
     background: Color,
+    edge: Color = background,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -400,6 +433,7 @@ private fun VoiceRoundButton(
             .size(64.dp)
             .clip(CircleShape)
             .background(background)
+            .accentEdge(background, edge, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center

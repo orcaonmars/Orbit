@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.nio.file.Files
 
 plugins {
     alias(libs.plugins.android.application)
@@ -35,7 +36,13 @@ val securityRequested = gradle.startParameter.taskNames.any { it.substringAfterL
 /** The device test for PDF export (androidTest/PdfExportInstrumentation.kt). */
 val PDF_EXPORT_RUNNER = "com.hydrogen.ai.PdfExportInstrumentation"
 val pdfExportRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "pdfExportDeviceTest" }
-if (listOf(photoFlowRequested, securityRequested, pdfExportRequested).count { it } > 1) {
+/** The device test for diagrams (androidTest/DiagramInstrumentation.kt). */
+val DIAGRAM_RUNNER = "com.hydrogen.ai.DiagramInstrumentation"
+val diagramRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "diagramDeviceTest" }
+/** The device test for interactive visuals (androidTest/VisualInstrumentation.kt). */
+val VISUAL_RUNNER = "com.hydrogen.ai.VisualInstrumentation"
+val visualRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "visualDeviceTest" }
+if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested, visualRequested).count { it } > 1) {
     throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
@@ -58,6 +65,7 @@ if (orbitSigningRequested && !(orbitSigningStore.isPresent && orbitSigningAlias.
 android {
     namespace = "com.hydrogen.ai"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         // Permanent public ID of the released app. Never change it: phones treat a new ID as a different app,
@@ -72,6 +80,8 @@ android {
                 photoFlowRequested -> PHOTO_FLOW_RUNNER
                 securityRequested -> SECURITY_RUNNER
                 pdfExportRequested -> PDF_EXPORT_RUNNER
+                diagramRequested -> DIAGRAM_RUNNER
+                visualRequested -> VISUAL_RUNNER
                 else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
             }
         )
@@ -106,6 +116,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Git details depend on how the source was fetched: a clone, a worktree and a source archive all differ.
+            vcsInfo.include = false
         }
     }
 
@@ -128,6 +140,15 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Libraries are packed exactly as published. Otherwise a machine with the NDK strips them and others don't.
+        jniLibs.keepDebugSymbols += "**/*.so"
+    }
+
+    // The plugin can add a list of libraries to a signed APK, encrypted for one app store. Nobody else can read it,
+    // and open-source app catalogs refuse an APK that has it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 }
 
@@ -135,7 +156,7 @@ android {
 // without replacing it. src/debug/res/xml/shortcuts.xml and the QA tasks below use the same ID.
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.hydrogen.ai.debug")
+        variant.applicationId.set("io.github.orcaonmars.orbit.debug")
     }
 }
 
@@ -170,11 +191,29 @@ val stageLayoutTestSdk by tasks.registering(Sync::class) {
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
         inputs.files(stageLayoutTestSdk).withPathSensitivity(PathSensitivity.RELATIVE)
-        systemProperty("robolectric.dependency.dir", testLayoutSdkDir.get().asFile.absolutePath)
+        val sdk = testLayoutSdkDir.get().asFile
+        systemProperty("robolectric.dependency.dir", sdk.absolutePath)
+        // Robolectric 4.18 opens the SDK's jar URL as a file name, leaving %20 in place of spaces.
+        // Ask Windows for the same directory's short name after Sync has created it. The checkout
+        // path is only the working directory and never part of the command.
+        if (File.separatorChar == '\\' && ' ' in sdk.absolutePath) {
+            doFirst {
+                val cmd = File(System.getenv("SystemRoot"), "System32/cmd.exe")
+                val query = ProcessBuilder(cmd.path, "/d", "/u", "/c", "for %I in (.) do @echo %~fsI")
+                    .directory(sdk).start()
+                val short = query.inputStream.bufferedReader(Charsets.UTF_16LE).use { it.readText().trim() }
+                if (query.waitFor() == 0 && short.isNotEmpty() && Files.isSameFile(sdk.toPath(), File(short).toPath())) {
+                    systemProperty("robolectric.dependency.dir", short)
+                }
+            }
+        }
+        // Draws the README, page and store pictures. scripts/capture_screens.py sets the folder; other runs leave it out.
+        if (!providers.environmentVariable("ORBIT_CAPTURE_DIR").isPresent) exclude("**/DemoCaptures*")
     }
 }
 
 dependencies {
+    implementation(project(":engine-llama"))
     testLayoutSdk(libs.robolectricApi35)
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
@@ -186,20 +225,26 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.webkit)
 
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.noise)
+    implementation(libs.okhttp)
     implementation(libs.zxing)
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
 
     implementation(libs.kotlinx.serialization.json)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.compose.ui.test)
+    testImplementation(libs.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
@@ -235,7 +280,7 @@ fun registerDeviceTask(name: String, runnerClass: String, passMarker: String, wh
                 .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
                 .firstOrNull { it.endsWith("/$runnerClass") }
                 ?: error("The runner $runnerClass isn't installed. Run the task again without -Porbit.testRunner.")
-            run("shell", "pm", "clear", "com.hydrogen.ai.debug")
+            run("shell", "pm", "clear", "io.github.orcaonmars.orbit.debug")
             val args = buildList {
                 addAll(listOf("-e", "disposableSynthetic", "true"))
                 if (scenario != null) addAll(listOf("-e", "scenario", scenario))
@@ -267,7 +312,21 @@ registerDeviceTask(
     name = "pdfExportDeviceTest",
     runnerClass = PDF_EXPORT_RUNNER,
     passMarker = "ORBIT_PDF_EXPORT_PASS",
-    what = "Renders a multi-page PDF with a table and code, caches it and previews the first page, on a disposable emulator."
+    what = "Makes PDF, Word, PowerPoint and Excel files with formulas, drawings, code and tables in the real WebView, on a disposable emulator."
+)
+
+registerDeviceTask(
+    name = "diagramDeviceTest",
+    runnerClass = DIAGRAM_RUNNER,
+    passMarker = "ORBIT_DIAGRAM_PASS",
+    what = "Draws diagrams in the real WebView and checks that nothing leaves it, on a disposable emulator."
+)
+
+registerDeviceTask(
+    name = "visualDeviceTest",
+    runnerClass = VISUAL_RUNNER,
+    passMarker = "ORBIT_VISUAL_PASS",
+    what = "Runs interactive visuals in the real WebView and checks that nothing leaves them, on a disposable emulator."
 )
 
 /**
@@ -299,7 +358,7 @@ tasks.register("securityDeviceTest") {
             .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
             .firstOrNull { it.endsWith("/$SECURITY_RUNNER") }
             ?: error("The security test runner isn't installed. Run the task again without -Porbit.testRunner.")
-        run("shell", "pm", "clear", "com.hydrogen.ai.debug")
+        run("shell", "pm", "clear", "io.github.orcaonmars.orbit.debug")
         val output = run("shell", "am", "instrument", "-w", "-e", "disposableSynthetic", "true", runner)
         println(output)
         check("ORBIT_SECURITY_DEVICE_PASS" in output) {

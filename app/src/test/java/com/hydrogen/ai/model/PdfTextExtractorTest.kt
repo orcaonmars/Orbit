@@ -399,4 +399,56 @@ class PdfTextExtractorTest {
         val r = PdfTextExtractor.extract(pdf(content("0 0 m 100 100 l S")))
         assertEquals(PdfTextExtractor.REASON_NO_TEXT, r.reason)
     }
+
+    /** Two pages that both call their font F1, each with its own letters for the same codes. */
+    private fun twoPages(first: String, second: String, parent: String = "", more: String = ""): ByteArray = buildString {
+        fun obj(number: Int, text: String) { append("$number 0 obj\n$text\nendobj\n") }
+        fun stream(number: Int, text: String, dict: String = "") = obj(number, "<< $dict /Length ${text.length} >>\nstream\n$text\nendstream")
+        fun letters(from: String) = "1 begincodespacerange <0000> <FFFF> endcodespacerange\n1 beginbfrange <0001> <001A> <$from> endbfrange"
+        append("%PDF-1.7\n")
+        obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+        obj(2, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 $parent >>")
+        obj(3, "<< /Type /Page /Parent 2 0 R $first >>")
+        obj(4, "<< /Type /Page /Parent 2 0 R $second >>")
+        stream(5, "BT /F1 12 Tf <000100020003> Tj ET")
+        stream(6, "BT /F1 12 Tf <000100020003> Tj ET")
+        obj(7, "<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 9 0 R >>")
+        obj(8, "<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 10 0 R >>")
+        stream(9, letters("0041"))
+        stream(10, letters("0061"))
+        append(more)
+        append("trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+    }.toByteArray(Charsets.ISO_8859_1)
+
+    @Test
+    fun pagesThatShareAFontNameKeepTheirOwnFonts() {
+        fun own(font: Int) = "/Resources << /Font << /F1 $font 0 R >> >>"
+        fun fontList(number: Int, font: Int) = "$number 0 obj\n<< /F1 $font 0 R >>\nendobj\n"
+        val layouts = mapOf(
+            "in the page" to twoPages("${own(7)} /Contents 5 0 R", "/Contents [6 0 R] ${own(8)}"),
+            "from the parent" to twoPages("/Contents 5 0 R", "/Contents 6 0 R ${own(8)}", parent = own(7)),
+            "in objects of their own" to twoPages("/Resources 11 0 R /Contents 13 0 R", "/Resources << /Font 12 0 R >> /Contents 6 0 R",
+                more = "11 0 obj\n<< /Font << /F1 7 0 R >> >>\nendobj\n" + fontList(12, 8) + "13 0 obj\n[5 0 R]\nendobj\n")
+        )
+        for ((name, file) in layouts) {
+            val result = PdfTextExtractor.extract(file)
+            assertNull(name, result.reason)
+            assertEquals(name, "ABC\n\nabc", result.text)
+        }
+    }
+
+    @Test
+    fun aFormUsesItsOwnFonts() {
+        val form = "BT /F1 12 Tf <00040005> Tj ET"
+        val result = PdfTextExtractor.extract(twoPages("/Resources << /Font << /F1 7 0 R >> >> /Contents 5 0 R", "/Contents 6 0 R",
+            more = "11 0 obj\n<< /Type /XObject /Subtype /Form /Resources << /Font << /F1 8 0 R >> >> /Length ${form.length} >>\nstream\n$form\nendstream\nendobj\n"))
+        // The second page names no fonts at all, so the first font with that name is the best guess.
+        assertEquals("ABC\n\nABC\n\nde", result.text)
+    }
+
+    @Test
+    fun pagesThatPointAtEachOtherEnd() {
+        val loop = twoPages("/Contents 5 0 R", "/Contents 4 0 R", parent = "/Parent 2 0 R")
+        assertTrue(PdfTextExtractor.extract(loop).text.length < 20)
+    }
 }

@@ -78,7 +78,7 @@ class SelectedScreenshotsTest {
         assertTrue(provider.threads.none { it === caller })
         val empty = recentScreenshots(app, listOf(picked(2)), since = 2, now = 4)
         assertTrue(empty.shots.isEmpty())
-        assertEquals("No recent screenshots in your selection.", empty.notice)
+        assertEquals(ScreenshotNotice.NO_RECENT, empty.notice)
     }
 
     @Test fun inaccessibleUndatedPrivateAmbiguousOversizedAndOtherMediaStayOffTheShelf() = runBlocking {
@@ -88,7 +88,7 @@ class SelectedScreenshotsTest {
         val chosen = (6..13).map(::picked) + internalUri + Uri.parse("file:///not-a-pick")
         val batch = recentScreenshots(app, chosen, since = 2, now = 20)
         assertEquals(listOf(picked(9)), batch.shots.map { it.uri })
-        assertFalse(batch.notice.orEmpty().contains("private"))
+        assertEquals(ScreenshotNotice.COULD_NOT_CHECK, batch.notice)
         assertEquals(listOf(6, 7, 8, 9, 11, 12, 13).map(::picked), provider.reads)
     }
 
@@ -104,7 +104,7 @@ class SelectedScreenshotsTest {
         val provider = Robolectric.setupContentProvider(ShelfPictures::class.java, "orbit.test.shelf")
         val batch = recentScreenshots(app, List(SCREENSHOT_LIMIT + 1, ::picked), 0, Long.MAX_VALUE)
         assertTrue(batch.shots.isEmpty())
-        assertTrue(batch.notice.orEmpty().contains(SCREENSHOT_LIMIT.toString()))
+        assertEquals(ScreenshotNotice.TOO_MANY, batch.notice)
         assertTrue(provider.reads.isEmpty())
     }
 

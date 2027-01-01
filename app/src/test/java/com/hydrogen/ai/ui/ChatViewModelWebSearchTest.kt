@@ -124,6 +124,8 @@ class ChatViewModelWebSearchTest {
         }
         assertTrue(vm.contextUsage().webSearchPaused)
         vm.sendMessage()
+        assertEquals(3, vm.uiState.value.photoJobPrompt!!.review.requests)
+        vm.confirmPhotoJob()
         advanceUntilIdle()
         assertEquals("Two reading requests plus the answer", 3, calls.size)
         assertTrue(calls.none { it.second.webSearchEnabled })

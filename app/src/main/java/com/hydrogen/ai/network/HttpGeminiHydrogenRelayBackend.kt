@@ -6,6 +6,7 @@ import com.hydrogen.ai.companion.LanHttpTransport
 import com.hydrogen.ai.data.ImageLoadResult
 import com.hydrogen.ai.data.ImagePayloadLoader
 import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderError
@@ -13,6 +14,7 @@ import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.RequestStep
 import com.hydrogen.ai.model.WebSearch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -34,13 +36,18 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Keep a USB-forwarded local connection off the system's network proxy, including chat and model checks. */
-internal fun providerConnection(endpoint: URL): HttpURLConnection =
-    ((if (endpoint.host.lowercase().trim('[', ']') in setOf("127.0.0.1", "::1", "localhost")) {
+/** Android's static cleartext allowlist includes the emulator. Enforce the device check here on every request. */
+internal fun providerConnection(endpoint: URL): HttpURLConnection {
+    val local = LocalServerPresets.isLocalHost(endpoint.host)
+    if (endpoint.protocol == "http" && endpoint.host == LocalServerPresets.EMULATOR_HOST && !local) {
+        throw IOException("HTTPS_REQUIRED")
+    }
+    return ((if (local) {
         endpoint.openConnection(java.net.Proxy.NO_PROXY)
     } else endpoint.openConnection()) as HttpURLConnection).also { connection ->
         openRouterAppHeaders(endpoint).forEach { (name, value) -> connection.setRequestProperty(name, value) }
     }
+}
 
 /**
  * OpenRouter's app attribution: requests to openrouter.ai name Orbit and its public repository, so usage shows
@@ -56,7 +63,9 @@ class HttpGeminiHydrogenRelayBackend(
     private val connectTimeoutMs: Int = 8_000,
     private val readTimeoutMs: Int = 60_000,
     /** Tests only: dial another address than the one in the URL (e.g. a fake server on 127.0.0.1). */
-    private val lanDialAddress: (ByteArray) -> ByteArray = { it }
+    private val lanDialAddress: (ByteArray) -> ByteArray = { it },
+    /** The same for sending a chat to a hosted address. */
+    private val openChatConnection: (URL) -> HttpURLConnection = ::providerConnection
 ) : ChatBackend {
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
@@ -118,7 +127,7 @@ class HttpGeminiHydrogenRelayBackend(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                             httpStatus = code,
                             userMessage = "${service ?: "The server at ${hostAndPort(baseUrl)}"} answered, but not in a way Orbit understands, so the " +
-                                "connection and key weren't checked. Check the address. For a server on another PC, use " +
+                                "address and key weren't checked. Check the address. For a server on another PC, use " +
                                 "https and add its key.",
                             technicalDetail = SecretRedactor.redact(
                                 "GET /v1/gemini/status -> $code; " + body.takeWhole(400), listOf(token)
@@ -172,7 +181,7 @@ class HttpGeminiHydrogenRelayBackend(
             hostedSearch = request.searchFor(config),
             reasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.compatibleEffort(baseUrl, model, config.reasoningMode),
             openRouterReasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.openRouterEffort(baseUrl, model, config.reasoningMode, config.openRouterReasoningModels),
-            completionTokenBudget = com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
+            completionTokenBudget = request.completionTokenBudget ?: com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
         )
         val hasSystem = request.messages.any { it.role == MessageRole.SYSTEM }
         val foldKey = "$baseUrl|$model"
@@ -188,20 +197,24 @@ class HttpGeminiHydrogenRelayBackend(
             onStreamDelta, protocol
         )
         val failure = first.result as? ChatDispatchResult.Failure
-        if (foldUpFront || !hasSystem || failure == null || first.streamed ||
-            !rejectsSystemRole(failure.error.httpStatus, failure.error.technicalDetail)
-        ) {
-            return@withContext first.result
-        }
-        systemRoleRefused += foldKey
+        if (foldUpFront || !hasSystem || failure == null) return@withContext first.result
+        val detail = failure.error.technicalDetail
+        val resend = !first.streamed &&
+            rejectsSystemRole(first.status, detail, LocalServerPresets.isPrivateServer(baseUrl))
+        // Too late to resend, but the reason is clear: Try again then sends the form this model takes.
+        if (resend || saysNoSystemRole(detail)) systemRoleRefused += foldKey
+        if (!resend) return@withContext first.result
         dispatchOnce(baseUrl, token, wifi, model, useStream, withInstructionsInFirstUserTurn(effectiveRequest), onStreamDelta, protocol).result
     }
 
     /** Model servers (base URL and model) that refused a system message; later sends fold it into the user turn. */
     private val systemRoleRefused: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
-    /** One send. [streamed] is true once any reply text arrived, so a retry can never repeat visible output. */
-    private class Dispatch(val result: ChatDispatchResult, val streamed: Boolean)
+    /**
+     * One send. [streamed] is true once any reply text arrived, so a retry can never repeat visible output. [status] is
+     * the reply's own HTTP status: an error inside a 200 reply can call itself a 400, but the model had started.
+     */
+    private class Dispatch(val result: ChatDispatchResult, val streamed: Boolean, val status: Int?)
 
     private suspend fun dispatchOnce(
         baseUrl: String,
@@ -218,8 +231,9 @@ class HttpGeminiHydrogenRelayBackend(
             streamed = true
             onStreamDelta(delta)
         }
-        val result = sendOnce(baseUrl, token, wifi, model, useStream, request, tracked, protocol)
-        return Dispatch(result, streamed)
+        val steps = RequestSteps.start()
+        val result = sendOnce(baseUrl, token, wifi, model, useStream, request, tracked, protocol, steps).at(steps)
+        return Dispatch(result, streamed, steps.status)
     }
 
     private suspend fun sendOnce(
@@ -230,7 +244,8 @@ class HttpGeminiHydrogenRelayBackend(
         useStream: Boolean,
         request: ChatDispatchRequest,
         onStreamDelta: suspend (StreamDelta) -> Unit,
-        protocol: OpenAiProtocol
+        protocol: OpenAiProtocol,
+        steps: RequestSteps
     ): ChatDispatchResult {
         if (protocol == OpenAiProtocol.RESPONSES && wifi != null) {
             // Plain-http Wi-Fi model servers are only wired for Chat Completions. Say so rather than send a request they can't serve.
@@ -248,17 +263,17 @@ class HttpGeminiHydrogenRelayBackend(
             return ChatDispatchResult.Failure(payloadBuild.error)
         }
         if (protocol == OpenAiProtocol.RESPONSES) {
-            return sendResponses(baseUrl, token, model, useStream, request, payloadBuild, onStreamDelta)
+            return sendResponses(baseUrl, token, model, useStream, request, payloadBuild, onStreamDelta, steps)
         }
         if (wifi != null) {
             return sendChatOverWifi(
                 wifi, request, payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8), model, useStream,
-                payloadBuild.usedVision, onStreamDelta
+                payloadBuild.usedVision, onStreamDelta, steps
             )
         }
         var conn: HttpURLConnection? = null
         return try {
-            conn = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions"))).apply {
+            conn = openChatConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions"))).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -272,9 +287,8 @@ class HttpGeminiHydrogenRelayBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                val payload = withStreamUsage(payloadBuild.body!!, baseUrl, useStream)
-                live.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = live.responseCode
+                val payload = withStreamUsage(withReplyLimit(payloadBuild.body!!, baseUrl), baseUrl, useStream)
+                val code = live.postOnce(payload.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val body = readStream(live, true)
                     return ChatDispatchResult.Failure(
@@ -315,23 +329,27 @@ class HttpGeminiHydrogenRelayBackend(
         useStream: Boolean,
         request: ChatDispatchRequest,
         payloadBuild: PayloadBuildResult,
-        onStreamDelta: suspend (StreamDelta) -> Unit
+        onStreamDelta: suspend (StreamDelta) -> Unit,
+        steps: RequestSteps
     ): ChatDispatchResult {
-        val chatMessages = payloadBuild.body?.get("messages") as? JsonArray ?: JsonArray(emptyList())
+        // This format has its own way to say what tools did, so only the chat itself is converted.
+        val chatMessages = JsonArray((payloadBuild.body?.get("messages") as? JsonArray).orEmpty().take(request.messages.size))
         val webSearch = request.hostedSearch == WebSearch.OPENAI
         val body = OpenAiResponsesProtocol.requestBody(
             model = model,
             stream = useStream,
-            input = OpenAiResponsesProtocol.inputItems(chatMessages),
+            input = JsonArray(OpenAiResponsesProtocol.inputItems(chatMessages) + request.toolRounds.flatMap(ToolMessages::responsesRound)),
             maxOutputTokens = request.completionTokenBudget,
             reasoningEffort = request.reasoningEffort,
-            webSearch = webSearch
+            webSearch = webSearch,
+            tools = request.tools,
+            toolsClosed = request.toolsClosed
         )
         val service = serviceNameOf(baseUrl)
         var conn: HttpURLConnection? = null
         return try {
             val endpoint = ProviderPresets.openAiEndpoint(ProviderPresets.normalizeBaseUrl(baseUrl), OpenAiResponsesProtocol.PATH)
-            val connection = providerConnection(URL(endpoint)).apply {
+            val connection = openChatConnection(URL(endpoint)).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -345,8 +363,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             conn = connection
             withCancellableConnection(connection) {
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
+                val code = connection.postOnce(body.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val text = readStream(connection, true)
                     ChatDispatchResult.Failure(
@@ -361,6 +378,7 @@ class HttpGeminiHydrogenRelayBackend(
                         usedVision = payloadBuild.usedVision,
                         serviceName = service,
                         webSearch = webSearch,
+                        tools = request.tools.isNotEmpty(),
                         onStreamDelta = onStreamDelta
                     )
                 }
@@ -379,6 +397,13 @@ class HttpGeminiHydrogenRelayBackend(
         val usedVision: Boolean = false,
         val error: ProviderError? = null
     )
+
+    /** OpenAI's newer models only take the limit under its newer name; compatible servers mostly know the older one. */
+    internal fun withReplyLimit(body: JsonObject, baseUrl: String): JsonObject {
+        val limit = body["max_tokens"] ?: return body
+        if (ProviderPresets.hostedPresetFor(baseUrl) != com.hydrogen.ai.model.ProviderPreset.OPENAI) return body
+        return JsonObject(body - "max_tokens" + ("max_completion_tokens" to limit))
+    }
 
     /** Only the official chat endpoint needs this opt-in. Do not change requests to compatible servers. */
     internal fun withStreamUsage(body: JsonObject, baseUrl: String, stream: Boolean): JsonObject {
@@ -427,6 +452,9 @@ class HttpGeminiHydrogenRelayBackend(
                     when (val loaded = loader.loadImage(att.localUri, att.mimeType)) {
                         is ImageLoadResult.Success -> {
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label ->
+                                parts += buildJsonObject { put("type", "text"); put("text", label) }
+                            }
                             val dataUrl = "data:${loaded.payload.mimeType};base64,${loaded.payload.base64Data}"
                             parts += buildJsonObject {
                                 put("type", "image_url")
@@ -465,7 +493,11 @@ class HttpGeminiHydrogenRelayBackend(
         val root = buildJsonObject {
             put("model", model)
             put("stream", stream)
-            put("messages", JsonArray(messagesJson))
+            put("messages", JsonArray(messagesJson + request.toolRounds.flatMap(ToolMessages::chatRound)))
+            if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.chatTools(request.tools))
+                if (request.toolsClosed) put("tool_choice", "none")
+            }
             request.completionTokenBudget?.let { put("max_tokens", it) }
             request.reasoningEffort?.let { put("reasoning_effort", it) }
             request.openRouterReasoningEffort?.let { effort ->
@@ -632,7 +664,7 @@ class HttpGeminiHydrogenRelayBackend(
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
                     userMessage = "${serviceNameOf(baseUrl) ?: hostAndPort(baseUrl)} answered, but not like an " +
-                        "OpenAI-format service. Check the address, or pick the Anthropic format if the service uses it.",
+                        "OpenAI-format server. Check the address, or pick the Anthropic format if the provider uses it.",
                     technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                     sourceLayer = "relay"
                 )
@@ -645,7 +677,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "Connected. The service lists ${modelCount(ids.size)}; $modelNote. " +
+                detail = "Connected. The provider lists ${modelCount(ids.size)}; $modelNote. " +
                     "Your key is confirmed by your first chat."
             )
         } finally {
@@ -733,7 +765,8 @@ class HttpGeminiHydrogenRelayBackend(
         endpoint: String,
         headers: Map<String, String>,
         body: ByteArray? = null,
-        onSocket: (Socket) -> Unit = {}
+        onSocket: (Socket) -> Unit = {},
+        onStep: (RequestStep) -> Unit = {}
     ): LanHttpStream {
         require(headers.keys.none { it.equals("Authorization", ignoreCase = true) }) { "No keys over plain Wi-Fi." }
         return LanHttpTransport.open(
@@ -745,7 +778,8 @@ class HttpGeminiHydrogenRelayBackend(
             body = body,
             connectTimeoutMs = connectTimeoutMs,
             readTimeoutMs = readTimeoutMs,
-            onSocket = onSocket
+            onSocket = onSocket,
+            onStep = onStep
         )
     }
 
@@ -854,7 +888,8 @@ class HttpGeminiHydrogenRelayBackend(
         model: String,
         useStream: Boolean,
         usedVision: Boolean,
-        onStreamDelta: suspend (StreamDelta) -> Unit
+        onStreamDelta: suspend (StreamDelta) -> Unit,
+        steps: RequestSteps
     ): ChatDispatchResult {
         val headers = linkedMapOf(
             "Content-Type" to "application/json; charset=utf-8",
@@ -865,7 +900,8 @@ class HttpGeminiHydrogenRelayBackend(
         try {
             // Stop closes the socket, so a reply the server is still thinking about doesn't hold the read open.
             withCancellableCloseables { register ->
-                openWifi(target, "POST", "/v1/chat/completions", headers, payload, onSocket = register).use { reply ->
+                openWifi(target, "POST", "/v1/chat/completions", headers, payload, register, steps::record).use { reply ->
+                    steps.status = reply.status
                     if (reply.status !in 200..299) {
                         val body = readCapped(reply.body)
                         return ChatDispatchResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
@@ -927,7 +963,6 @@ class HttpGeminiHydrogenRelayBackend(
     }
 
     companion object {
-        private val LOCAL_MODEL_HOSTS = setOf("127.0.0.1", "localhost", "10.0.2.2", "::1")
         const val MAX_LISTED_MODELS = 2_000
         private const val MAX_ERROR_BODY_BYTES = 256 * 1024
         private const val MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
@@ -942,16 +977,25 @@ class HttpGeminiHydrogenRelayBackend(
         /**
          * True for the error a chat template gives when it has no system role, for example LM Studio's
          * "Error rendering prompt with jinja template: System role not supported" or a llama.cpp
-         * "Conversation roles must alternate user/assistant". Needs a 4xx/5xx status and the word "system" or the
-         * alternation complaint, so ordinary bad requests and server outages are not retried.
+         * "Conversation roles must alternate user/assistant". The chat is then sent again, so [httpStatus] must be a
+         * refusal: 4xx, but not 408 or 499, after which the service may still have done and charged for the work. The
+         * same goes for every 5xx, except that local servers also report template errors as 500. On the user's
+         * [ownServer] a 5xx counts when its text clearly is one.
          */
-        internal fun rejectsSystemRole(httpStatus: Int?, body: String): Boolean {
-            if (httpStatus == null || httpStatus !in 400..599) return false
+        internal fun rejectsSystemRole(httpStatus: Int?, body: String, ownServer: Boolean): Boolean = when (httpStatus) {
+            null, 408, 499 -> false
+            in 400..499 -> saysNoSystemRole(body) || body.lowercase().let { text ->
+                text.contains("system") && listOf("role", "template", "prompt").any { it in text }
+            }
+            in 500..599 -> ownServer && saysNoSystemRole(body)
+            else -> false
+        }
+
+        /** A chat template's own words, not just an error that mentions a system and a prompt. */
+        private fun saysNoSystemRole(body: String): Boolean {
             val text = body.lowercase()
-            val mentionsSystemRole = text.contains("system") &&
-                (text.contains("role") || text.contains("template") || text.contains("jinja") || text.contains("prompt"))
-            val alternation = text.contains("roles must alternate")
-            return mentionsSystemRole || alternation
+            return text.contains("system role") || text.contains("roles must alternate") ||
+                (text.contains("jinja") && text.contains("system"))
         }
 
         /**
@@ -992,7 +1036,8 @@ class HttpGeminiHydrogenRelayBackend(
 
         fun wifiUnreachableMessage(baseUrl: String): String =
             "Couldn't reach $baseUrl over Wi-Fi. Check that the phone and PC are on the same Wi-Fi and the server " +
-                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST=0.0.0.0. " +
+                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST to the PC's " +
+                "private address and port, then restart it. " +
                 "Windows may ask to allow it: choose Private networks only."
 
         /** Where a Wi-Fi model server is dialled: four address bytes, the port and any path prefix (no trailing /). */
@@ -1000,14 +1045,15 @@ class HttpGeminiHydrogenRelayBackend(
 
         /**
          * Plain http to a private IPv4 literal (10/8, 172.16/12, 192.168/16, 100.64/10) that is not loopback/emulator:
-         * the user's LM Studio/Ollama on the PC over the home Wi-Fi. No DNS, no user info, no query. Loopback and
-         * 10.0.2.2 keep the normal HttpURLConnection path, which Android's cleartext config allows for them only.
+         * the user's LM Studio/Ollama on the PC over the home Wi-Fi. No DNS, no user info, no query.
+         * A saved emulator URL must never silently turn into a Wi-Fi destination on a phone.
          */
         internal fun wifiModelTarget(baseUrl: String): WifiModelTarget? {
             if (isLoopbackOrEmulatorHost(baseUrl)) return null
             val uri = runCatching { URI(baseUrl.trim()) }.getOrNull() ?: return null
             if (!uri.scheme.equals("http", ignoreCase = true)) return null
             if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
+            if (uri.host == LocalServerPresets.EMULATOR_HOST) return null
             val address = CompanionUrlSafety.privateIpv4(uri.host ?: return null) ?: return null
             val port = if (uri.port == -1) 80 else uri.port
             if (port !in 1..65535) return null
@@ -1106,8 +1152,8 @@ class HttpGeminiHydrogenRelayBackend(
          * Only these may take the /v1/models health fallback or chat without a bearer token (e.g. LM Studio).
          */
         fun isLoopbackOrEmulatorHost(baseUrl: String): Boolean {
-            val host = runCatching { URL(baseUrl).host }.getOrNull()?.lowercase()?.trim('[', ']') ?: return false
-            return host in LOCAL_MODEL_HOSTS
+            val host = runCatching { URL(baseUrl).host }.getOrNull() ?: return false
+            return LocalServerPresets.isLocalHost(host)
         }
 
         /**

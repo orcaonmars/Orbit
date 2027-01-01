@@ -30,7 +30,9 @@ class DispatchImagePackerTest {
     private class RecordingComposer(private val failDiscard: Boolean = false) : ImageSheetComposer {
         val made = mutableListOf<Pair<List<String>, Int>>()
         val discardCalls = mutableListOf<String>()
-        override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+        override suspend fun compose(
+            items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+        ): AttachmentManifestItem {
             made += items.map { it.id } to firstNumber
             return AttachmentManifestItem("sheet${made.size}", "grid", "image/jpeg", 1L, "file:/cache/sheet${made.size}.jpg")
         }

@@ -2,11 +2,13 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -31,18 +33,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,12 +57,12 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AboutOrbit
-import com.hydrogen.ai.ui.theme.OrbitPalettes
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
  * About Orbit: the app mark as it looks on the home screen, the version, what Orbit promises and the way to What's
- * new, Privacy & data and the open source licenses. Every line of copy comes from [AboutOrbit].
+ * new, Privacy & data and the open source licenses. Display labels come from the current locale.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,13 +72,9 @@ fun AboutSheet(
     onPrivacy: () -> Unit,
     onLicenses: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -94,13 +92,14 @@ fun AboutSheet(
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                AboutOrbit.versionLine(BuildConfig.VERSION_NAME),
+                if (BuildConfig.VERSION_NAME.isBlank()) uiResources.getString(R.string.about_version_unknown)
+                else uiResources.getString(R.string.about_version_number, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
                 color = orbit.muted
             )
             Spacer(Modifier.height(OrbitTheme.space.s))
             Text(
-                AboutOrbit.TAGLINE,
+                uiResources.getString(R.string.about_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = orbit.text,
                 textAlign = TextAlign.Center
@@ -120,7 +119,7 @@ fun AboutSheet(
                             icons.getOrElse(index) { OrbitIcons.Lock },
                             contentDescription = null,
                             tint = orbit.accent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                         Spacer(Modifier.width(OrbitTheme.space.m))
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = orbit.text)
@@ -130,23 +129,30 @@ fun AboutSheet(
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             AboutCard {
-                AboutLinkRow(OrbitIcons.Sparkle, AboutOrbit.WHATS_NEW, onWhatsNew)
+                AboutLinkRow(OrbitIcons.Info, uiResources.getString(R.string.about_whats_new), onWhatsNew)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
-                AboutLinkRow(OrbitIcons.Shield, AboutOrbit.PRIVACY, onPrivacy)
+                AboutLinkRow(OrbitIcons.Shield, uiResources.getString(R.string.studio_settings_privacy), onPrivacy)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
-                AboutLinkRow(OrbitIcons.File, AboutOrbit.LICENSES, onLicenses)
+                AboutLinkRow(OrbitIcons.File, uiResources.getString(R.string.about_open_source_licenses), onLicenses)
             }
             Spacer(Modifier.height(OrbitTheme.space.xl))
 
             Text(
-                AboutOrbit.EARLY_NOTE,
+                uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(OrbitTheme.space.xs))
             Text(
-                AboutOrbit.ORBIT_LICENSE_LINE,
+                uiResources.getString(R.string.about_backup_reminder),
+                style = MaterialTheme.typography.bodySmall,
+                color = orbit.muted,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(OrbitTheme.space.xs))
+            Text(
+                uiResources.getString(R.string.about_app_license),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted,
                 textAlign = TextAlign.Center
@@ -156,33 +162,17 @@ fun AboutSheet(
 }
 
 /**
- * Open source licenses: who made each library Orbit ships, and the full Apache License 2.0 text, reflowed so it
- * reads like a page instead of a fixed-width file. Back returns to About.
+ * Open source licenses: who made each library Orbit ships, and the full texts of Orbit's own license, the Apache
+ * License 2.0 and the SIL Open Font License, reflowed so they read like a page instead of a fixed-width file. Back returns to About.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    val resources = LocalResources.current
-    // Read off the main thread: the full license text is a raw resource.
-    var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
-    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, resources, licenseAttempt) {
-        value = null
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                resources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() }
-            }.map(AboutOrbit::reflow).getOrDefault(emptyList())
-        }
-    }
-    var showLicense by rememberSaveable { mutableStateOf(false) }
+    val assets = LocalContext.current.assets
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -192,17 +182,17 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.padding(end = OrbitTheme.space.xs)) {
-                    Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_to_about_orbit, AboutOrbit.BACK))
+                    Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_to_about_orbit))
                 }
                 Text(
-                    AboutOrbit.LICENSES,
+                    uiResources.getString(R.string.about_open_source_licenses),
                     style = MaterialTheme.typography.titleLarge,
                     color = orbit.text,
                     modifier = Modifier.semantics { heading() }
                 )
             }
             Spacer(Modifier.height(OrbitTheme.space.xs))
-            Text(AboutOrbit.LICENSES_INTRO, style = MaterialTheme.typography.bodyMedium, color = orbit.muted)
+            Text(uiResources.getString(R.string.about_licenses_intro), style = MaterialTheme.typography.bodyMedium, color = orbit.muted)
             Spacer(Modifier.height(OrbitTheme.space.l))
 
             AboutCard {
@@ -229,7 +219,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             Text(
-                AboutOrbit.TYPEFACES_HEADING,
+                uiResources.getString(R.string.about_typefaces),
                 style = MaterialTheme.typography.titleSmall,
                 color = orbit.text,
                 modifier = Modifier.semantics { heading() }
@@ -258,53 +248,79 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
-            val paragraphs = licenseText
-            if (paragraphs == null) {
-                Text(uiResources.getString(R.string.ui_opening_the_license), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodyMedium, color = orbit.muted)
-            } else if (paragraphs.isEmpty()) {
-                Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodyMedium, color = orbit.negative)
-                TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
-            } else {
-                AboutCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = OrbitTheme.space.row)
-                            .clickable(role = Role.Button) { showLicense = !showLicense }
-                            .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
-                            .padding(horizontal = OrbitTheme.space.l),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            AboutOrbit.READ_LICENSE,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = orbit.text,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = orbit.muted
-                        )
+            LicenseText(uiResources.getString(R.string.about_read_orbit_license)) {
+                AboutOrbit.reflow(uiResources.openRawResource(R.raw.agpl_3_0).bufferedReader().use { it.readText() })
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            LicenseText(uiResources.getString(R.string.about_read_font_license)) {
+                AboutOrbit.fontLicense(AboutOrbit.FONT_LICENSES.map { name -> assets.open(name).bufferedReader().use { it.readText() } })
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            LicenseText(uiResources.getString(R.string.about_read_apache_license)) {
+                AboutOrbit.reflow(uiResources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() })
+            }
+            Spacer(Modifier.height(OrbitTheme.space.l))
+            Text(uiResources.getString(R.string.about_app_license), style = MaterialTheme.typography.bodySmall, color = orbit.muted)
+        }
+    }
+}
+
+/** A row that opens one full license text below itself. */
+@Composable
+private fun LicenseText(title: String, read: () -> List<String>) {
+    val uiResources = LocalResources.current
+    val orbit = OrbitTheme.colors
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    // The text is read off the main thread only once someone opens it. The row that opens it never waits for the read.
+    var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
+    val currentRead by rememberUpdatedState(read)
+    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, uiResources, licenseAttempt, showLicense) {
+        if (!showLicense) return@produceState
+        value = null
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { currentRead() }.getOrDefault(emptyList()) }
+    }
+    AboutCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OrbitTheme.space.row)
+                .clickable(role = Role.Button) { showLicense = !showLicense }
+                .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
+                .padding(horizontal = OrbitTheme.space.l),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = orbit.text,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
+                contentDescription = null,
+                tint = orbit.muted
+            )
+        }
+        if (showLicense) {
+            HorizontalDivider(color = orbit.line)
+            Column(
+                modifier = Modifier.padding(OrbitTheme.space.l),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+            ) {
+                val paragraphs = licenseText
+                when {
+                    paragraphs == null -> Text(uiResources.getString(R.string.ui_opening_the_license),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = orbit.muted)
+                    paragraphs.isEmpty() -> {
+                        OrbitProblem(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone))
+                        TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
                     }
-                    if (showLicense) {
-                        HorizontalDivider(color = orbit.line)
-                        Column(
-                            modifier = Modifier.padding(OrbitTheme.space.l),
-                            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                        ) {
-                            paragraphs.forEach { paragraph ->
-                                Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
-                            }
-                        }
+                    else -> paragraphs.forEach { paragraph ->
+                        Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
                     }
                 }
-                Spacer(Modifier.height(OrbitTheme.space.l))
             }
-            Text(AboutOrbit.ORBIT_LICENSE_LINE, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
         }
     }
 }
@@ -319,7 +335,7 @@ private fun AppMarkTile() {
         modifier = Modifier
             .size(76.dp)
             .clip(shape)
-            .background(OrbitPalettes.Night.surface)
+            .background(colorResource(R.color.orbit_night_background))
             .border(1.dp, OrbitTheme.colors.line, shape),
         contentAlignment = Alignment.Center
     ) {
@@ -334,7 +350,7 @@ private fun AboutCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.l)
-            .background(OrbitTheme.colors.surface)
+            .background(OrbitTheme.colors.surface2)
     ) {
         content()
     }
@@ -351,7 +367,7 @@ private fun AboutLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) 
             .padding(horizontal = OrbitTheme.space.l),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
         Spacer(Modifier.width(OrbitTheme.space.m))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = orbit.text, modifier = Modifier.weight(1f))
         Icon(OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint)

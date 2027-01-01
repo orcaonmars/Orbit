@@ -38,7 +38,7 @@ enum class WebSearch(val provider: String) {
 
         /** Pause for image-bearing chat histories, including photo reading rounds and synthesis. */
         fun forTurn(config: RelayConfig, messages: List<ChatMessage>): RelayConfig =
-            if (!config.webSearchEnabled || (enabled(config) && messages.none { it.attachments.isNotEmpty() })) config
+            if (!config.webSearchEnabled || (enabled(config) && messages.none { it.picture == null && it.attachments.isNotEmpty() })) config
             else config.copy(webSearchEnabled = false)
     }
 }

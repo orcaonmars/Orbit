@@ -77,6 +77,12 @@ class ThemeContrastTest {
         listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "surface2" to p.surface2,
             "raised" to p.raised, "code" to p.code, "accentSoft" to soft)
             .forEach { (name, bg) -> pairs += Triple("accent/$name", p.accent, bg) }
+        listOf("bg" to p.bg, "surface" to p.surface, "raised" to p.raised, "surface2" to p.surface2)
+            .forEach { (name, bg) -> pairs += Triple("textReading/$name", p.textReading, bg) }
+        listOf("diffAdd" to p.diffAdd, "diffRemove" to p.diffRemove).forEach { (name, bg) ->
+            pairs += Triple("text/$name", p.text, bg)
+            pairs += Triple("muted/$name (line numbers)", p.muted, bg)
+        }
         pairs += Triple("text/code", p.text, p.code)
         pairs += Triple("muted/code", p.muted, p.code)
         pairs += Triple("text/accentSoft (selected chips)", p.text, soft)
@@ -96,7 +102,8 @@ class ThemeContrastTest {
         Triple("code keyword", code.keyword, p.code),
         Triple("code string", code.string, p.code),
         Triple("code comment", code.comment, p.code),
-        Triple("code number", code.number, p.code)
+        Triple("code number", code.number, p.code),
+        Triple("code punctuation", code.punctuation, p.code)
     )
 
     private fun failures(theme: String, pairs: List<Triple<String, Color, Color>>): List<String> =
@@ -126,6 +133,17 @@ class ThemeContrastTest {
         assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
     }
 
+    @Test fun fieldLinesStandOutOnEverySurface() {
+        val bad = everyPalette.flatMap { (label, p) ->
+            listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "raised" to p.raised, "surface2" to p.surface2)
+                .mapNotNull { (name, surface) ->
+                    val ratio = ContrastPolicy.contrastRatio(p.fieldLine.toArgb(), surface.toArgb())
+                    if (ratio >= 3.0) null else "$label fieldLine/$name=$ratio"
+                }
+        }
+        assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
     @Test fun outlineBoundariesMeetNonTextThreeToOne() {
         val bad = everyPalette.flatMap { (label, p) ->
             val s = orbitColorScheme(p)
@@ -152,10 +170,23 @@ class ThemeContrastTest {
 
     @Test fun filledAccentControlsMeetNonTextContrastOnPage() {
         val bad = everyPalette.mapNotNull { (label, p) ->
-            val ratio = ContrastPolicy.contrastRatio(p.accentFill.toArgb(), p.bg.toArgb())
-            if (ratio >= 3.0) null else "$label accentFill/bg=$ratio"
+            // The outline is the fill's own colour unless the fill is too close to the page.
+            val ratio = ContrastPolicy.contrastRatio(p.accentEdge.toArgb(), p.bg.toArgb())
+            if (ratio >= 3.0) null else "$label accentEdge/bg=$ratio"
         }
         assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun onlySignalOnPaperNeedsAnOutline() {
+        assertEquals(listOf("Paper Signal"), everyPalette.filter { (_, p) -> p.accentEdge != p.accentFill }.map { it.first })
+        assertEquals(OrbitAccents.Signal.paperAccent, OrbitAccents.Signal.edgeFor(dark = false))
+        assertEquals(OrbitAccents.Signal.nightFill, OrbitAccents.Signal.edgeFor(dark = true))
+    }
+
+    @Test fun amberIsNeverAWarning() {
+        assertEquals(Color(0xFFFF9548), OrbitPalettes.Night.warning)
+        assertEquals(Color(0xFFA34A00), OrbitPalettes.Paper.warning)
+        for ((label, p) in everyPalette) assertTrue(label, p.warning != p.accent && p.warning != p.accentFill)
     }
 
     @Test
@@ -173,15 +204,19 @@ class ThemeContrastTest {
     @Test
     fun codeColorsMeetWcagAaOnTheCodeBackground() {
         val bad = everyPalette.flatMap { (label, palette) ->
-            failures(label, codePairs(codePaletteFor(palette.dark), palette))
+            failures(label, codePairs(codePaletteFor(palette), palette))
         }
         assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
     }
 
     @Test
-    fun codePaletteFollowsTheThemeSide() {
-        assertEquals(NightCodePalette, codePaletteFor(dark = true))
-        assertEquals(PaperCodePalette, codePaletteFor(dark = false))
+    fun codeColorsFollowTheAccentAndTheTextTiers() {
+        for ((_, palette) in everyPalette) {
+            val code = codePaletteFor(palette)
+            assertEquals(palette.accent, code.keyword)
+            assertEquals(palette.faint, code.comment)
+            assertEquals(palette.muted, code.punctuation)
+        }
         // Night tokens are light on a dark block and Paper tokens dark on a light one.
         assertTrue(ContrastPolicy.relativeLuminance(OrbitPalettes.Night.code.toArgb()) < 0.5)
         assertTrue(ContrastPolicy.relativeLuminance(OrbitPalettes.Paper.code.toArgb()) >= 0.5)
@@ -223,12 +258,29 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun everyAccentIdHasItsOwnAccentAndSunIsTheDefault() {
+    fun everyAccentIdHasItsOwnAccentAndSignalIsTheDefault() {
         // Wallpaper has no fixed colour: it resolves from the system at runtime and is Sun here.
         assertEquals(OrbitAccents.all, AccentId.values().filter { it != AccentId.WALLPAPER }.map(OrbitAccents::of))
         assertEquals(OrbitAccents.Sun, OrbitAccents.of(AccentId.WALLPAPER))
         assertEquals(OrbitAccents.all.size, OrbitAccents.all.map { it.nightFill }.toSet().size)
-        assertEquals(OrbitAccents.Sun, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
+        assertEquals(OrbitAccents.Signal, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
+        assertEquals(OrbitPalettes.of(dark = true, accent = OrbitAccents.Signal), OrbitPalettes.Night)
+        assertEquals(OrbitPalettes.of(dark = false, accent = OrbitAccents.Signal), OrbitPalettes.Paper)
+    }
+
+    @Test
+    fun tideNeedsItsDarkerFormOnPaper() {
+        val tide = OrbitAccents.Tide
+        assertEquals(Color(0xFF5FD0BF), tide.nightAccent)
+        val paper = OrbitPalettes.of(dark = false, accent = tide)
+        // The Night colour could not be read on Paper, as text or as a tinted row's label.
+        assertTrue(ContrastPolicy.contrastRatio(tide.nightAccent.toArgb(), paper.bg.toArgb()) < 3.0)
+        for (row in listOf(paper.bg, paper.sidebar, paper.surface, paper.surface2, paper.raised)) {
+            assertTrue(ContrastPolicy.meetsAa(paper.accent.toArgb(), row.toArgb()))
+            assertTrue(ContrastPolicy.meetsAa(paper.accent.toArgb(), paper.accentSoft.compositeOver(row).toArgb()))
+            assertTrue(ContrastPolicy.meetsAa(paper.text.toArgb(), paper.accentSoft.compositeOver(row).toArgb()))
+        }
+        assertTrue(ContrastPolicy.meetsAa(paper.onAccent.toArgb(), paper.accentFill.toArgb()))
     }
 
     @Test

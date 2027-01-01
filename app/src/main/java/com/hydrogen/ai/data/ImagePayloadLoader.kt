@@ -70,14 +70,16 @@ internal fun prepareImagePayload(
     if (width <= 0 || height <= 0) {
         return ImageLoadResult.MissingOrUnreadable("Attachment image is corrupt or unreadable.")
     }
-    val (data, mime) = if (needsReencode()) {
+    // A photo that goes as it is keeps its pixels but not its metadata. One Orbit can't clean is re-encoded instead.
+    val asIs = if (needsReencode()) null else ImageMetadata.strip(rawData)
+    val (data, mime) = if (asIs == null) {
         val shrunk = reencodeToJpeg()
         if (shrunk == null || shrunk.isEmpty()) {
             return ImageLoadResult.MissingOrUnreadable("Failed to re-encode attachment image.")
         }
         shrunk to "image/jpeg"
     } else {
-        rawData to rawMimeType
+        asIs to rawMimeType
     }
     return ImageLoadResult.Success(
         EncodedImagePayload(
@@ -90,7 +92,7 @@ internal fun prepareImagePayload(
 
 /**
  * Loads a photo for sending. Large or sideways photos are shrunk to [ImageSendSizing.MAX_EDGE_PX] on their longest
- * side and sent as JPEG; small compatible files go unchanged. The saved original is only read.
+ * side and sent as JPEG; small compatible files keep their exact pixels and lose only their metadata. The saved original is only read.
  */
 class AndroidContentImagePayloadLoader(
     private val context: Context,

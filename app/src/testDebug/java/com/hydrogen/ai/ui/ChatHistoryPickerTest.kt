@@ -12,7 +12,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -39,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class ChatHistoryPickerTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val app = RuntimeEnvironment.getApplication()
     private val uri = Uri.parse("content://history-fixture/document")
@@ -99,13 +98,13 @@ class ChatHistoryPickerTest {
     @Test fun thePickerPreviewsCountsAtLargeTypeAndRequiresAnExplicitImport() {
         setup()
         compose.onNodeWithText("Import chats", useUnmergedTree = true).performScrollTo().assertTextFits()
-        compose.onNodeWithText("Choose conversations.json", substring = true, useUnmergedTree = true)
+        compose.onNodeWithText("Choose the export or backup file", substring = true, useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         assertEquals(0, reads)
         choose()
         compose.onNodeWithText("Import \u201cOld notes\u201d?").assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("1 chat is already here and was left out.", substring = true).assertIsDisplayed().assertTextFits()
-        compose.onNodeWithText(".\n\nNothing is sent", substring = true).assertExists()
+        compose.onNodeWithText("Nothing is sent now.", substring = true).assertExists()
         compose.onNodeWithText("Private text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(0, saves)
@@ -134,7 +133,7 @@ class ChatHistoryPickerTest {
             }
             choose()
             compose.onNodeWithText("Orbit can’t import this file", substring = true).assertIsDisplayed().assertTextFits()
-            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Close").performClick()
         }
         assertEquals(0, reads)
         assertEquals(0, saves)

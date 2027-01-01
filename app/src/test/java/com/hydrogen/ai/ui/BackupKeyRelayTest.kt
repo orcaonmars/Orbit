@@ -66,7 +66,8 @@ class BackupKeyRelayTest {
     /** Answers per key: a failure category, or null for a streamed success. */
     private class ScriptedBackend(
         private val answers: Map<String, ProviderErrorCategory?>,
-        private val streamBeforeFailing: Boolean = false
+        private val streamBeforeFailing: Boolean = false,
+        private val whileSending: (String?) -> Unit = {}
     ) : ChatBackend {
         val attempts = mutableListOf<Attempt>()
 
@@ -80,6 +81,7 @@ class BackupKeyRelayTest {
             onStreamDelta: suspend (StreamDelta) -> Unit
         ): ChatDispatchResult {
             attempts += Attempt(bearerToken, request)
+            whileSending(bearerToken)
             val category = answers[bearerToken]
             if (category == null) {
                 onStreamDelta(StreamDelta(textDelta = "Answer from $bearerToken"))
@@ -132,6 +134,43 @@ class BackupKeyRelayTest {
         assertEquals(listOf("key-c", "key-a"), creds.getBackupTokens(google))
         assertEquals(2, vm.uiState.value.backupKeyLabels.size)
         assertTrue(vm.uiState.value.notice.orEmpty().contains("backup key 1"))
+    }
+
+    @Test
+    fun keysDeletedWhileABackupKeyAnswersStayDeleted() = runTest(testDispatcher) {
+        val creds = storeWith("key-a", "key-b", "key-c")
+        lateinit var vm: ChatViewModel
+        val backend = ScriptedBackend(mapOf("key-a" to ProviderErrorCategory.OUT_OF_CREDITS, "key-b" to null)) { key ->
+            if (key == "key-b") vm.deleteActiveProviderCredential()
+        }
+        vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        advanceUntilIdle()
+
+        assertEquals("Answer from key-b", vm.uiState.value.activeConversation?.messages?.lastOrNull()?.content)
+        assertEquals(null, creds.getToken(google))
+        assertEquals(emptyList<String>(), creds.getBackupTokens(google))
+        assertFalse(vm.uiState.value.hasToken)
+        assertEquals(emptyList<String>(), vm.uiState.value.backupKeyLabels)
+    }
+
+    @Test
+    fun aKeyAddedWhileABackupKeyAnswersIsKept() = runTest(testDispatcher) {
+        val creds = storeWith("key-a", "key-b")
+        lateinit var vm: ChatViewModel
+        val backend = ScriptedBackend(mapOf("key-a" to ProviderErrorCategory.OUT_OF_CREDITS, "key-b" to null)) { key ->
+            if (key == "key-b") vm.addBackupKey("key-dddddddd")
+        }
+        vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        advanceUntilIdle()
+
+        assertEquals("key-a", creds.getToken(google))
+        assertEquals(listOf("key-b", "key-dddddddd"), creds.getBackupTokens(google))
     }
 
     @Test

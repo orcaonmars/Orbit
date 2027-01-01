@@ -5,10 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="An open-source Android app for asking about hundreds of screenshots at once, comparing models and connecting your own provider or a model on your PC.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Orbit for Android">
+  <meta property="og:description" content="An open-source Android app for asking about hundreds of screenshots at once, comparing models and connecting your own provider or a model on your PC.">
+  <meta property="og:url" content="https://orcaonmars.github.io/Orbit/">
+  <meta property="og:image" content="https://orcaonmars.github.io/Orbit/brand/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The Orbit logo next to an empty chat in the app">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Orbit, open source for Android</title>
-  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="icon" type="image/x-icon" href="site/favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" type="image/svg+xml" href="site/icon.svg">
+  <link rel="apple-touch-icon" href="site/apple-touch-icon.png">
+  <link rel="manifest" href="site/manifest.webmanifest">
+  <meta name="theme-color" content="#111315">
   <link rel="stylesheet" href="site/android.css">
 </head>
 <body>
@@ -34,18 +47,20 @@
 
     <div class="phones" id="screens">
       <figure>
-        <a href="screenshots/showcase/start.png"><img alt="A new chat: a row for adding a stack of screenshots, three recent chats with their times, and Pair Orbit Desktop" src="screenshots/showcase/start.png" width="1080" height="2400" fetchpriority="high"></a>
-        <figcaption>A new chat starts with your stack and your recent chats.</figcaption>
+        <a href="screenshots/readme/hero-2-photos.png"><img alt="An answer about 200 train fares: Lyon, Nice and Paris are cheapest, each with a link to its photo" src="screenshots/readme/hero-2-photos.png" width="1080" height="2160" fetchpriority="high"></a>
+        <figcaption>200 photos, one question. Every pick names its photo.</figcaption>
       </figure>
       <figure>
-        <a href="screenshots/showcase/compare.png"><img loading="lazy" alt="Two models answer the same request for a ridge photo series title" src="screenshots/showcase/compare.png" width="1080" height="2400"></a>
+        <a href="screenshots/readme/hero-3-compare.png"><img loading="lazy" alt="Two models answer the same request for a ridge photo series title" src="screenshots/readme/hero-3-compare.png" width="1080" height="2160"></a>
         <figcaption>Two models, one question.</figcaption>
       </figure>
       <figure>
-        <a href="screenshots/showcase/chat.png"><img loading="lazy" alt="A chat pasted from Orbit Desktop, continued on the phone: camera settings for a night shoot, the second of two versions" src="screenshots/showcase/chat.png" width="1080" height="2400"></a>
-        <figcaption>A chat from your PC, continued here.</figcaption>
+        <a href="screenshots/readme/hero-1-answer.png"><img loading="lazy" alt="Camera settings for a night shoot, the second of two versions" src="screenshots/readme/hero-1-answer.png" width="1080" height="2160"></a>
+        <figcaption>Ask again and keep both versions.</figcaption>
       </figure>
     </div>
+
+    <p class="note">Real app screens. The chats are examples.</p>
 
     <section id="photos" class="feature" aria-labelledby="photos-title">
       <h2 id="photos-title">Two hundred screenshots in one message</h2>
@@ -65,7 +80,7 @@
 
     <section id="desktop" class="feature" aria-labelledby="desktop-title">
       <h2 id="desktop-title">One link to your PC</h2>
-      <p>Pair once with <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a>. Continue a chat from the PC, check on its tasks, and read files from folders it shares; the PC approves each read. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">Pair a PC</a>.</p>
+      <p>Pair once with <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a>. Continue a chat from the PC, check on its tasks, and read files from folders it shares; the PC approves each read. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PAIRING.md#pair-a-pc">Pair a PC</a>.</p>
     </section>
 
     <section id="download" class="feature" aria-labelledby="download-title">
@@ -76,7 +91,6 @@
         <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/BUILDING.md#build">Build from source</a>
         <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/README.md">Guides and troubleshooting</a>
       </div>
-      <p class="note">Tapping photo numbers in a reply and steering tasks on your PC need the source build for now.</p>
     </section>
   </main>
   <footer>

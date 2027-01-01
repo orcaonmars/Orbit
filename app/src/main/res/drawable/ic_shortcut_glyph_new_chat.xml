@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 24dp Material "edit" glyph scaled 1.75x and centred on the 108dp adaptive-icon canvas. -->
+<!-- OrbitIcons.NewChat, 1.75 times as large and centred on the 108dp adaptive-icon canvas. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,7 +11,11 @@
         android:translateX="33"
         android:translateY="33">
         <path
-            android:fillColor="@color/orbit_shortcut_accent"
-            android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z" />
+            android:pathData="M12 4H6a2 2 0 0 0 -2 2V18a2 2 0 0 0 2 2H18a2 2 0 0 0 2 -2V12M17.5 3.5L20.5 6.5L12 15H9V12Z"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:strokeColor="@color/orbit_shortcut_accent" />
     </group>
 </vector>

@@ -89,16 +89,25 @@ object PhotoReadingPlan {
             "Write only the notes."
     }
 
-    /** What one round brought back: the notes, or null when that round couldn't be read. */
-    data class RoundNotes(val first: Int, val last: Int, val notes: String?)
+    /**
+     * What one round brought back: the notes, or null when that round couldn't be read. [maybeCounted] says the
+     * service may have read and charged for a round whose notes never arrived.
+     */
+    data class RoundNotes(
+        val first: Int,
+        val last: Int,
+        val notes: String?,
+        val missing: List<Int> = if (notes == null) (first..last).toList() else emptyList(),
+        val maybeCounted: Boolean = false
+    )
 
     /** The block added to the final request's copy of the message, with every round's notes in order. */
     fun notesBlock(total: Int, rounds: List<RoundNotes>): String {
-        val missed = rounds.filter { it.notes == null }
-        val overview = if (missed.isEmpty()) {
+        val overview = if (rounds.all { it.missing.isEmpty() }) {
             "The images attached here are a smaller overview of the same photos."
         } else {
-            "Some photos couldn't be read; for those, rely on the overview images attached here."
+            "Some photos couldn't be read. Only rely on the overview images for numbers actually present. " +
+                "Do not infer the contents of missing photos."
         }
         val lead = "[Orbit note: this message has $total photos, more than this service can look at closely at " +
             "once, so Orbit read them in ${rounds.size} parts first. The notes below cover the photos by number, " +
@@ -106,7 +115,9 @@ object PhotoReadingPlan {
         val sections = rounds.map { round ->
             val range = if (round.first == round.last) "Photo ${round.first}" else "Photos ${round.first} to ${round.last}"
             val body = round.notes?.let(::boundedNotes) ?: "These couldn't be read this time."
-            "$range:\n$body"
+            val gaps = if (round.notes != null && round.missing.isNotEmpty())
+                "\n[Orbit note: missing from this part: ${round.missing.joinToString()}.]" else ""
+            "$range:\n$body$gaps"
         }
         return (listOf(lead) + sections + "[End of Orbit's photo notes]").joinToString("\n\n")
     }
@@ -129,8 +140,7 @@ object PhotoReadingPlan {
 
     /** The warning shown with the message once it's sent. */
     fun sendNote(total: Int, rounds: Int): String =
-        "This message has $total photos, more than fit clearly in one request, so Orbit will read " +
-            "them in $rounds parts before answering."
+        "$total photos are more than fit clearly in one request. Orbit reads them in $rounds parts, then answers."
 
     /** Apply the limit before retaining notes in memory as well as when formatting a request. */
     internal fun boundedNotes(text: String): String {

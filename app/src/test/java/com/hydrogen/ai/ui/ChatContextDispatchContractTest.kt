@@ -20,7 +20,8 @@ class ChatContextDispatchContractTest {
     @After fun after() { Dispatchers.resetMain() }
     private fun msg(id: String, text: String, role: MessageRole = MessageRole.USER) = ChatMessage(id, id, role, text, 1L)
     private fun vm(config: RelayConfig, messages: List<ChatMessage>, system: String = "", captured: MutableList<ChatDispatchRequest> = mutableListOf()): ChatViewModel {
-        var chats = listOf(Conversation("contract", "Synthetic context", 1L, 2L, route = config.route, modelId = config.modelId, messages = messages, systemPrompt = system))
+        var chats = listOf(Conversation("contract", "Synthetic context", 1L, 2L, route = config.route, modelId = config.modelId, messages = messages, systemPrompt = system,
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config)))
         val store = object : ConversationStore {
             override suspend fun loadConversations() = chats
             override suspend fun saveConversations(conversations: List<Conversation>) { chats = conversations }
@@ -40,9 +41,9 @@ class ChatContextDispatchContractTest {
     }
 
     @Test fun previewDroppedCountMatchesConfiguredTokenLimitOnActualSend() = runTest(dispatcher) {
-        val config = RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic", maxContextTokensBudget = 500)
+        val config = RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic", maxContextTokensBudget = HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS)
         val captures = mutableListOf<ChatDispatchRequest>()
-        val vm = vm(config, listOf(msg("old", "x".repeat(2000)), msg("answer", "y".repeat(2000), MessageRole.ASSISTANT)), captured = captures)
+        val vm = vm(config, listOf(msg("old", "x".repeat(16_000)), msg("answer", "y".repeat(16_000), MessageRole.ASSISTANT)), captured = captures)
         advanceUntilIdle()
         vm.updateDraft("Latest")
         val preview = vm.contextUsage()
@@ -51,7 +52,7 @@ class ChatContextDispatchContractTest {
         assertEquals(1, captures.size)
         assertEquals(1, captures.single().messages.count { it.role != MessageRole.SYSTEM })
         assertEquals(2, preview.droppedMessages)
-        assertEquals(500L, preview.budgetTokens)
+        assertEquals(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS.toLong(), preview.budgetTokens)
     }
 
     @Test fun previewAccountsForComposedInstructionsAndBlocksOversizedCurrentTurn() = runTest(dispatcher) {
@@ -80,6 +81,22 @@ class ChatContextDispatchContractTest {
         advanceUntilIdle()
         assertEquals(1, captures.single().messages.count { it.role != MessageRole.SYSTEM })
         assertEquals(2, preview.droppedMessages)
+    }
+
+    @Test fun previewCountsTheNoteAboutFilesABackupCouldNotBringBack() = runTest(dispatcher) {
+        val file = AttachmentManifestItem("photo", "synthetic.png", "image/png", 42L, "")
+        val captures = mutableListOf<ChatDispatchRequest>()
+        val vm = vm(RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic"), listOf(
+            msg("old", "First").copy(missingFiles = listOf(file)), msg("answer", "Reply", MessageRole.ASSISTANT)), captured = captures)
+        advanceUntilIdle()
+        vm.updateDraft("Latest")
+        val preview = vm.contextUsage()
+        vm.sendMessage()
+        advanceUntilIdle()
+        val sent = captures.single().messages
+        assertTrue(sent.any { it.content.startsWith("First\n\n[Orbit note:") })
+        assertEquals(sent.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }, preview.usedChars)
+        assertEquals(0, preview.droppedMessages)
     }
 
     @Test fun sameLengthDraftEditsRecomputeWeightedCost() = runTest(dispatcher) {

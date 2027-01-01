@@ -57,6 +57,43 @@ class ChatDraftPersistenceTest {
         assertEquals("UNSENT_ACTIVE_DRAFT\nPreserve whitespace. ", restarted.uiState.value.draftText)
         assertEquals(listOf(image), restarted.uiState.value.stagedAttachments)
     }
+    @Test fun typingIsSavedOnceAfterAPauseAndAtOnceWhenOrbitLeavesTheScreen() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root)
+        val written = mutableListOf<String>()
+        val store = FileChatDraftStore(root, dispatcher)
+        val vm = model(root, drafts = object : ChatDraftStore by store {
+            override suspend fun save(drafts: Map<String, StoredChatDraft>) { written += drafts["a"]?.text.orEmpty(); store.save(drafts) }
+        }); advanceUntilIdle()
+        written.clear()
+        for (end in 1..5) { vm.updateDraft("Hello".take(end)); advanceTimeBy(100); runCurrent() }
+        assertTrue(written.toString(), written.isEmpty())
+        advanceTimeBy(300); runCurrent()
+        assertEquals(listOf("Hello"), written)
+        vm.updateDraft("Hello you"); runCurrent()
+        vm.saveDraftNow(); runCurrent()
+        assertEquals(listOf("Hello", "Hello you"), written)
+        // Moving to another chat never waits.
+        vm.updateDraft("Hello you two"); vm.selectConversation("b"); runCurrent()
+        assertEquals("Hello you two", written.last())
+        vm.viewModelScope.cancel(); advanceUntilIdle()
+    }
+
+    @Test fun aLongPasteIsPartOfTheDraftAndDictationGoesBeforeIt() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root)
+        val vm = model(root); advanceUntilIdle()
+        val log = "line\n".repeat(30).trim()
+        vm.paste("Why does this fail?", log)
+        assertEquals("Why does this fail?\n\n$log", vm.uiState.value.draftText)
+        vm.appendDictation("a", "please")
+        assertEquals("Why does this fail? please\n\n$log", vm.uiState.value.draftText)
+        assertEquals(listOf(log), vm.uiState.value.let { PastedText.fold(it.draftText, it.pastes).pastes })
+        advanceUntilIdle()
+        assertEquals(vm.uiState.value.draftText, FileChatDraftStore(root, dispatcher).load()["a"]?.text)
+        vm.unfoldPaste(log)
+        assertEquals("Why does this fail? please\n\n$log", vm.uiState.value.let { PastedText.fold(it.draftText, it.pastes).typed })
+        vm.viewModelScope.cancel(); advanceUntilIdle()
+    }
+
     @Test fun parkedDraftsRemainBoundToTheirOwnChatsAcrossRestart() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root)
         val first = model(root); advanceUntilIdle()
@@ -89,7 +126,95 @@ class ChatDraftPersistenceTest {
         vm.startEditingMessage("sent"); vm.updateDraft("UNSUBMITTED_EDIT_TEXT"); advanceUntilIdle()
         val saved = FileChatDraftStore(root, dispatcher).load()
         assertEquals("UNRELATED_UNSENT_DRAFT", saved["a"]?.text)
-        assertFalse(saved.toString().contains("UNSUBMITTED_EDIT_TEXT"))
+        assertEquals(listOf(StoredEdit("sent", "UNSUBMITTED_EDIT_TEXT", open = true)), saved["a"]?.edits)
+    }
+
+    private fun sent(id: String, text: String) = ChatMessage(id, "c-$id", MessageRole.USER, text, 1L)
+    private suspend fun seedSent(root: File) = FileConversationStore(root, dispatcher).saveConversations(listOf(
+        Conversation("a", "A", 1L, 20L, messages = listOf(sent("m1", "First"), sent("m2", "Second")),
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(RelayConfig(baseUrl = "http://127.0.0.1:1", modelId = "synthetic"))),
+        Conversation("b", "B", 1L, 10L, messages = listOf(sent("n1", "Other")))))
+
+    @Test fun anUnsentEditSurvivesClosingOrbitApartFromTheOrdinaryDraft() = runTest(dispatcher) {
+        val root = folder.newFolder(); seedSent(root)
+        val first = model(root); advanceUntilIdle()
+        val photo = AttachmentManifestItem("p", "added.png", "image/png", 1L, "file:///added.png")
+        first.updateDraft("Ordinary draft")
+        first.startEditingMessage("m1"); first.updateDraft("First, reworded"); first.addStagedAttachment(photo); advanceUntilIdle()
+        first.viewModelScope.cancel(); advanceUntilIdle()
+
+        val vm = model(root); advanceUntilIdle()
+        assertEquals("m1", vm.uiState.value.editingMessageId)
+        assertEquals("First, reworded", vm.uiState.value.draftText)
+        assertEquals(listOf(photo), vm.uiState.value.stagedAttachments)
+        assertEquals("Nothing is sent by itself", listOf("First", "Second"), vm.uiState.value.activeConversation!!.messages.map { it.content })
+
+        vm.cancelEditing(); advanceUntilIdle()
+        assertEquals("Ordinary draft", vm.uiState.value.draftText)
+        assertEquals(StoredChatDraft("Ordinary draft"), FileChatDraftStore(root, dispatcher).load()["a"])
+        vm.startEditingMessage("m1")
+        assertEquals("Cancel drops the edit", "First", vm.uiState.value.draftText)
+    }
+
+    @Test fun eachMessageKeepsItsOwnUnsentEditWhileOtherChatsAreOpen() = runTest(dispatcher) {
+        val root = folder.newFolder(); seedSent(root); val vm = model(root); advanceUntilIdle()
+        vm.updateDraft("Draft A")
+        vm.startEditingMessage("m1"); vm.updateDraft("First edit")
+        vm.startEditingMessage("m2"); vm.updateDraft("Second edit")
+        vm.selectConversation("b")
+        assertEquals(null, vm.uiState.value.editingMessageId)
+        assertEquals("", vm.uiState.value.draftText)
+        vm.appendDictation("a", "spoken")
+        vm.startEditingMessage("n1") // Unchanged, so leaving must not reopen it.
+        vm.createNewConversation(); advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.editingMessageId)
+        vm.selectConversation("b")
+        assertEquals(null, vm.uiState.value.editingMessageId)
+
+        vm.selectConversation("a")
+        assertEquals("m2", vm.uiState.value.editingMessageId)
+        assertEquals("Second edit spoken", vm.uiState.value.draftText)
+        vm.startEditingMessage("m1")
+        assertEquals("First edit", vm.uiState.value.draftText)
+        vm.cancelEditing()
+        assertEquals("Draft A", vm.uiState.value.draftText)
+        vm.startEditingMessage("m2")
+        assertEquals("Second edit spoken", vm.uiState.value.draftText)
+    }
+
+    @Test fun sendingAnEditDropsItAndKeepsTheOrdinaryDraft() = runTest(dispatcher) {
+        val root = folder.newFolder(); seedSent(root); val vm = model(root); advanceUntilIdle()
+        vm.updateDraft("Draft A"); vm.startEditingMessage("m2"); vm.updateDraft("Second edit")
+        vm.selectConversation("b"); vm.selectConversation("a")
+        vm.sendMessage(); advanceUntilIdle()
+        assertEquals("Second edit", vm.uiState.value.activeConversation!!.messages[1].content)
+        assertEquals("Draft A", vm.uiState.value.draftText)
+        assertEquals(StoredChatDraft("Draft A"), FileChatDraftStore(root, dispatcher).load()["a"])
+    }
+
+    @Test fun unsentEditsGoWithTheirChatAndNeverComeFromATemporaryOne() = runTest(dispatcher) {
+        val root = folder.newFolder(); seedSent(root); val deleted = mutableListOf<String>()
+        val vm = model(root, onDelete = { deleted += it }); advanceUntilIdle()
+        fun onDisk(text: String) = root.walkTopDown().filter { it.isFile }.any { it.readText().contains(text) }
+        vm.startEditingMessage("m1"); vm.updateDraft("SECRET_EDIT_A")
+        vm.addStagedAttachment(AttachmentManifestItem("p", "added.png", "image/png", 1L, "file:///added.png"))
+        vm.selectConversation("b"); advanceUntilIdle()
+        assertTrue(onDisk("SECRET_EDIT_A")); assertTrue(deleted.isEmpty())
+        vm.deleteConversation("a"); advanceUntilIdle()
+        assertFalse(onDisk("SECRET_EDIT_A")); assertEquals(listOf("file:///added.png"), deleted)
+
+        vm.startTemporaryChat(); vm.updateDraft("Temporary question"); vm.sendMessage(); advanceUntilIdle()
+        vm.startEditingMessage(vm.uiState.value.activeConversation!!.messages.first().id)
+        vm.updateDraft("SECRET_TEMPORARY_EDIT"); advanceUntilIdle()
+        assertFalse(onDisk("SECRET_TEMPORARY_EDIT"))
+        vm.selectConversation("b"); advanceUntilIdle()
+        assertEquals("", vm.uiState.value.draftText)
+        assertFalse(onDisk("SECRET_TEMPORARY_EDIT")); assertTrue(vm.uiState.value.unsentEdits.isEmpty())
+
+        vm.startEditingMessage("n1"); vm.updateDraft("SECRET_EDIT_B")
+        vm.createNewConversation(); advanceUntilIdle(); assertTrue(onDisk("SECRET_EDIT_B"))
+        vm.deleteAllLocalData(); advanceUntilIdle()
+        assertFalse(onDisk("SECRET_EDIT_B")); assertTrue(vm.uiState.value.unsentEdits.isEmpty())
     }
     @Test fun aFailedDraftLoadMustNotPermitAnAutomaticReplacement() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root); var writes = 0
@@ -120,7 +245,7 @@ class ChatDraftPersistenceTest {
                 backing.save(drafts)
             }
         }
-        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); runCurrent(); assertTrue(entered.isCompleted)
+        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); advanceTimeBy(301); runCurrent(); assertTrue(entered.isCompleted)
         vm.deleteAllLocalData(); runCurrent(); release.complete(Unit); advanceUntilIdle()
         assertTrue(backing.load().isEmpty()); assertEquals("", vm.uiState.value.draftText)
         assertTrue(root.walkTopDown().filter { it.isFile }.none { it.readText().contains("PRIVATE_DRAFT") })
@@ -309,6 +434,26 @@ class ChatDraftPersistenceTest {
         assertTrue(restored.uiState.value.activeConversation!!.messages.isEmpty())
     }
 
+    @Test fun severalUnreadablePhotosAreNamedSafely() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        advanceUntilIdle()
+        fun warnings(names: List<String?>): String {
+            vm.clearStagedAttachments()
+            vm.importPhotos("a", names.size) { AttachmentImportResult.Failure("One reason", names[it]) }
+            advanceUntilIdle()
+            return vm.uiState.value.preflightWarnings.last()
+        }
+        val end = "Check file access and available storage."
+        assertEquals("Couldn’t add 2 photos: a.png, b.png. $end", warnings(listOf("a.png", "b.png")))
+        assertEquals("Couldn’t add 5 photos: 1.png, 2.png, 3.png…. $end", warnings(List(5) { "${it + 1}.png" }))
+        assertEquals("Couldn’t add 3 photos: a.png…. $end", warnings(listOf(null, "a.png", " ")))
+        assertEquals("Couldn’t add 2 photos. $end", warnings(listOf(null, null)))
+        assertEquals("Couldn’t add 2 photos: a gpj.png, ${"x".repeat(39)}. $end", warnings(listOf("a\u202Egpj.png", "x".repeat(39) + "\uD83D\uDE42.png")))
+        assertEquals("One reason", warnings(listOf("a.png")))
+    }
+
     @Test fun overlappingSelectionsKeepOrderAndSkipOnlyTheUnreadablePhoto() = runTest(dispatcher) {
         val root = folder.newFolder()
         seed(root)
@@ -370,7 +515,8 @@ class ChatDraftPersistenceTest {
         seed(root)
         val vm = model(root)
         val gate = CompletableDeferred<Unit>()
-        val share = SharedContent("Look at these", listOf("content://test/first", "content://test/second"))
+        val share = SharedContent("Look at these", listOf("content://test/first", "content://test/second"),
+            repeated = 2)
         val started = mutableListOf<Int>()
         assertTrue(vm.uiState.value.isLoading)
         vm.receiveShare(share) {
@@ -381,6 +527,8 @@ class ChatDraftPersistenceTest {
         assertTrue(started.isEmpty())
         runCurrent()
         assertEquals("Look at these", vm.uiState.value.draftText)
+        assertEquals("Shared: text added to the message box, adding photos to the draft, 2 repeated photo(s) left out.",
+            vm.uiState.value.notice)
         assertTrue(vm.uiState.value.importingPhotos)
         vm.selectConversation("b")
         gate.complete(Unit)
@@ -419,5 +567,19 @@ class ChatDraftPersistenceTest {
         assertTrue(deleted.isEmpty())
         val saved = FileChatDraftStore(root, dispatcher).load()["a"]
         assertEquals(listOf("0"), saved?.attachments?.map { it.id })
+    }
+
+    @Test fun sharedFilesAreReadAfterHistoryIntoTheChatThatWasOpen() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        val asked = mutableListOf<Pair<String, List<String>>>()
+        vm.receiveShare(SharedContent("Summarize", emptyList(), fileUris = listOf("content://docs/1")),
+            importFiles = { target, uris -> asked += target to uris; vm.appendImportedText(target, "Page one", intoDraft = true) }) { error("No photos") }
+        assertTrue(asked.isEmpty())
+        advanceUntilIdle()
+        assertEquals(listOf("a" to listOf("content://docs/1")), asked)
+        assertEquals("Summarize\n\nPage one", vm.uiState.value.draftText)
+        assertTrue(vm.uiState.value.activeConversation!!.messages.isEmpty())
     }
 }

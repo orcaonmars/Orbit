@@ -14,7 +14,8 @@ import kotlinx.coroutines.withContext
 internal const val SCREENSHOT_LIMIT = 500
 
 internal data class SelectedScreenshot(val uri: Uri, val takenAt: Long, val size: Long?, val mime: String)
-internal data class ScreenshotBatch(val shots: List<SelectedScreenshot>, val notice: String? = null)
+internal enum class ScreenshotNotice { PICKER_UNAVAILABLE, TOO_MANY, ALREADY_IN_DRAFT, COULD_NOT_CHECK, NO_RECENT }
+internal data class ScreenshotBatch(val shots: List<SelectedScreenshot>, val notice: ScreenshotNotice? = null)
 
 /**
  * The picker supplies individual read grants, not permission to list an album. Only inspect
@@ -27,7 +28,7 @@ internal suspend fun recentScreenshots(
     now: Long
 ): ScreenshotBatch = withContext(Dispatchers.IO) {
     if (choices.size > SCREENSHOT_LIMIT) {
-        return@withContext ScreenshotBatch(emptyList(), "Choose up to $SCREENSHOT_LIMIT screenshots at a time.")
+        return@withContext ScreenshotBatch(emptyList(), ScreenshotNotice.TOO_MANY)
     }
     var unavailable = 0
     val recent = choices.distinct().mapNotNull { uri ->
@@ -40,8 +41,8 @@ internal suspend fun recentScreenshots(
         }
     }.sortedBy { it.takenAt }
     val notice = when {
-        unavailable > 0 -> "Some picks couldn’t be checked. Use Photos to add them directly."
-        recent.isEmpty() -> "No recent screenshots in your selection."
+        unavailable > 0 -> ScreenshotNotice.COULD_NOT_CHECK
+        recent.isEmpty() -> ScreenshotNotice.NO_RECENT
         else -> null
     }
     ScreenshotBatch(recent, notice)

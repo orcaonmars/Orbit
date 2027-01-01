@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.hydrogen.ai.data.FileChatDraftStore
 import com.hydrogen.ai.data.StoredChatDraft
@@ -86,6 +87,7 @@ class ReleaseUiInstrumentation : Instrumentation() {
                     AttachmentManifestItem("release-draft-image", draftImage.name, "image/png", draftImage.length(), draftImage.toURI().toString())
                 ))))
             }
+            declineUpdateChecks(targetContext)
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
             // Fresh seeded history triggers the real upgrade sheet. Dismiss it through its accessible button.
@@ -120,7 +122,13 @@ class ReleaseUiInstrumentation : Instrumentation() {
             }
             val root = uiAutomation.rootInActiveWindow
             captureNodes()
-            check(nodes(root).single { it.className?.toString() == "android.widget.EditText" }.text?.toString() == draftText) {
+            // On a tablet the chat list's search field stays visible beside the composer.
+            val labelMessage = targetContext.getString(R.string.ui_message)
+            val composer = nodes(root).single { field ->
+                field.className?.toString() == "android.widget.EditText" && field.isVisibleToUser &&
+                    nodes(field).any { it.contentDescription?.toString() == labelMessage }
+            }
+            check(composer.text?.toString() == draftText) {
                 "Seeded draft whitespace/newline did not reach the actual composer EditText"
             }
             check(nodes(root).any { it.contentDescription?.toString() == "Remove release-draft.png" }) {
@@ -129,6 +137,20 @@ class ReleaseUiInstrumentation : Instrumentation() {
             check(label != null) { "Completed assistant accessibility node was not exposed" }
             check(label.contains("SYNTHETIC_LONG_END")) {
                 "Completed assistant accessibility label truncates the reply: labelChars=${label.length}, bodyChars=${body.length}"
+            }
+            // A real Android keyboard can send Tab as a character to a multiline text field.
+            val ui = SyntheticUi(this, disposable)
+            check(composer.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
+            ui.waitFor("focused draft") { it.isEditable && it.isFocused && it.text?.toString() == draftText }
+            sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            waitForIdleSync()
+            val field = ui.waitFor("composer after Tab") { node ->
+                node.isEditable && nodes(node).any { it.contentDescription?.toString() == labelMessage }
+            }
+            check(field.text?.toString() == draftText) { "Tab changed the restored draft" }
+            val addPhotos = targetContext.getString(R.string.ui_add_photos_and_files)
+            ui.waitFor("keyboard focus on attachments") { node ->
+                node.isFocused && nodes(node).any { it.contentDescription?.toString() == addPhotos }
             }
             report.putString("stream", "ORBIT_RELEASE_UI_PASS: visible assistant focus and exact seeded draft; full long reply accessible; bodyChars=${body.length}")
             finish(Activity.RESULT_OK, report)

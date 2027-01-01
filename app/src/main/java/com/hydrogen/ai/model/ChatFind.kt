@@ -1,6 +1,9 @@
 package com.hydrogen.ai.model
 
-/** Searches the currently displayed conversation only, never hidden versions or reasoning text. */
+/**
+ * Searches the currently displayed conversation only, never hidden versions or reasoning text. The chat list's search
+ * covers earlier versions, and shows the right one before this runs.
+ */
 object ChatFind {
     const val MAX_QUERY_LENGTH = 160
     private const val MAX_PREVIEW_LENGTH = 240

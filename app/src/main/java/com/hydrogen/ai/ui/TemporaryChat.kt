@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -75,8 +76,8 @@ internal fun temporaryFailureWording(sentence: String, temporary: Boolean): Stri
         .replace("Partial reply saved", TemporaryChatCopy.PARTIAL_KEPT)
 
 /**
- * The temporary chat mark: Orbit's ring and dot, with the ring broken into dashes, an orbit that leaves no trace.
- * Off, the dot is an empty outline; [on], ring and dot take the accent and the dot fills in. Decorative; callers
+ * The temporary chat mark: a dashed ring with a dot in its opening, an orbit that leaves no trace.
+ * Off, the dot is an empty outline; [on], both take the accent and the dot fills in. Decorative; callers
  * give screen readers the words.
  */
 @Composable
@@ -93,19 +94,22 @@ fun TemporaryChatGlyph(
         val ringWidth = s * 0.085f
         val dotRadius = s * 0.14f
         val radius = s / 2f - dotRadius
-        // Twelve dashes that close evenly round the ring, whatever the size.
-        val step = (2 * PI * radius).toFloat() / 12f
-        drawCircle(
+        // Nine dashes and eight gaps along the ring, whatever the size.
+        val step = (1.5 * PI * radius).toFloat() / 17f
+        drawArc(
             tint,
-            radius = radius,
-            center = center,
+            startAngle = REST_DEGREES + 45f,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = center - Offset(radius, radius),
+            size = Size(radius * 2f, radius * 2f),
             style = Stroke(
                 width = ringWidth,
                 cap = StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(step * 0.5f, step * 0.5f), step * 0.25f)
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(step, step))
             )
         )
-        // 1 o'clock, where the logo's dot rests.
+        // In the opening, where the logo's dot rests.
         val rad = Math.toRadians(REST_DEGREES.toDouble())
         val dot = Offset(center.x + radius * cos(rad).toFloat(), center.y + radius * sin(rad).toFloat())
         if (on) {
@@ -193,8 +197,14 @@ internal fun TemporaryChatBanner(
                     else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this)
                 else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply)
             },
+            details = when {
+                infoOnly -> null
+                included -> if (web) uiResources.getString(R.string.ui_web_search_already_pauses_your_profile_orbit_will_stop_details)
+                    else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this_details)
+                else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply_details)
+            },
             confirmLabel = when {
-                infoOnly -> uiResources.getString(R.string.ui_ok)
+                infoOnly -> uiResources.getString(R.string.ui_close)
                 included -> uiResources.getString(R.string.ui_turn_off)
                 else -> uiResources.getString(R.string.ui_use_profile)
             },

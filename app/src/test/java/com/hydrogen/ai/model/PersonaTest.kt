@@ -13,7 +13,7 @@ class PersonaTest {
         assertEquals(Personas.all.size, Personas.all.map { it.id }.toSet().size)
         assertEquals(Personas.all.size, Personas.all.map { it.name }.toSet().size)
         Personas.all.forEach { p ->
-            assertTrue(p.name.isNotBlank() && p.tagline.isNotBlank() && p.greeting.isNotBlank())
+            assertTrue(p.name.isNotBlank() && p.greeting.isNotBlank())
             assertEquals("instructions of ${p.id} must survive normalization", p.instructions,
                 SystemPromptPolicy.normalize(p.instructions))
             assertTrue(p.instructions.length <= SystemPromptPolicy.MAX_LENGTH)

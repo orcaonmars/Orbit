@@ -19,23 +19,24 @@ internal class FollowUp private constructor(
     private val index: Int,
     private val prompt: ChatMessage,
     private val answer: ChatMessage,
-    val question: String,
-    private val resources: Resources? = null
+    val question: String
 ) {
-    /** A retained press from another chat, version or draft must not affect the current one. */
+    /**
+     * A retained press from another chat, version or draft must not affect the current one. Chips show only under the
+     * newest reply, so starting the next turn invalidates the press even if its answer never finishes.
+     */
     fun draftFor(state: ChatUiState): String? {
         val active = state.activeConversation ?: return null
         val messages = active.messages
         if (!state.canDraftFollowUp || active.temporary || active.id != chatId ||
             messages.getOrNull(index) != answer || messages.getOrNull(index - 1) != prompt) return null
 
-        // Count only on tap. Comparison answers are read-only and not part of the next request.
-        val later = (index + 1 until messages.size).count {
+        // Check only on tap. A comparison is read-only; a newer conversational turn owns the composer.
+        val superseded = (index + 1 until messages.size).any {
             val item = messages[it]
-            item.role == MessageRole.ASSISTANT && item.status == MessageStatus.COMPLETED && !item.comparison
+            item.role == MessageRole.USER || (item.role == MessageRole.ASSISTANT && !item.comparison)
         }
-        return if (later == 0) question else resources?.getString(R.string.ui_looking_back_1_d_replies, later + 1, question)
-            ?: "Looking back ${later + 1} replies: $question"
+        return question.takeUnless { superseded }
     }
 
     companion object {
@@ -79,7 +80,7 @@ internal class FollowUp private constructor(
                 val text = if (prompt.content.endsWith(english) || prompt.content.endsWith(localized))
                     question(R.string.ui_what_am_i_missing, "What am I missing?").second
                 else localized
-                FollowUp(chat.id, index, prompt, answer, text, resources)
+                FollowUp(chat.id, index, prompt, answer, text)
             }
         }
     }

@@ -56,9 +56,13 @@ class AboutOrbitTest {
     }
 
     @Test fun theAppLicenseMatchesTheRepositoryLicense() {
-        val repositoryLicense = File("../LICENSE").readLines().first().trim()
-        assertEquals(repositoryLicense, AboutOrbit.MIT)
-        assertEquals("Orbit itself is free software under the $repositoryLicense.", AboutOrbit.ORBIT_LICENSE_LINE)
+        val repositoryLicense = File("../LICENSE").readText().replace("\r\n", "\n")
+        assertTrue(repositoryLicense.startsWith("Copyright (c) 2026 Orcaonmars\n"))
+        assertTrue(Regex("GNU AFFERO GENERAL PUBLIC LICENSE\\s+Version 3,").containsMatchIn(repositoryLicense))
+        assertEquals("The app must ship the same text", repositoryLicense, File("src/main/res/raw/agpl_3_0.txt").readText().replace("\r\n", "\n"))
+        assertEquals("Orbit itself is free software under the ${AboutOrbit.AGPL_3}.", AboutOrbit.ORBIT_LICENSE_LINE)
+        val strings = File("src/main/res/values/strings.xml").readText()
+        assertTrue(strings.contains("<string name=\"about_app_license\">${AboutOrbit.ORBIT_LICENSE_LINE}</string>"))
         assertEquals(AboutOrbit.MIT, AboutOrbit.LIBRARIES.single { "noise" in it.modules }.license)
         val bundled = File("src/main/assets/desktop-licenses.txt").readText()
         assertTrue(bundled.contains("MIT License") && bundled.contains("Permission is hereby granted"))
@@ -69,7 +73,35 @@ class AboutOrbitTest {
         assertTrue(text.contains("Apache License"))
         assertTrue(text.contains("Version 2.0, January 2004"))
         assertTrue(text.contains("END OF TERMS AND CONDITIONS"))
-        assertTrue(AboutOrbit.LIBRARIES.filterNot { "noise" in it.modules }.all { it.license == AboutOrbit.APACHE_2 })
+        val others = AboutOrbit.LIBRARIES.filter { it.license != AboutOrbit.APACHE_2 }
+        assertEquals(listOf("llama.cpp", "Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them",
+            "Chart.js, three.js and KaTeX", "docx and the libraries inside it", "PptxGenJS, ExcelJS and fflate"), others.map { it.name })
+        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License", AboutOrbit.MIT, AboutOrbit.MIT, AboutOrbit.MIT), others.map { it.license })
+    }
+
+    @Test fun thePhoneEngineCreditsTheFullPinnedMitNotice() {
+        val credit = AboutOrbit.LIBRARIES.single { it.name == "llama.cpp" }
+        assertEquals("The ggml authors", credit.by)
+        assertEquals(AboutOrbit.MIT, credit.license)
+        val engine = File("../engine-llama")
+        val notice = engine.resolve("src/main/assets/licenses/llama-cpp.txt").readText().replace("\r\n", "\n")
+        val pinned = engine.resolve("vendor/llama.cpp/LICENSE").readText().replace("\r\n", "\n")
+        assertEquals("The shipped notice must match the pinned upstream license exactly", pinned, notice)
+        assertTrue(notice.startsWith("MIT License"))
+        assertTrue(notice.contains("Permission is hereby granted"))
+        assertTrue(notice.contains("THE SOFTWARE IS PROVIDED"))
+    }
+
+    /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */
+    @Test fun theFirstNameIsNotShownAnywhere() {
+        val text = setOf("xml", "txt", "md", "html")
+        val files = listOf("src/main/res", "src/main/assets", "src/debug/res", "../docs", "../fastlane")
+            .flatMap { File(it).walkTopDown().filter { file -> file.isFile && file.extension in text } } +
+            listOf(File("src/main/AndroidManifest.xml"), File("../README.md"), File("../README.zh-CN.md"))
+        assertTrue("found only ${files.size} files", files.size > 40)
+        val codeName = Regex("com[./]hydrogen[./]ai|@drawable/ic_tile_hydrogen")
+        val shown = files.filter { "hydrogen" in it.readText().replace(codeName, "").lowercase() }.map { it.path }
+        assertEquals(emptyList<String>(), shown)
     }
 
     @Test fun reflowJoinsHardLineBreaksButKeepsEveryWord() {
@@ -82,5 +114,13 @@ class AboutOrbitTest {
         assertTrue(paragraphs.size > 20)
         assertEquals(original.split(Regex("\\s+")).filter { it.isNotEmpty() }, paragraphs.flatMap { it.split(' ') })
         paragraphs.forEach { assertFalse(it, it.contains('\n')) }
+    }
+
+    @Test fun privacyPolicyIsOneFixedHttpsPageInThisRepository() {
+        val url = java.net.URI(AboutOrbit.PRIVACY_POLICY_URL)
+        assertEquals("https", url.scheme)
+        assertEquals("github.com", url.host)
+        assertEquals("/orcaonmars/Orbit/blob/main/PRIVACY.md", url.path)
+        assertEquals(null, url.query)
     }
 }

@@ -41,11 +41,11 @@ internal fun DictationNoticeRow(notice: DictationNotice, modifier: Modifier = Mo
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = notice.onDismiss) {
-                Text(stringResource(R.string.dictation_dismiss_notice), color = colors.muted, style = OrbitTheme.type.labelLarge)
+                Text(stringResource(R.string.dictation_dismiss_notice), color = colors.muted)
             }
             notice.onKeepTalking?.let { keepTalking ->
                 TextButton(onClick = keepTalking) {
-                    Text(stringResource(R.string.dictation_keep_talking), color = colors.accent, style = OrbitTheme.type.labelLarge)
+                    Text(stringResource(R.string.dictation_keep_talking), color = colors.accent)
                 }
             }
         }

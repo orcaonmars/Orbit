@@ -18,7 +18,13 @@ class ThemeTokenTest {
             Regex("""\bRoundedCornerShape\("""),
             Regex("""\d\.sp\b"""),
             Regex("""import androidx\.compose\.material\.icons\."""),
-            Regex("""(?:padding|spacedBy)\([^)]*\b[1-9]\d*\.dp\b""")
+            Regex("""(?:padding|spacedBy)\([^)]*\b[1-9]\d*\.dp\b"""),
+            // Stock Material components read these two. Screens use labelMedium and bodySmall.
+            Regex("""\.label(?:Large|Small)\b"""),
+            Regex("""widthIn\(max = \d+\.dp\)"""),
+            // Text grows by less than fontScale on Android 14 and up. Measure it with sp.toDp() instead.
+            Regex("""\* \w*(?:LocalDensity\.current\.|density\.)?fontScale\b"""),
+            Regex("""\bfontScale \* """)
         )
         val root = File("src/main/java/com/hydrogen/ai")
         val screens = listOf("ui", "desktop").flatMap { folder ->
@@ -41,7 +47,7 @@ class ThemeTokenTest {
         assertEquals(corners.s, material.small)
         assertEquals(corners.m, material.medium)
         assertEquals(corners.l, material.large)
-        assertEquals(corners.xxl, material.extraLarge)
+        assertEquals(corners.xl, material.extraLarge)
         assertEquals(48.dp, OrbitSpacing().touch)
         assertEquals(56.dp, OrbitSpacing().row)
     }

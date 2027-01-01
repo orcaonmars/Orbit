@@ -46,6 +46,20 @@ class PhotoJobCostTest {
         assertNull(PhotoJobCost.parseCap("0"))
         assertNull(PhotoJobCost.parseCap("-3"))
         assertNull(PhotoJobCost.parseCap("abc"))
+        // A cap is whole cents, so the field never hides precision the check would use.
+        assertNull(PhotoJobCost.parseCap("0.014"))
+        assertEquals(10_000_000L, PhotoJobCost.parseCap("0.010"))
+        assertEquals(10_000_000L, PhotoJobCost.parseCap("0.01"))
+    }
+
+    @Test fun capTextShowsTheValueTheCheckUses() {
+        assertEquals("2.50", PhotoJobCost.capText(2_500_000_000L))
+        assertEquals("5.00", PhotoJobCost.capText(5_000_000_000L))
+        assertEquals("0.01", PhotoJobCost.capText(10_000_000L))
+        // An older cap with part of a cent is shown in full, not as 0.01.
+        assertEquals("0.014", PhotoJobCost.capText(14_000_000L))
+        assertEquals(false, PhotoJobCost.reachesCap(11_000_000L, 0, 14_000_000L))
+        assertEquals(true, PhotoJobCost.reachesCap(11_000_000L, 0, PhotoJobCost.parseCap(PhotoJobCost.capText(10_000_000L))))
     }
 
     @Test fun spentSumsPricedReceiptsOnly() {
@@ -55,5 +69,19 @@ class PhotoJobCostTest {
             spend = listOf(SpendReceipt("OpenAI", estimatedNanoUsd = 300), SpendReceipt("OpenAI"))
         )
         assertEquals(600L, PhotoJobCost.spentNanoUsd(listOf(reply, reply)))
+        // The unknown price is counted as unknown, never folded into the total as zero.
+        assertEquals(2, PhotoJobCost.unpricedRequests(listOf(reply, reply)))
+    }
+
+    @Test fun reportedCreditsCountOnceAndOwnServersAreNotUnknown() {
+        fun reply(vararg spend: SpendReceipt) = ChatMessage(
+            id = "a", correlationId = "c", role = MessageRole.ASSISTANT, content = "", createdAtEpochMs = 0,
+            modelId = "m", status = MessageStatus.COMPLETED, spend = spend.toList()
+        )
+        val reported = reply(SpendReceipt("OpenRouter", estimatedNanoUsd = 900, reportedNanoCredits = 700))
+        assertEquals(700L, PhotoJobCost.spentNanoUsd(listOf(reported)))
+        assertEquals(0, PhotoJobCost.unpricedRequests(listOf(reported)))
+        assertEquals(0, PhotoJobCost.unpricedRequests(listOf(reply(SpendReceipt("Local server")), reply(SpendReceipt("Offline")))))
+        assertEquals("A reply saved before receipts existed", 1, PhotoJobCost.unpricedRequests(listOf(reply())))
     }
 }

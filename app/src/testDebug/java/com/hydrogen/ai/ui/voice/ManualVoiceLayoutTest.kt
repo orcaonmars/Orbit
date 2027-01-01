@@ -10,16 +10,17 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
@@ -56,7 +57,7 @@ import java.util.Locale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class ManualVoiceLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
     private val host = object : LifecycleOwner {
         override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
@@ -69,6 +70,11 @@ class ManualVoiceLayoutTest {
     }
     private fun button(name: String) = compose.onNodeWithContentDescription(name)
     private fun hold() = compose.onNodeWithText("Hold to talk")
+
+    /** Voice chat has its own button while the message box is empty. The mic beside it only dictates. */
+    private fun openVoiceChat() {
+        button(VOICE).assertIsDisplayed().performClick()
+    }
 
     @Before fun open() {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
@@ -101,7 +107,7 @@ class ManualVoiceLayoutTest {
                 LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)
             ) { ChatScreen(vm) }
         }
-        button("Start voice chat").performClick()
+        openVoiceChat()
         compose.onNodeWithText("Hands-free", useUnmergedTree = true).performScrollTo().assertTextFits()
         compose.onNodeWithText("Push to talk", useUnmergedTree = true).performScrollTo().assertTextFits()
     }
@@ -128,7 +134,7 @@ class ManualVoiceLayoutTest {
         compose.runOnIdle { engine.triggerOnResults(words("one message")) }
         compose.onNodeWithText("Release to send", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.runOnIdle { assertTrue(sent.isEmpty()) }
-        compose.onNodeWithText("Release to send").performTouchInput { up() }
+        compose.onNodeWithText("Release to send").performTouchInput { advanceEventTime(300); up() }
         compose.runOnIdle { assertEquals(listOf("one message"), sent) }
     }
 
@@ -170,7 +176,7 @@ class ManualVoiceLayoutTest {
         compose.runOnIdle { engine.triggerOnResults(words("wrong draft")); vm.updateDraft("My changes") }
         button("Finish and send").performClick()
         compose.runOnIdle { assertEquals("My changes", vm.uiState.value.draftText); vm.updateDraft("") }
-        button("Start voice chat").performClick()
+        openVoiceChat()
         compose.onNodeWithText("Push to talk").performClick()
         button("Start talking").performClick()
         compose.runOnIdle {
@@ -179,7 +185,7 @@ class ManualVoiceLayoutTest {
             host.lifecycle.currentState = Lifecycle.State.RESUMED
         }
         button("Start talking").assertDoesNotExist()
-        button("Start voice chat").assertIsDisplayed()
+        button(VOICE).assertIsDisplayed()
         compose.runOnIdle { assertTrue(sent.isEmpty()) }
     }
 
@@ -205,4 +211,41 @@ class ManualVoiceLayoutTest {
         button("End voice chat").performClick()
         compose.runOnIdle { engine.triggerOnResults(words("late")); assertTrue(sent.isEmpty()) }
     }
+
+    private fun leaveVoiceMode() {
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Push to talk").assertDoesNotExist()
+    }
+
+    @Test fun theMicOnlyDictatesAndSendNeverTurnsIntoAnother() {
+        leaveVoiceMode()
+        button("Dictate").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
+        // Send keeps its place and name while there is nothing to send.
+        button("Send message").assertIsDisplayed().assertIsNotEnabled()
+        compose.runOnIdle { vm.updateDraft("A note") }
+        button("Send message").assertIsEnabled()
+        button("Dictate").assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aKeyboardReachesVoiceChat() {
+        leaveVoiceMode()
+        compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        button(VOICE).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+        button(VOICE).performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        button(VOICE).performKeyInput { pressKey(Key.Enter) }
+        compose.onNodeWithText("Push to talk").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun voiceChatIsOfferedOnlyWhileNothingIsWaitingToBeSent() {
+        leaveVoiceMode()
+        compose.runOnIdle { vm.updateDraft("Keep these words") }
+        button(VOICE).assertDoesNotExist()
+        button("Dictate").assertIsDisplayed()
+        compose.runOnIdle { vm.updateDraft("") }
+        button(VOICE).assertIsDisplayed()
+        assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+    }
+
+    private companion object { const val VOICE = "Start voice chat" }
 }

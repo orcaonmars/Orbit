@@ -77,15 +77,19 @@ object PreflightValidator {
         config: RelayConfig,
         heapBytes: Long = Runtime.getRuntime().maxMemory()
     ): PreflightAssessment {
-        val sendable = CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
+        // Before trimming and estimating, so both count the notes and a trimmed message takes its note with it.
+        val sendable = HistoryImages.withMissingFilesNoted(
+            CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
+        )
         val allImages = sendable.flatMap { it.attachments }
         val maxImages = ImageLimits.batchCap(config, heapBytes).coerceAtLeast(1)
         val warnings = mutableListOf<String>()
 
-        // The newest message with photos is the one being sent: all of its photos always go, and any beyond the
-        // limit are combined into numbered grids at send time. Earlier photos fill what is left, newest first; the
-        // rest are not sent again but stay saved on this phone.
-        val currentIndex = sendable.indexOfLast { it.role == MessageRole.USER && it.attachments.isNotEmpty() }
+        // The newest message from the person is the one being sent, as in DispatchImagePacker: all of its photos
+        // always go, and any beyond the limit are combined into numbered grids at send time. Earlier photos fill what
+        // is left, newest first; the rest are not sent again but stay saved on this phone. On a text-only follow-up
+        // every photo is an earlier one, so the check warns about exactly the photos the request leaves out.
+        val currentIndex = HistoryImages.newestUserIndex(sendable)
         val currentIds = if (currentIndex >= 0) sendable[currentIndex].attachments.map { it.id }.toSet() else emptySet()
         val current = allImages.filter { it.id in currentIds }
         val earlier = allImages.filter { it.id !in currentIds }
@@ -99,22 +103,20 @@ object PreflightValidator {
         val omittedIds = omittedImages.map { it.id }.toSet()
 
         if (omittedImages.isNotEmpty()) {
-            val toolCount = omittedImages.count { it.isFromToolResult }
-            val toolNote = if (toolCount > 0) " (including $toolCount from tool results)" else ""
-            warnings += "${omittedImages.size} older photo(s)$toolNote are over this request's ${maxImages}-photo " +
-                "limit, so they will not be sent remotely. The originals stay saved on this phone."
+            warnings += "Older photos left out of this request: ${omittedImages.size}. It takes up to $maxImages. " +
+                "They stay saved on this phone."
         }
         var currentPhotosNote: String? = null
         // Only about the message being sent: on a text-only follow-up those photos were explained when they went.
-        val sendingThoseNow = currentIndex >= 0 && currentIndex == sendable.indexOfLast { it.role == MessageRole.USER }
+        val sendingThoseNow = current.isNotEmpty()
         if (sendingThoseNow && current.size > maxImages) {
             val plan = ImageSheetPlanner.plan(current, maxImages)
             currentPhotosNote = if (PhotoReadingPlan.needsReading(current.size, maxImages)) {
                 // Too many for readable grids: Orbit reads them in parts first, so none are left out.
                 PhotoReadingPlan.sendNote(current.size, PhotoReadingPlan.rounds(current.size, maxImages).size)
             } else if (plan.dropped.isEmpty()) {
-                "This message has ${current.size} photos and each request fits up to $maxImages, so " +
-                    "${current.size - plan.singles.size} of them will be combined into numbered grid images."
+                "This message has ${current.size} photos and a request fits $maxImages, so " +
+                    "${current.size - plan.singles.size} of them go as numbered grids."
             } else {
                 "This message has ${current.size} photos. ${plan.dropped.size} of them won't fit even in grids " +
                     "and will not be sent; they stay saved on this phone."
@@ -164,9 +166,9 @@ object PreflightValidator {
                 drop--
                 return@mapNotNull null
             }
-            // Neither earlier versions nor local billing records are provider context.
-            if (message.spend.isEmpty() && message.otherVersions.isEmpty()) message
-            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0)
+            // Earlier versions, billing records and coverage warnings belong only to the chat.
+            if (message.spend.isEmpty() && message.otherVersions.isEmpty() && message.photoCoverage == null) message
+            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0, photoCoverage = null)
         }
         val droppedCount = sendable.size - dispatch.size
         if (droppedCount > 0) {
@@ -205,8 +207,8 @@ object PreflightValidator {
         val blockingError = unsupportedError ?: if (retainedTokens > config.maxContextTokensBudget.toLong()) {
             ProviderError(
                 category = ProviderErrorCategory.PREFLIGHT_BLOCKED,
-                userMessage = "This request is too large for the model to read at once (about $includedTokensEstimate " +
-                    "tokens; the limit is ${config.maxContextTokensBudget}). Shorten the latest message or its instructions or remove attachments.",
+                userMessage = "This request is too long for the model: about $includedTokensEstimate tokens, " +
+                    "limit ${config.maxContextTokensBudget}. Shorten the message or remove attachments.",
                 technicalDetail = "estimatedTokens=$includedTokensEstimate, budget=${config.maxContextTokensBudget}",
                 sourceLayer = "preflight"
             )

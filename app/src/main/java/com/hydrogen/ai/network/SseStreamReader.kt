@@ -30,7 +30,7 @@ internal data class AccumulatedStreamResult(
 internal object SseStreamReader {
 
     const val FILTERED_MESSAGE =
-        "The AI service's safety filter blocked this reply. Try rewording your message."
+        "The provider's safety filter blocked this reply. Try rewording your message."
     const val EMPTY_REPLY_MESSAGE =
         "The AI sent back an empty reply. Tap Try again, or pick another model."
 
@@ -135,7 +135,9 @@ internal object SseStreamReader {
                             else emptyReplyMessage(serviceName),
                         technicalDetail = "stream ended without assistant text; finishReason=${streamed.metadata?.finishReason}",
                         sourceLayer = sourceLayer
-                    )
+                    ),
+                    unsafeToRepeat = false,
+                    cutShort = interrupted && streamed.metadata?.finishReason != "stream_interrupted"
                 )
             }
             return ChatDispatchResult.Success(
@@ -185,7 +187,9 @@ internal object SseStreamReader {
                         else emptyReplyMessage(serviceName),
                     technicalDetail = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" },
                     sourceLayer = sourceLayer
-                )
+                ),
+                unsafeToRepeat = false,
+                cutShort = parsed?.isTruncated == true
             )
         }
         return ChatDispatchResult.Success(
@@ -226,7 +230,7 @@ internal object SseStreamReader {
         val toolCalls = mutableListOf<ToolCallRecord>()
         // Index is stable across OpenAI delta events even when subsequent events omit the id and name.
         data class PendingTool(var id: String? = null, val name: StringBuilder = StringBuilder(),
-            val arguments: StringBuilder = StringBuilder())
+            val arguments: StringBuilder = StringBuilder(), val signatures: MutableMap<String, String> = mutableMapOf())
         val pendingTools = sortedMapOf<Int, PendingTool>()
         // Inline <think> blocks from local reasoning models stream to the thought line, not the answer.
         val splitter = ThinkingSplitter()
@@ -254,6 +258,7 @@ internal object SseStreamReader {
                 if (!fragment.id.isNullOrBlank()) pending.id = fragment.id
                 fragment.name?.let { pending.name.append(it) }
                 fragment.arguments?.let { pending.arguments.append(it) }
+                pending.signatures.putAll(fragment.chatSignatures)
             }
             if (!chunk.finishReason.isNullOrBlank()) finishReason = chunk.finishReason
             if (chunk.isTruncated) isTruncated = true
@@ -343,11 +348,12 @@ internal object SseStreamReader {
             val assembled = if (!terminal || isTruncated || isFiltered) emptyList() else
                 pendingTools.mapNotNull { (index, pending) ->
                     val name = pending.name.toString()
-                    val arguments = pending.arguments.toString()
-                    // Never surface a half-assembled request or fabricate missing arguments.
+                    // The request is complete here, so no arguments at all means "none". Some servers write that as an empty text.
+                    val arguments = pending.arguments.toString().ifBlank { "{}" }
+                    // Never surface a half-assembled request.
                     val valid = runCatching { Json.parseToJsonElement(arguments) is JsonObject }.getOrDefault(false)
                     if (name.isBlank() || !valid) null
-                    else ToolCallRecord(pending.id ?: "call_stream_$index", name, arguments)
+                    else ToolCallRecord(pending.id ?: "call_stream_$index", name, arguments, chatSignatures = pending.signatures)
                 }
             if (assembled.size < pendingTools.size && !isFiltered && !isTruncated) {
                 isTruncated = true

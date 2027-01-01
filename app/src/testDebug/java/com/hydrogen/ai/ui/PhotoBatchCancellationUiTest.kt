@@ -16,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
@@ -64,7 +63,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(ExperimentalTestApi::class)
 class PhotoBatchCancellationUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val root = TemporaryFolder()
     private val composer = hasContentDescription("Message") and hasSetTextAction()
     private val originalDraft = "Museum draft: inspect the sundial"
@@ -230,7 +229,7 @@ class PhotoBatchCancellationUiTest {
                 compose.onNode(composer).assertTextContains(originalDraft)
                 pick(small)
                 until("Replacement pair finishes staging") { !model.uiState.value.importingPhotos && model.uiState.value.stagedAttachments.size == 2 }
-                compose.onNodeWithContentDescription("Review 2 photos").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove photo 2 of 2, hour-marker.png").assertExists()
                 compose.onNode(composer).assertTextContains(originalDraft)
                 val stored = model.uiState.value.stagedAttachments
                 assertEquals(listOf("sundial.png", "hour-marker.png"), stored.map { it.displayName })

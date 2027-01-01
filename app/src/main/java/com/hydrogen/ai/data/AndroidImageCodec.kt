@@ -100,6 +100,50 @@ internal object AndroidImageCodec {
         return out
     }
 
+    /**
+     * True for a JPEG, PNG or WebP file that ends too early, as after an interrupted copy. Android still decodes one,
+     * with the missing part blank, so a model would be shown an empty picture under a real photo's number.
+     */
+    fun isCutOff(b: ByteArray): Boolean {
+        fun u8(at: Int) = b[at].toInt() and 0xFF
+        return try {
+            when {
+                b.size >= 2 && u8(0) == 0xFF && u8(1) == 0xD8 -> {
+                    // Skip whole segments first: an embedded thumbnail has an end marker of its own.
+                    var i = 2
+                    while (u8(i) == 0xFF && u8(i + 1) != 0xDA) {
+                        if (u8(i + 1) == 0xFF) { i++; continue }
+                        if (u8(i + 1) == 0xD9) return false
+                        i += 2 + (u8(i + 2) shl 8) + u8(i + 3)
+                    }
+                    if (u8(i) != 0xFF) return false // Not laid out as expected; leave it to the decoder.
+                    while (u8(i) != 0xFF || u8(i + 1) != 0xD9) i++
+                    false
+                }
+                b.size >= 8 && u8(0) == 0x89 && String(b, 1, 3, Charsets.ISO_8859_1) == "PNG" -> {
+                    var i = 8L
+                    var type = ""
+                    while (type != "IEND") {
+                        val at = i.toInt()
+                        val length = (u8(at).toLong() shl 24) or (u8(at + 1).toLong() shl 16) or
+                            (u8(at + 2).toLong() shl 8) or u8(at + 3).toLong()
+                        type = String(b, at + 4, 4, Charsets.ISO_8859_1)
+                        i += 12 + length
+                        if (i > b.size) return true
+                    }
+                    false
+                }
+                b.size >= 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" -> {
+                    val size = u8(4).toLong() or (u8(5).toLong() shl 8) or (u8(6).toLong() shl 16) or (u8(7).toLong() shl 24)
+                    size + 8 > b.size
+                }
+                else -> false
+            }
+        } catch (_: IndexOutOfBoundsException) {
+            true
+        }
+    }
+
     fun orientationMatrix(orientation: Int): Matrix = Matrix().apply {
         when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
@@ -118,8 +162,11 @@ internal object AndroidImageCodec {
         return out.toByteArray().takeIf { it.isNotEmpty() }
     }
 
-    /** JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails. */
-    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY): ByteArray? {
+    /**
+     * JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails.
+     * The quality drops while the picture is over [aim]. One that stays over it is still fine up to the inline limit.
+     */
+    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY, aim: Long = ImageSendSizing.PASSTHROUGH_MAX_BYTES): ByteArray? {
         val opaque = if (bitmap.hasAlpha()) {
             createBitmap(bitmap.width, bitmap.height)
         } else {
@@ -136,7 +183,7 @@ internal object AndroidImageCodec {
             // Reuse the same bitmap and lower quality only when necessary.
             var level = quality
             var bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
-            while (bytes != null && bytes.size > ImageSendSizing.PASSTHROUGH_MAX_BYTES && level > 40) {
+            while (bytes != null && bytes.size > aim && level > 40) {
                 level = (level - 15).coerceAtLeast(40)
                 bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
             }

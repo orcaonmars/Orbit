@@ -84,7 +84,7 @@ class AnthropicPayloadShapeTest {
     }
 
     @Test
-    fun photosGoAsBase64ImageBlocksBeforeTheTextAndOmittedOnesStayOut() = runTest {
+    fun photosGoAsNumberedBase64ImageBlocksBeforeTheTextAndOmittedOnesStayOut() = runTest {
         val built = HttpAnthropicMessagesBackend(loader).buildPayload(
             request(
                 msg("u1", MessageRole.USER, "What is this?", photo("a", "jpg"), photo("b", "png")),
@@ -94,7 +94,9 @@ class AnthropicPayloadShapeTest {
         )
         assertNull(built.error)
         assertTrue(built.usedVision)
-        val blocks = built.body!!.turns().single().blocks()
+        val all = built.body!!.turns().single().blocks()
+        assertEquals("Photo 1:", all.first().text())
+        val blocks = all.drop(1)
         assertEquals(listOf("image", "text"), blocks.map { it.type() })
         val source = blocks[0].getValue("source").jsonObject
         assertEquals("base64", source.getValue("type").jsonPrimitive.content)

@@ -1,0 +1,5 @@
+<resources>
+    <string name="first_pc_lm_hint">Use the address in LM Studio’s server panel. No API key needed.</string>
+    <string name="first_pc_ollama_hint">Use your PC’s local address and an installed Ollama model. No API key needed.</string>
+    <string name="first_pc_desktop_hint">Pair once to follow tasks and approve changes too.</string>
+</resources>

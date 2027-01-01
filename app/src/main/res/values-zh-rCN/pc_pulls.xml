@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_pulls_item">#%1$d %2$s</string>
+    <string name="pc_pulls_place">%1$s · %2$s</string>
+    <string name="pc_pulls_list">此列表中的第 %1$d 个，共 %2$d 个</string>
+    <string name="pc_pulls_attempt">第 %1$d 次尝试，共 %2$d 次</string>
+    <string name="pc_pulls_stopped">已停止</string>
+    <string name="pc_pulls_step_waiting">等待中</string>
+    <string name="pc_pulls_step_checks">正在等待检查</string>
+    <string name="pc_pulls_step_fixing">电脑上的任务正在修复</string>
+    <string name="pc_pulls_step_review">有一项更改等你查看</string>
+    <string name="pc_pulls_step_pushing">正在推送</string>
+    <string name="pc_pulls_step_asking">等待你允许合并</string>
+    <string name="pc_pulls_step_merging">正在合并</string>
+    <string name="pc_pulls_step_confirming">已合并。正在等待目标分支的检查</string>
+    <string name="pc_pulls_step_merged">已合并</string>
+    <string name="pc_pulls_step_passed">检查已通过</string>
+    <string name="pc_pulls_step_other">请在电脑上查看当前步骤</string>
+    <string name="pc_pulls_open_push">查看更改</string>
+    <string name="pc_pulls_open_merge">查看合并</string>
+    <string name="pc_pulls_off">电脑正在等你决定。要在这里回答，请在电脑的“手机”页面开启“允许从已配对的手机推送和合并”。</string>
+    <string name="pc_pulls_push_into">更改的文件：%1$d 个。推送到 %2$s，%3$s → %4$s</string>
+    <string name="pc_pulls_merge_into">将 %1$s 合并到 %2$s，提交 %3$s</string>
+    <string name="pc_pulls_method_squash">合并为一个提交</string>
+    <string name="pc_pulls_method_merge">使用合并提交</string>
+    <string name="pc_pulls_method_rebase">合并为单独的提交</string>
+    <string name="pc_pulls_no_checks">此拉取请求没有检查，因此未经测试。</string>
+    <string name="pc_pulls_deletes">合并后，GitHub 会删除分支 %1$s。</string>
+    <string name="pc_pulls_conflicts">解决了与 %1$s 的冲突：</string>
+    <string name="pc_pulls_touched">这也更改了决定检查内容的文件。在依赖检查结果之前，请亲自查看：</string>
+    <string name="pc_pulls_on_pc">部分内容无法在这里显示或允许。请在电脑上完成。</string>
+    <string name="pc_pulls_push">推送此更改</string>
+    <string name="pc_pulls_merge">合并此拉取请求</string>
+    <string name="pc_pulls_push_question">推送到 %1$s？</string>
+    <string name="pc_pulls_merge_question">将 #%1$d 合并到 %2$s？</string>
+    <string name="pc_pulls_push_help">电脑会立即将这项更改原样推送到 GitHub，不会在电脑上再次询问。随后会重新运行检查。</string>
+    <string name="pc_pulls_merge_help">电脑会立即在 GitHub 上合并这个提交，不会在电脑上再次询问。Orbit 无法撤销合并。</string>
+    <string name="pc_pulls_push_now">推送</string>
+    <string name="pc_pulls_merge_now">合并</string>
+    <string name="pc_pulls_allowed">电脑已收到你的回答。</string>
+    <string name="pc_pulls_changed">内容已更改，或者电脑上已关闭手机允许功能。请重新打开。</string>
+    <string name="pc_pulls_gone">这项内容不再等你决定。请在电脑上查看拉取请求。</string>
+    <string name="pc_pulls_unconfirmed">无法确认你的回答。请在电脑上查看拉取请求。</string>
+</resources>

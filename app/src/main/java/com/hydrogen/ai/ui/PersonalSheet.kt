@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
+import com.hydrogen.ai.ui.components.OrbitFilterChip
+import com.hydrogen.ai.ui.components.OrbitSheet
+import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -12,17 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -63,12 +63,7 @@ fun PersonalSheet(
     val changed = Personal.clean(draft) != Personal.clean(profile)
     val anything = !draft.isEmpty
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -82,8 +77,9 @@ fun PersonalSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Text(
+            OrbitNote(
                 uiResources.getString(R.string.locale_orbit_saves_your_profile_on_this_phone_and),
+                uiResources.getString(R.string.locale_orbit_saves_your_profile_on_this_phone_and_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -101,16 +97,17 @@ fun PersonalSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            OrbitTextField(
                 value = about,
                 onValueChange = { about = it.take(Personal.MAX_FIELD) },
-                label = { Text(uiResources.getString(R.string.locale_what_should_orbit_know_about_you)) },
-                placeholder = { Text(uiResources.getString(R.string.locale_your_work_what_you_re_learning_anything_that)) },
+                label = uiResources.getString(R.string.locale_what_should_orbit_know_about_you),
+                placeholder = uiResources.getString(R.string.locale_your_work_what_you_re_learning_anything_that),
                 minLines = 3,
                 maxLines = 8,
-                supportingText = { FieldCount(about.length) },
+                supportingText = fieldCount(about.length),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false
             )
 
             Text(
@@ -133,7 +130,7 @@ fun PersonalSheet(
                     // The theme's secondaryContainer sits close to the sheet colour, so a picked
                     // chip used to look like it had lost its outline. Accent fill, accent edge and
                     // a check mark make "on" read at a glance, and not by colour alone.
-                    FilterChip(
+                    OrbitFilterChip(
                         selected = selected,
                         onClick = { style = Personal.toggleChip(style, chip) },
                         label = { Text(personalChipLabel(uiResources, chip)) },
@@ -160,15 +157,19 @@ fun PersonalSheet(
                     )
                 }
             }
-            OutlinedTextField(
+            OrbitTextField(
                 value = style,
+                label = null,
                 onValueChange = { style = it.take(Personal.MAX_FIELD) },
-                placeholder = { Text(uiResources.getString(R.string.locale_or_write_your_own)) },
+                placeholder = uiResources.getString(R.string.locale_or_write_your_own),
                 minLines = 3,
                 maxLines = 8,
-                supportingText = { FieldCount(style.length) },
+                supportingText = fieldCount(style.length),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().semantics {
+                    contentDescription = uiResources.getString(R.string.locale_how_should_orbit_reply)
+                },
+                singleLine = false
             )
 
             FlowRow(
@@ -184,20 +185,17 @@ fun PersonalSheet(
                     },
                     enabled = anything
                 ) { Text(uiResources.getString(R.string.ui_clear_all)) }
-                Button(
-                    shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                OrbitButton(
+                    uiResources.getString(R.string.reply_code_save),
                     onClick = { onSave(Personal.clean(draft)) },
                     enabled = changed
-                ) { Text(uiResources.getString(R.string.reply_code_save)) }
+                )
             }
         }
     }
 }
 
-@Composable
-private fun FieldCount(length: Int) {
-    Text("$length / ${Personal.MAX_FIELD}")
-}
+private fun fieldCount(length: Int) = "$length / ${Personal.MAX_FIELD}"
 
 /** Labels only. The chip's saved instructions and the user's own text are never translated. */
 internal fun personalChipLabel(resources: android.content.res.Resources, chip: Personal.StyleChip): String =
