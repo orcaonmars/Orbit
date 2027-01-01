@@ -1,0 +1,22 @@
+appId: io.github.orcaonmars.orbit.debug
+name: After the kill the photos are still there and nothing is sent again by itself
+---
+- runScript:
+    file: ../steps/total.js
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Orbit closed before this reply finished.*"
+    timeout: 60000
+- assertVisible: "200 photos"
+- assertVisible: ".*count my photos"
+# Long enough for a hidden resend to reach the provider.
+- extendedWaitUntil:
+    visible: "This text never shows"
+    timeout: 15000
+    optional: true
+- runScript:
+    file: ../steps/count.js
+    env:
+      TEXT: ""
+      TIMES: ${output.total}

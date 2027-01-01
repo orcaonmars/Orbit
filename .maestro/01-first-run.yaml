@@ -1,0 +1,23 @@
+appId: io.github.orcaonmars.orbit.debug
+name: A new install reaches its first answer
+---
+- runFlow: steps/connect.yaml
+- tapOn: "Message"
+- inputText: "first hello"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*Echo: first hello.*"
+    timeout: 30000
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "first hello"
+      TIMES: "1"
+# The chat is still there after the app is closed.
+- stopApp
+- launchApp
+- tapOn: "Open conversations"
+- tapOn: "First hello"
+- extendedWaitUntil:
+    visible: ".*Echo: first hello.*"
+    timeout: 30000

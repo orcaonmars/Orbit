@@ -36,7 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -57,7 +60,10 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AboutOrbit
+import com.hydrogen.ai.data.InstallOrigin
+import com.hydrogen.ai.ui.components.OrbitDisclosure
 import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -71,6 +77,16 @@ fun AboutSheet(
     onWhatsNew: () -> Unit,
     onPrivacy: () -> Unit,
     onLicenses: () -> Unit
+) = AboutSheet(onDismiss, onWhatsNew, onPrivacy, onLicenses, LocalContext.current.let { context -> remember(context) { InstallOrigin.read(context) } })
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AboutSheet(
+    onDismiss: () -> Unit,
+    onWhatsNew: () -> Unit,
+    onPrivacy: () -> Unit,
+    onLicenses: () -> Unit,
+    origin: InstallOrigin
 ) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
@@ -135,6 +151,8 @@ fun AboutSheet(
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
                 AboutLinkRow(OrbitIcons.File, uiResources.getString(R.string.about_open_source_licenses), onLicenses)
             }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            InstallNote(origin)
             Spacer(Modifier.height(OrbitTheme.space.xl))
 
             Text(
@@ -321,6 +339,27 @@ private fun LicenseText(title: String, read: () -> List<String>) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Where this copy came from and whether Orbit's release key signed it, with the certificate to compare behind Details. */
+@Composable
+private fun InstallNote(origin: InstallOrigin) {
+    val type = OrbitTheme.type
+    val colors = OrbitTheme.colors
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
+        Text(origin.store?.let { stringResource(R.string.about_installed_from, it) } ?: stringResource(R.string.about_installed_file),
+            style = type.bodyMedium, color = colors.text)
+        if (origin.signedByOrbit) Text(stringResource(R.string.about_signed), style = type.bodyMedium, color = colors.text)
+        else OrbitProblem(stringResource(R.string.about_signed_other), warning = true)
+        OrbitDisclosure(stringResource(R.string.ui_details), open) { open = !open }
+        if (open) {
+            Text(stringResource(R.string.about_certificate), style = type.labelMedium, color = colors.text)
+            origin.certificate?.let { SelectionContainer { Text(it, style = OrbitCodeStyle, color = colors.text) } }
+                ?: Text(stringResource(R.string.about_certificate_missing), style = type.bodySmall, color = colors.muted)
+            Text(stringResource(R.string.about_certificate_details), style = type.bodySmall, color = colors.muted)
         }
     }
 }

@@ -1,0 +1,14 @@
+appId: io.github.orcaonmars.orbit.debug
+name: 200 photos are being read in parts
+---
+- runFlow: ../steps/connect.yaml
+- runFlow: ../steps/add-200-photos.yaml
+- tapOn: "Message"
+- inputText: "count my photos"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Read these photos.*"
+    timeout: 30000
+- tapOn: "Send"
+- runScript:
+    file: wait-for-two.js

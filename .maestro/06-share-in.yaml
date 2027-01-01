@@ -1,0 +1,23 @@
+appId: io.github.orcaonmars.orbit.debug
+name: Shared text waits as a draft until it is sent
+---
+# run.sh clears the app and shares this text to it before the flow starts.
+- extendedWaitUntil:
+    visible: "Shared words from another app"
+    timeout: 60000
+- runFlow: steps/provider.yaml
+- assertVisible: "Shared words from another app"
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "Shared words from another app"
+      TIMES: "0"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*Echo: Shared words from another app.*"
+    timeout: 30000
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: "Shared words from another app"
+      TIMES: "1"

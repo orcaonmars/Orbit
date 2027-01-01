@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -462,14 +460,14 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                     TextButton({ steering = null; guidance = "" }, enabled = ready) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-                    Button({
+                    OrbitButton(uiResources.getString(R.string.ui_send), {
                         controller.steerFleet(item, guidance) {
                             guidance = ""
                             steering = null
                             sentTo = item.id
                             sentNote = uiResources.getString(R.string.desk_guidance_sent)
                         }
-                    }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_send)) }
+                    }, enabled = ready && guidance.isNotBlank())
                 }
             }
             FleetControls(item, ready, steering == item.id,

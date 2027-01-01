@@ -26,8 +26,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
@@ -156,9 +153,9 @@ internal fun DeskPairPanel(
                     visualTransformation = PasswordVisualTransformation()
                 )
                 issue?.let { DeskProblem(deskProblemCopy(uiResources, it)) }
-                Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
-                    Text(uiResources.getString(R.string.ui_review_code))
-                }
+                // The QR code above is the main way in.
+                OrbitButton(uiResources.getString(R.string.ui_review_code), { review(input) }, Modifier.fillMaxWidth(),
+                    enabled = input.isNotBlank(), style = OrbitButtonStyle.Secondary)
                 DeskHint(uiResources.getString(R.string.ui_pair_only_with_a_pc_you_control_you_can))
             }
         }
@@ -221,7 +218,8 @@ internal fun DeskOfferReview(preview: DeskOffer, photographed: Boolean, onPair: 
         }
     }
     if (selected?.tailnet == true) DeskHint(uiResources.getString(R.string.ui_use_this_address_only_if_both_devices_are_on))
-    Button(onClick = { selected?.let(onPair) }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && (photographed || preview.matchesFingerprint(check)), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_pair_this_phone)) }
+    OrbitButton(uiResources.getString(R.string.ui_pair_this_phone), { selected?.let(onPair) }, Modifier.fillMaxWidth(),
+        enabled = selected != null && (photographed || preview.matchesFingerprint(check)))
     TextButton(onReset) { Text(uiResources.getString(R.string.ui_use_another_code)) }
 }
 
@@ -235,7 +233,7 @@ internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
         DeskLoading(uiResources.getString(R.string.ui_connecting_securely))
         DeskHint(uiResources.getString(R.string.ui_keep_orbit_desktop_open_on_your_pc))
     }
-    OutlinedButton(cancel, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_cancel_connection)) }
+    OrbitButton(uiResources.getString(R.string.ui_cancel_connection), cancel, style = OrbitButtonStyle.Secondary)
 }
 
 @Composable

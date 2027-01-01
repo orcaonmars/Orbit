@@ -44,6 +44,9 @@ Replace `<file>` with the path to the APK. The command must succeed. Compare the
 with the one in [SECURITY.md](../SECURITY.md#verify-a-download). Stop if they differ.
 The APK checksum changes with each release. The certificate identifies the signer.
 
+**About Orbit** in the app shows where your copy was installed from and its certificate. A changed copy could show anything
+there, so the check on a computer is the one to trust.
+
 ## If Android stops the install
 
 Google is starting to check who makes the apps you install, country by country from January 2027. Orbit's developer isn't
