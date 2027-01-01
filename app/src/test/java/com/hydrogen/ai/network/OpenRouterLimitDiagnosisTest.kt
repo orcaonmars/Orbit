@@ -9,6 +9,7 @@ import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.ui.ChatViewModel
+import com.hydrogen.ai.ui.ViewModelRule
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.net.UnknownHostException
@@ -16,23 +17,18 @@ import java.nio.file.Files
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 /**
@@ -43,10 +39,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class OpenRouterLimitDiagnosisTest {
 
-    private val testDispatcher = StandardTestDispatcher()
-
-    @Before fun setUp() = Dispatchers.setMain(testDispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @get:org.junit.Rule val viewModels = ViewModelRule()
+    private val testDispatcher get() = viewModels.dispatcher
 
     private val sharedPool429 = """{"error":{"message":"Provider returned error","code":429,"metadata":{"raw":""" +
         """"google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own """ +
@@ -219,8 +213,8 @@ class OpenRouterLimitDiagnosisTest {
                 setBackupTokens(config, listOf("qa-backup-key"))
                 setBackupKeysEnabled(config, true)
             }
-            val vm = ChatViewModel(FileConversationStore(tempDir, testDispatcher), FakeConfigStore(config), creds,
-                HttpGeminiHydrogenRelayBackend()) { 1_000L }
+            val vm = viewModels.keep(ChatViewModel(FileConversationStore(tempDir, testDispatcher), FakeConfigStore(config), creds,
+                HttpGeminiHydrogenRelayBackend()) { 1_000L })
             advanceUntilIdle()
 
             vm.updateDraft("Reply with the single word ok.")

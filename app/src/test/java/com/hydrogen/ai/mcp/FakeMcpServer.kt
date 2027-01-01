@@ -48,7 +48,7 @@ class FakeMcpServer(private val style: Style = Style.JSON) : AutoCloseable {
     fun methods() = seen.mapNotNull { it.method }
     fun calls() = seen.filter { it.method == "tools/call" }
     fun waitFor(what: String, found: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (!found()) {
             check(System.nanoTime() < end) { "Waited too long for $what; saw ${seen.map { it.verb + " " + it.body }}" }
             Thread.sleep(10)

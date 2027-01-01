@@ -47,7 +47,7 @@ class ChatWithoutSavedModelTest {
 
     @Before fun start() { Dispatchers.setMain(dispatcher) }
     @After fun stop() {
-        models.forEach { it.viewModelScope.cancel() }
+        finishWork(models, dispatcher)
         Dispatchers.resetMain()
     }
 

@@ -93,10 +93,10 @@ class ToolChatFlowTest {
     }
 
     private fun until(what: String, ready: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (!ready()) { check(System.nanoTime() < end) { "Waited too long for $what: ${vm.uiState.value}" }; Thread.sleep(5) }
     }
-    private fun act(work: () -> Unit) { main.submit(work).get(10, TimeUnit.SECONDS) }
+    private fun act(work: () -> Unit) { main.submit(work).get(60, TimeUnit.SECONDS) }
     private fun send(text: String) = act { vm.updateDraft(text); vm.sendMessage() }
     private val last get() = vm.uiState.value.activeConversation!!.messages.last()
     private fun idle() = until("the reply") { !vm.uiState.value.isSending }

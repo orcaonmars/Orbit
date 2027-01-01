@@ -16,6 +16,7 @@ import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.ui.ChatViewModel
+import com.hydrogen.ai.ui.ViewModelRule
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -24,12 +25,9 @@ import java.util.Base64
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,29 +36,18 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HttpRelayMultimodalAndRetryTest {
     @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
 
-    private val testDispatcher = StandardTestDispatcher()
-
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+    @get:org.junit.Rule val viewModels = ViewModelRule()
+    private val testDispatcher get() = viewModels.dispatcher
 
     private class FakeConfigStore(initial: RelayConfig) : RelayConfigStore {
         private var config = initial
@@ -126,7 +113,7 @@ class HttpRelayMultimodalAndRetryTest {
                     )
             }
             val store = FileConversationStore(tempDir, testDispatcher)
-            val vm = ChatViewModel(store, FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend(loader)) { 2_000L }
+            val vm = viewModels.keep(ChatViewModel(store, FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend(loader)) { 2_000L })
             advanceUntilIdle()
 
             vm.addStagedAttachment(
@@ -213,7 +200,7 @@ class HttpRelayMultimodalAndRetryTest {
             val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://127.0.0.1:${server.address.port}", "hydrogen-qa-mock", streamingEnabled = true)
             val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GEMINI_HYDROGEN_RELAY to "hydrogen-qa-test-only"))
             val store = FileConversationStore(tempDir, testDispatcher)
-            val vm = ChatViewModel(store, FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend(testImageLoader())) { 1_000L }
+            val vm = viewModels.keep(ChatViewModel(store, FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend(testImageLoader())) { 1_000L })
             advanceUntilIdle()
 
             vm.checkRelayHealth()
@@ -359,7 +346,7 @@ class HttpRelayMultimodalAndRetryTest {
         val dir = Files.createTempDirectory("hydrogen-local-no-model").toFile()
         try {
             val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://127.0.0.1:${server.address.port}", localModel, streamingEnabled = false)
-            val vm = ChatViewModel(FileConversationStore(dir, testDispatcher), FakeConfigStore(config), InMemoryRelayCredentialStore(), HttpGeminiHydrogenRelayBackend()) { 3_000L }
+            val vm = viewModels.keep(ChatViewModel(FileConversationStore(dir, testDispatcher), FakeConfigStore(config), InMemoryRelayCredentialStore(), HttpGeminiHydrogenRelayBackend()) { 3_000L })
             advanceUntilIdle()
             vm.checkRelayHealth()
             awaitBackendIdle(vm)
@@ -560,7 +547,7 @@ class HttpRelayMultimodalAndRetryTest {
             val dir = Files.createTempDirectory("hydrogen-local-auth").toFile().also { tempDirs += it }
             val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl, localModel, streamingEnabled = false)
             val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GEMINI_HYDROGEN_RELAY to "hydrogen-qa-test-only"))
-            return ChatViewModel(FileConversationStore(dir, testDispatcher), FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend()) { 3_000L }
+            return viewModels.keep(ChatViewModel(FileConversationStore(dir, testDispatcher), FakeConfigStore(config), creds, HttpGeminiHydrogenRelayBackend()) { 3_000L })
         }
         try {
             val local = vmFor("http://127.0.0.1:${server.address.port}")

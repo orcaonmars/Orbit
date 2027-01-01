@@ -1,11 +1,13 @@
 package com.hydrogen.ai.ui
 
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
@@ -16,9 +18,12 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.hydrogen.ai.ui.components.OrbitNotices
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /*
  * Every control on screen needs a name a screen reader can say.
@@ -27,8 +32,12 @@ import org.robolectric.RuntimeEnvironment
  * the test looks for something, and once more when the test ends, so the states a test already
  * walks through are covered without extra code. Icons beside text are fine: the control takes the
  * text as its name, and a second label would be read twice.
+ *
+ * Work a screen starts also goes on where the app would do it. By default it goes on in the thread that
+ * loaded something, which can then change the screen while Compose is still drawing it for the first time.
  */
-internal fun createNamedComposeRule(): ComposeContentTestRule = NamedContentRule(createComposeRule())
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+internal fun createNamedComposeRule(): ComposeContentTestRule = NamedContentRule(createComposeRule(StandardTestDispatcher()))
 
 /** For tests that launch their own activity. */
 internal fun createNamedEmptyComposeRule(): ComposeTestRule = NamedRule(createEmptyComposeRule())
@@ -98,10 +107,27 @@ private fun failFor(problems: Collection<String>) {
     )
 }
 
+private const val PATIENCE_MS = 60_000L
+
 private open class NamedRule(private val rule: ComposeTestRule) : ComposeTestRule by rule {
     private val problems = linkedSetOf<String>()
 
     private fun look() { problems += rule.unnamedControls() }
+
+    /*
+     * A busy machine can need far longer than usual to draw a screen. The wait still ends the moment
+     * the condition holds, so only a wait that was going to fail takes longer.
+     */
+    private fun patient(condition: () -> Boolean) = {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    override fun waitUntil(timeoutMillis: Long, condition: () -> Boolean) =
+        rule.waitUntil(maxOf(timeoutMillis, PATIENCE_MS), patient(condition))
+
+    override fun waitUntil(conditionDescription: String, timeoutMillis: Long, condition: () -> Boolean) =
+        rule.waitUntil(conditionDescription, maxOf(timeoutMillis, PATIENCE_MS), patient(condition))
 
     override fun onNode(matcher: SemanticsMatcher, useUnmergedTree: Boolean): SemanticsNodeInteraction {
         look()

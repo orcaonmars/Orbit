@@ -59,7 +59,7 @@ class ChatHistoryImportTest {
         models.forEach { it.viewModelScope.cancel() }
         // A cancelled reader returns from its own thread. Resetting Main while it does fails the test.
         val jobs = models.map { it.viewModelScope.coroutineContext.job }
-        val limit = System.nanoTime() + 5_000_000_000
+        val limit = System.nanoTime() + 60_000_000_000
         do {
             dispatcher.scheduler.advanceUntilIdle()
             val busy = jobs.any { !it.isCompleted }

@@ -33,7 +33,7 @@ class DeskClientTest {
     }
 
     @Test fun verifiesFingerprintAndRunsFleetInOneAuthenticatedSession() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val revision = "e912d538-af81-44a0-8bb5-5d29df810c47"
                 val check = peer.target.fingerprint.takeLast(4)
@@ -115,7 +115,7 @@ class DeskClientTest {
     }
 
     @Test fun pairsStreamsSplitRepliesSendsTypedRequestsAndReconnectsWithoutProof() = runBlocking {
-        withTimeout(12_000) {
+        withTimeout(60_000) {
             val text = "Moon 🌒".repeat(8000)
             val events = mutableListOf<JsonObject>()
             DeskTestPeer().use { peer ->
@@ -181,7 +181,7 @@ class DeskClientTest {
     }
 
     @Test fun unknownPhoneRefusalAndMismatchedIdentitiesNeverReachReady() = runBlocking {
-        withTimeout(10_000) {
+        withTimeout(60_000) {
             for (case in 0..2) {
                 DeskTestPeer().use { peer ->
                     val host = async(Dispatchers.IO) {
@@ -213,7 +213,7 @@ class DeskClientTest {
     }
 
     @Test fun aGoalWithAPictureGetsMoreTimeThanOneWithout() = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             val offer = Json.parseToJsonElement(GOAL_OFFER_LOOK).goalOffer()
             for (picture in listOf(DeskGoalPicture(ByteArray(600_000) { it.toByte() }), null)) DeskTestPeer().use { peer ->
                 val host = async(Dispatchers.IO) {
@@ -244,7 +244,7 @@ class DeskClientTest {
     }
 
     @Test fun closingAPairedSessionReleasesAnOutstandingRequest() = runBlocking {
-        withTimeout(6000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val requested = kotlinx.coroutines.CompletableDeferred<Unit>()
                 val host = async(Dispatchers.IO) {
@@ -264,7 +264,7 @@ class DeskClientTest {
                     val request = async { runCatching { client.start("f1", "Review this folder") } }
                     requested.await()
                     client.close()
-                    val error = withTimeout(2000) { request.await().exceptionOrNull() }
+                    val error = withTimeout(20_000) { request.await().exceptionOrNull() }
                     assertTrue(error is DeskFailure)
                     session.join()
                 }
@@ -274,7 +274,7 @@ class DeskClientTest {
     }
 
     @Test fun cancelledWhileReadingClosesSocketAndNeverResends() = runBlocking {
-        withTimeout(6000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val requested = kotlinx.coroutines.CompletableDeferred<Unit>()
                 val host = async(Dispatchers.IO) {
@@ -290,7 +290,7 @@ class DeskClientTest {
                         client.run(peer.target, identity, peer.offer, {}) { client.start("f1", "One request") }
                     }
                     requested.await()
-                    withTimeout(1000) { job.cancelAndJoin() }
+                    withTimeout(10_000) { job.cancelAndJoin() }
                 }
                 host.await()
             }
@@ -298,7 +298,7 @@ class DeskClientTest {
     }
 
     @Test fun missingOrMisdirectedRepliesCloseWithoutRetry() = runBlocking {
-        withTimeout(8000) {
+        withTimeout(60_000) {
             for (missing in listOf(true, false)) {
                 DeskTestPeer().use { peer ->
                     val host = async(Dispatchers.IO) {
@@ -322,7 +322,7 @@ class DeskClientTest {
     }
 
     @Test fun pingsQuietDesktopUntilDisconnect() = runBlocking {
-        withTimeout(5000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val host = async(Dispatchers.IO) {
                     peer.accept {

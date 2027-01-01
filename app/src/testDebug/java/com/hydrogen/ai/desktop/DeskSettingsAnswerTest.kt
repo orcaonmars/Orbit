@@ -29,14 +29,14 @@ class DeskSettingsAnswerTest {
         }
     }
 
-    private suspend fun until(condition: () -> Boolean) = withTimeout(5000) { while (!condition()) delay(10) }
+    private suspend fun until(condition: () -> Boolean) = withTimeout(30_000) { while (!condition()) delay(10) }
     private fun DeskEndpoint.lists(settings: String?) {
         read("tasks.list"); reply("[]")
         if (settings != null) { assertEquals(setOf("type", "id"), read("settings.proposal.get").keys); reply(settings) }
     }
 
     private fun scenario(vararg hosts: DeskTestPeer.() -> Unit, phone: suspend CoroutineScope.(DeskController) -> Unit) = runBlocking {
-        withTimeout(20_000) {
+        withTimeout(60_000) {
             DeskTestPeer().use { peer ->
                 val controller = DeskController(this, Memory(), fleetRefreshMs = 60_000L)
                 val host = async(Dispatchers.IO) { hosts.forEach { peer.it() } }

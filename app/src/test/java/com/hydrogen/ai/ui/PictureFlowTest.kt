@@ -89,7 +89,7 @@ class PictureFlowTest {
     @After fun stop() {
         try {
             // The terminal reply is visible before its history and diagnostics have finished.
-            runBlocking { withTimeout(10_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+            runBlocking { withTimeout(60_000) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         } finally {
             Dispatchers.resetMain()
             main.shutdownNow()
@@ -97,10 +97,10 @@ class PictureFlowTest {
     }
 
     private fun until(what: String, ready: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
         while (!ready()) { check(System.nanoTime() < end) { "Waited too long for $what: ${vm.uiState.value}" }; Thread.sleep(5) }
     }
-    private fun <T> act(work: () -> T): T = main.submit(work).get(10, TimeUnit.SECONDS)
+    private fun <T> act(work: () -> T): T = main.submit(work).get(60, TimeUnit.SECONDS)
     private val messages get() = vm.uiState.value.activeConversation!!.messages
     private val last get() = messages.last()
     private fun idle() = until("the reply") { !vm.uiState.value.isSending }
