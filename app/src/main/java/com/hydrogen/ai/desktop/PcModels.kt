@@ -19,7 +19,7 @@ internal data class PcModel(val server: PcServer, val model: String)
 internal data class PcModelList(val running: List<PcServer>, val models: List<PcModel>)
 
 internal enum class PcModelIssue {
-    NOT_PAIRED, UNREACHABLE, TURNED_OFF, UPDATE_PC, MODEL_GONE, BUSY, TEXT_ONLY, TOO_LONG, EMPTY, LOST, LINK
+    NOT_PAIRED, UNREACHABLE, TURNED_OFF, UPDATE_PC, MODEL_GONE, BUSY, TEXT_ONLY, TOO_LONG, EMPTY, LOST, FAILED, LINK
 }
 
 /** [detail] is the PC's or the link's own explanation. It is shown instead of the general text when there is one. */
@@ -38,6 +38,9 @@ internal fun JsonElement.pcModels(): PcModelList {
 }
 
 internal const val PC_MODEL_NAME_LIMIT = 256
+
+/** A problem in the app's own code while it shows a reply. It must not look like a problem with the PC. */
+internal class PcModelShowProblem(val problem: Exception) : RuntimeException(problem)
 
 /** One part of a reply. Everything but [Words] and [Thought] is the last event of its run. */
 internal sealed interface PcModelEvent {
@@ -92,13 +95,16 @@ internal class PcModelLink(private val vault: DeskStorage) {
             throw cancelled
         } catch (failure: PcModelFailure) {
             throw failure
+        } catch (own: PcModelShowProblem) {
+            throw own
         } catch (refusal: DeskRefusal) {
             throw PcModelFailure(when (refusal.code) {
                 "denied" -> PcModelIssue.TURNED_OFF
                 "unsupported" -> PcModelIssue.UPDATE_PC
                 "not-found" -> PcModelIssue.MODEL_GONE
                 "busy" -> PcModelIssue.BUSY
-                else -> PcModelIssue.LINK
+                // The pairing works: the PC answered, just not with what was asked for.
+                else -> PcModelIssue.FAILED
             })
         } catch (failure: DeskFailure) {
             throw when {

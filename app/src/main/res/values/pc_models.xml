@@ -17,10 +17,11 @@
     <string name="pc_models_too_long">This chat is too long to send to your PC. Start a new chat or shorten the message.</string>
     <string name="pc_models_empty">The model on your PC finished without an answer. Try again or choose another model.</string>
     <string name="pc_models_lost">The connection to your PC was lost, so the model stopped. Any text already shown is saved.</string>
+    <string name="pc_models_failed">Your PC couldn’t answer. Try again in a moment.</string>
     <string name="pc_models_link">Couldn’t talk to your PC securely. Update Orbit on both devices, or pair them again.</string>
     <string name="pc_models_desk_hint">To chat over this encrypted link, choose a model under this PC’s name in a chat’s model menu.</string>
     <string name="pc_models_step_awake">Check that the PC is awake with Orbit and LM Studio or Ollama open.</string>
     <string name="pc_models_step_switch">In Orbit on the PC, open Phone and check that “Let paired phones chat with these models” is on.</string>
     <string name="pc_models_step_away">Away from home, connect both devices to Tailscale and pair with the PC’s Tailscale address.</string>
-    <string name="privacy_card_dest_pc">Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers there. The PC keeps no copy.</string>
+    <string name="privacy_card_dest_pc">Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers. Orbit keeps no copy there.</string>
 </resources>

@@ -18,7 +18,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     NO_DEVICE(R.string.privacy_card_no_device, "The on-device model isn't installed, so no messages are sent anywhere."),
     NO_PROVIDER(R.string.privacy_card_no_provider, "No model provider is set up yet, so no messages are sent anywhere."),
     DEST_PHONE(R.string.privacy_card_dest_phone, "Your messages go to this phone’s own address (%1\$s), then on to your PC if it is linked, for example over USB."),
-    DEST_PC(R.string.privacy_card_dest_pc, "Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers there. The PC keeps no copy."),
+    DEST_PC(R.string.privacy_card_dest_pc, "Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers. Orbit keeps no copy there."),
     DEST_EMULATOR(R.string.privacy_card_dest_emulator, "Your messages go to 10.0.2.2, the computer running this emulator. Its server may forward them."),
     DEST_LAN(R.string.privacy_card_dest_lan, "Your messages go to %1\$s on your local network. They stay there unless that server forwards them."),
     HTTP_NO_KEY(R.string.privacy_card_http_no_key, "Plain http is not encrypted, so others on the same Wi-Fi could read them. Orbit sends no access key there."),

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +32,8 @@ import com.hydrogen.ai.model.PcServer
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.pcModelProblem
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,7 @@ internal fun PcModelChoices(
             Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
             if (problem != null || list != null) {
-                TextButton(onClick = { inventory.list = null; inventory.attempt++ }) { Text(stringResource(R.string.pc_models_retry)) }
+                OrbitButton(stringResource(R.string.pc_models_retry), { inventory.list = null; inventory.attempt++ }, style = OrbitButtonStyle.Ghost)
             }
         }
         fun inUse(model: PcModel) = current.route == ProviderRoute.PC_MODEL &&
@@ -124,7 +125,7 @@ internal fun PcModelChoices(
         shown.forEach { model ->
             OrbitListRow(model.model, onClick = { choose(model) }, subtitle = model.server.title, enabled = enabled, selected = inUse(model))
         }
-        if (short) TextButton(onClick = { all = true }) { Text(stringResource(R.string.pc_models_show_all, matches.size)) }
+        if (short) OrbitButton(stringResource(R.string.pc_models_show_all, matches.size), { all = true }, style = OrbitButtonStyle.Ghost)
         if (matches.isNotEmpty() && query.isBlank()) {
             Text(stringResource(R.string.pc_models_note), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
         }

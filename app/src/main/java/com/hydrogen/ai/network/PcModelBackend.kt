@@ -7,6 +7,7 @@ import com.hydrogen.ai.desktop.PcModelEvent
 import com.hydrogen.ai.desktop.PcModelFailure
 import com.hydrogen.ai.desktop.PcModelIssue
 import com.hydrogen.ai.desktop.PcModelLink
+import com.hydrogen.ai.desktop.PcModelShowProblem
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.desktop.pcModelEvent
 import com.hydrogen.ai.model.GeminiTurnMetadata
@@ -36,7 +37,7 @@ internal class PcModelBackend(
             PcModelIssue.UNREACHABLE -> ProviderErrorCategory.NETWORK_TIMEOUT
             PcModelIssue.TURNED_OFF, PcModelIssue.UPDATE_PC, PcModelIssue.LINK -> ProviderErrorCategory.FORBIDDEN_403
             PcModelIssue.MODEL_GONE -> ProviderErrorCategory.MODEL_NOT_FOUND
-            PcModelIssue.BUSY -> ProviderErrorCategory.OVERLOADED
+            PcModelIssue.BUSY, PcModelIssue.FAILED -> ProviderErrorCategory.OVERLOADED
             PcModelIssue.TEXT_ONLY -> ProviderErrorCategory.UNSUPPORTED_CAPABILITY
             PcModelIssue.TOO_LONG -> ProviderErrorCategory.CONTEXT_TOO_LONG
             PcModelIssue.EMPTY -> ProviderErrorCategory.UNKNOWN_PROTOCOL
@@ -95,18 +96,28 @@ internal class PcModelBackend(
                 turns.toString().encodeToByteArray().size > MAX_BYTES) throw PcModelFailure(PcModelIssue.TOO_LONG)
             val run = UUID.randomUUID().toString()
             val events = Channel<PcModelEvent>(Channel.UNLIMITED)
+            suspend fun show(delta: StreamDelta) {
+                if (!request.stream) return
+                try {
+                    onStreamDelta(delta)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (problem: Exception) {
+                    throw PcModelShowProblem(problem)
+                }
+            }
             /** Null until the reply is over. */
             suspend fun take(event: PcModelEvent): PcModelEvent.Done? {
                 when (event) {
                     is PcModelEvent.Words -> {
                         written.append(event.text)
                         if (written.length > MAX_REPLY) throw PcModelFailure(PcModelIssue.TOO_LONG)
-                        if (request.stream) onStreamDelta(StreamDelta(textDelta = event.text))
+                        show(StreamDelta(textDelta = event.text))
                     }
                     is PcModelEvent.Thought -> {
                         thoughts.append(event.text)
                         if (thoughts.length > MAX_REPLY) throw PcModelFailure(PcModelIssue.TOO_LONG)
-                        if (request.stream) onStreamDelta(StreamDelta(thinkingDelta = event.text))
+                        show(StreamDelta(thinkingDelta = event.text))
                     }
                     is PcModelEvent.Failed -> throw PcModelFailure(PcModelIssue.EMPTY, event.text)
                     is PcModelEvent.Done -> return event
@@ -139,6 +150,8 @@ internal class PcModelBackend(
             return ChatDispatchResult.Success(written.toString(), config.modelId, metadata, wasStreamed = request.stream)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (own: PcModelShowProblem) {
+            throw own.problem
         } catch (failure: PcModelFailure) {
             return ChatDispatchResult.Failure(error(failure),
                 // The PC may have started writing even when none of it arrived.
@@ -173,5 +186,6 @@ internal fun pcModelProblem(resources: android.content.res.Resources, failure: P
         PcModelIssue.TOO_LONG -> R.string.pc_models_too_long
         PcModelIssue.EMPTY -> R.string.pc_models_empty
         PcModelIssue.LOST -> R.string.pc_models_lost
+        PcModelIssue.FAILED -> R.string.pc_models_failed
         PcModelIssue.LINK -> R.string.pc_models_link
     })

@@ -19,7 +19,7 @@ If a code expires, choose **Show pairing code** again.
 2. Open Ollama, or open LM Studio and turn on its local server.
 3. On Android, tap the model name at the top of a chat and choose a model under your PC’s name.
 
-The chat travels over the encrypted pairing and the PC keeps no copy. The model gets text only: no photos, files or tools. Stopping
+The chat travels over the encrypted pairing and Orbit keeps no copy on the PC. The model gets text only: no photos, files or tools. Stopping
 a reply or losing the connection also stops the model. The PC must be awake with Orbit open.
 
 **Away from home**, connect both devices to your Tailscale network. The phone uses the address you chose when you paired, so

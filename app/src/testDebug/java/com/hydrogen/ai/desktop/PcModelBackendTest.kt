@@ -164,6 +164,15 @@ class PcModelBackendTest {
         assertTrue(result.unsafeToRepeat)
     }
 
+    @Test fun aProblemWhileShowingAReplyIsNotBlamedOnThePc() = withPc(scenario = {
+        val run = read("models.chat").also { reply() }.string("run")
+        event(run, "\"delta\":\"One\"")
+        expectClose()
+    }) { backend ->
+        val problem = runCatching { backend.sendChat(question, config, null) { throw java.io.IOException("No space left") } }.exceptionOrNull()
+        assertEquals("No space left", problem?.message)
+    }
+
     @Test fun aReplyThatEndedBeforeTheLinkDroppedIsComplete() = withPc(scenario = {
         val run = read("models.chat").also { reply() }.string("run")
         event(run, "\"delta\":\"One \"")
@@ -177,7 +186,8 @@ class PcModelBackendTest {
 
     @Test fun eachRefusalSaysWhatToDo() {
         for ((code, issue) in listOf("denied" to PcModelIssue.TURNED_OFF, "unsupported" to PcModelIssue.UPDATE_PC,
-            "not-found" to PcModelIssue.MODEL_GONE, "busy" to PcModelIssue.BUSY, "bad-request" to PcModelIssue.LINK)) {
+            "not-found" to PcModelIssue.MODEL_GONE, "busy" to PcModelIssue.BUSY,
+            "failed" to PcModelIssue.FAILED, "rate-limited" to PcModelIssue.FAILED, "bad-request" to PcModelIssue.FAILED)) {
             withPc(scenario = { read("models.chat"); deny(code); expectClose() }) { backend ->
                 val failure = backend.sendChat(question, config, null) as ChatDispatchResult.Failure
                 assertEquals(code, issue.name, failure.error.userMessage)
