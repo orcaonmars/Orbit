@@ -59,18 +59,15 @@ internal class DeskTestPeer : AutoCloseable {
                 val payload = parseDeskJson(body.copyOf(count))
                 check(payload.number("v") == 1L && payload.string("device") == "Orbit Android")
                 check(!payload.toString().contains(code))
+                check(payload.keys == if (pairing) setOf("v", "device", "pair") else setOf("v", "device"))
+                if (pairing) {
+                    val pair = payload.getValue("pair").jsonObject
+                    check(pair.keys == setOf("id") && pair.string("id") == id)
+                }
                 if (hangUp) return
                 val phone = ByteArray(32).also { state.remotePublicKey.getPublicKey(it, 0) }
                 val phoneId = MessageDigest.getInstance("SHA-256").digest(phone).copyOf(12).base64Url()
-                if (pairing) {
-                    val pair = payload.getValue("pair").jsonObject
-                    val mac = Mac.getInstance("HmacSHA256")
-                    mac.init(SecretKeySpec(code.encodeToByteArray(), "HmacSHA256"))
-                    val expected = mac.doFinal("orbit-desk-pair-1\u0000$id\u0000".encodeToByteArray() + phone + pc.publicKey)
-                    check(pair.string("id") == id && MessageDigest.isEqual(expected, pair.string("proof").readKey(32)))
-                } else {
-                    check("pair" !in payload && (refusal != null || pairedId == phoneId))
-                }
+                if (!pairing) check(refusal != null || pairedId == phoneId)
                 val response = buildJsonObject {
                     put("v", 1)
                     if (refusal != null) put("error", refusal) else {
@@ -90,6 +87,13 @@ internal class DeskTestPeer : AutoCloseable {
                     val endpoint = DeskEndpoint(wire, socket)
                     val hello = endpoint.read("hello")
                     check(hello.number("protocol") == 1L && hello.number("id") == 1L)
+                    check(!hello.toString().contains(code))
+                    if (pairing) {
+                        val mac = Mac.getInstance("HmacSHA256")
+                        mac.init(SecretKeySpec(code.encodeToByteArray(), "HmacSHA256"))
+                        val expected = mac.doFinal("orbit-desk-pair-1\u0000$id\u0000".encodeToByteArray() + phone + pc.publicKey)
+                        check(MessageDigest.isEqual(expected, hello.string("pairingProof").readKey(32)))
+                    } else check("pairingProof" !in hello)
                     val advertised = if (wrongHelloId) "unexpected" else phoneId
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
