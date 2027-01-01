@@ -1,11 +1,9 @@
 # What Orbit does
 
-Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. Screenshots below are real app UI with fictional content, not a live provider benchmark.
-
 | Standout | Use it | Evidence |
 | --- | --- | --- |
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
-| Phone steering | Start, watch, answer and stop a reachable paired PC task; review edits on the PC. | [Pairing walkthrough](DESKTOP-PREVIEW.md), [illustrative desktop Fleet UI](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/screenshots/showcase/fleet.png) |
+| Phone steering | Start, watch, answer and stop a reachable paired PC task; review edits on the PC. | [Pairing walkthrough](PAIRING.md), [illustrative desktop Fleet UI](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/screenshots/showcase/fleet.png) |
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | Offered after a photo batch finishes |
 | Example reply | See a made-up reply and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
@@ -24,5 +22,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Usage | **Settings > Usage** adds up what your saved chats cost, by model and by chat, for 7 days, 30 days or all time | `UsageTest` checks that the totals equal what each chat shows |
 | Chat sync | Continue a chat on your phone or PC. Turn it on in both apps and choose the chats. Only their messages travel, straight between the two while Orbit is open. | `ChatSyncTest` runs both sides over the encrypted link; the tests of both apps read the same example |
 | Spoken names | Use a screen reader: icon buttons, switches and text fields say what they are for. | Checked by the screen tests; try TalkBack on your own phone |
+
+Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. The screenshots are real app UI with fictional content, not a live provider benchmark.
 
 Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.

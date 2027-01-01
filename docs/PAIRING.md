@@ -141,32 +141,3 @@ the version arrows also let you switch paths.
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.
-
-## Implementation notes
-
-- The [phone link](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md) uses Noise IK for authentication and ZXing to read QR codes. The link uses TCP, normally on
-  port 18813. The phone checks the pinned PC key and its own device ID before it saves the pairing in Android
-  Keystore-backed storage. Only one PC is saved at a time. The app stores no task history or pairing code with the key.
-  **Delete all local data** also removes the pairing.
-- The phone accepts the server's flat event format and the nested format in the protocol document. A gap in the event
-  sequence triggers a fresh snapshot. Before a decision, the app checks a fresh copy of the step against the preview
-  on screen. Protocol v1 has no atomic preview hash, so the PC must still reject obsolete steps.
-- Unit tests cover the protocol with a test vector and a loopback responder:
-  `bash gradlew :app:testDebugUnitTest --tests '*Desk*'`.
-- A device test covers the real UI, a generated QR code, the TCP session, storage, approvals, stop, reconnect and
-  erasure with a synthetic peer. It needs a disposable debug emulator and no real computer:
-
-  ```sh
-  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
-    -Porbit.testRunner=com.hydrogen.ai.DesktopInstrumentation
-  # Install both APKs on the same disposable emulator, then run
-  adb -s <disposable-emulator> shell am instrument -w -e disposableSynthetic true \
-    com.hydrogen.ai.test/com.hydrogen.ai.DesktopInstrumentation
-  ```
-
-  The test passes when its output includes `ORBIT_DESKTOP_PASS` and it writes `files/desktop-receipt.json`. It runs
-  no commands on a real computer.
-
-Physical camera capture, a live Electron build, roaming between networks, Tailscale, and pairing with a physical phone
-are not covered by these tests. Test them with a disposable project, and check the PC's approval and revocation
-behavior. Never record pairing codes or task contents in a test log.

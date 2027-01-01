@@ -34,7 +34,7 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 - **一条消息读取 200 张截图。** 点按回答中的 **photo 37**，就能打开那张照片核对。
 - **比较回答。** 在同一个对话里询问最多四个模型。
 - **把收据整理成表格。** 对照照片核对，再保存为 CSV。
-- **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/DESKTOP-PREVIEW.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
+- **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/PAIRING.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
 - **绘制公式和图表**，在手机上完成，不需要联网。
 - **带上已有的对话**，可从 ChatGPT、Claude、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
 
