@@ -3,7 +3,8 @@
 - [Install](INSTALL.md): GitHub, Obtainium, and what to do if Android stops it.
 - [Getting started](GETTING-STARTED.md): connect, ask.
 - [Providers and API keys](PROVIDERS.md): supported providers and safe key entry.
-- [Local models](OLLAMA.md): Ollama and links to LM Studio setup.
+- [Models on your phone](PHONE-MODELS.md): chat without a key or the internet.
+- [Models on your PC](OLLAMA.md): Ollama and links to LM Studio setup.
 - [Phone and PC pairing](PAIRING.md).
 - [Feature guide](FEATURES.md): photos, tasks and result exports.
 - [Demo shot lists and captions](launch/CAPTURE.md) and [release facts](launch/FACTS.md).
