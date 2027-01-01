@@ -185,6 +185,20 @@ class SseStreamReaderTest {
         assertEquals("tool_call_incomplete", result.metadata?.finishReason)
     }
 
+    @Test fun aFinishedToolRequestWithoutArgumentsIsUsed() = runTest {
+        for (fields in listOf("\"name\":\"list_projects\",\"arguments\":\"\"", "\"name\":\"list_projects\"")) {
+            val request = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"function\":{$fields}}]}}]}\n\n"
+            val whole = request + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+            val result = SseStreamReader.readSseStream(ByteArrayInputStream(whole.toByteArray()), {})
+            assertEquals(listOf("list_projects" to "{}"), result.metadata?.toolCalls?.map { it.name to it.argumentsJson })
+            assertEquals(false, result.metadata?.isTruncated)
+            // Cut off before the end, nobody knows whether arguments were still to come.
+            for (cut in listOf(request, request + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n")) {
+                assertTrue(SseStreamReader.readSseStream(ByteArrayInputStream(cut.toByteArray()), {}).metadata?.toolCalls.orEmpty().isEmpty())
+            }
+        }
+    }
+
     @Test fun malformedToolArgumentsAreNotReportedAfterTerminalEvent() = runTest {
         val body = """
             data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"lookup","arguments":"{"}}]}}]}
