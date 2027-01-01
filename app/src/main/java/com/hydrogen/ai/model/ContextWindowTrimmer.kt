@@ -11,7 +11,7 @@ object ContextWindowTrimmer {
     const val LARGE_CONTEXT_BUDGET_CHARS = 400_000
 
     /**
-     * Well-known hosted services (OpenAI, Anthropic, Google, OpenRouter, Mistral, Groq) run models with at least
+     * Well-known hosted services, among them every one that Orbit offers, run models with at least
      * 32k tokens of context, so they get room for a real conversation plus a message full of photos. About 25k tokens.
      */
     const val HOSTED_CONTEXT_BUDGET_CHARS = 100_000
@@ -36,7 +36,10 @@ object ContextWindowTrimmer {
     }
 
     private val HOSTED_DOMAINS = listOf(
-        "openai.com", "anthropic.com", "googleapis.com", "openrouter.ai", "mistral.ai", "groq.com"
+        "openai.com", "anthropic.com", "googleapis.com", "openrouter.ai", "mistral.ai", "groq.com",
+        "deepseek.com", "x.ai", "moonshot.cn", "moonshot.ai", "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com",
+        "bigmodel.cn", "z.ai", "siliconflow.cn", "siliconflow.com", "volces.com", "minimaxi.com", "minimax.io",
+        "together.xyz", "together.ai", "fireworks.ai", "cerebras.ai", "perplexity.ai", "cohere.com", "cohere.ai"
     )
 
     private fun String.isOn(domain: String): Boolean = this == domain || endsWith(".$domain")
