@@ -1,0 +1,52 @@
+package com.hydrogen.ai.desktop
+
+import com.hydrogen.ai.R
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeskSettingsTest {
+    private fun read(json: String) = Json.parseToJsonElement(json).settingsProposal()
+    private fun one(setting: String, before: String, after: String) =
+        read("""{"proposal":{"id":"c","risk":"low","changes":[{"setting":"$setting","before":$before,"after":$after}],"models":[{"id":"m1","name":"A","model":"a"}]}}""")!!
+
+    @Test fun readsEveryValueExactly() {
+        assertNull(read("{}"))
+        val change = read(SETTINGS_REPLY)!!
+        assertEquals("change-1", change.id)
+        assertTrue(change.risky && change.reviewable && !change.forPc)
+        assertEquals(DeskSettingChange(DeskSetting.Theme, DeskSettingValue.Choice(R.string.pc_setting_paper), DeskSettingValue.Choice(R.string.pc_setting_night)), change.changes[0])
+        assertEquals(DeskSettingValue.Off, change.changes[1].before)
+        assertEquals(listOf("Writing", "Reader"), (change.changes[1].after as DeskSettingValue.Models).models.map { it!!.name })
+        assertEquals(DeskSettingValue.Percent(110), read(SETTINGS_LOW)!!.changes.single().after)
+        assertEquals(DeskSettingValue.Choice(R.string.pc_setting_serif), one("readingFont", "\"sans\"", "\"serif\"").changes.single().after)
+        assertEquals(DeskSettingValue.Seconds(300), one("stallSeconds", "60", "300").changes.single().after)
+        assertEquals(DeskSettingValue.Words("Short.\nNo lists."), one("replyStyle", "\"\"", "\"Short.\\nNo lists.\"").changes.single().after)
+    }
+
+    @Test fun leavesTheYesToThePcWhenAnyPartIsNotShownWhole() {
+        val unclear = listOf(
+            one("newSetting", "true", "false"), one("theme", "\"dark\"", "\"neon\""), one("reduceMotion", "false", "\"true\""),
+            one("defaultModel", "\"m1\"", "\"gone\""), one("defaultModel", "\"m1\"", "null"), one("relay", "null", "[]"),
+            one("replyStyle", "\"\"", "\"Hidden\\u202eorder\""), one("replyStyle", "\"\"", "\"${"a".repeat(1501)}\""),
+            read(SETTINGS_REPLY.replace("\"high\"", "\"tiny\""))!!, read(SETTINGS_REPLY.replace("\"relay\"", "\"theme\""))!!,
+            read(SETTINGS_LOW.replace(Regex("\\[.*]"), "[]"))!!
+        )
+        unclear.forEachIndexed { index, change -> assertTrue("$index", change.forPc) }
+    }
+
+    @Test fun fullAutonomyIsOnlyTurnedOnOnThePc() {
+        assertTrue(one("fullAutonomy", "false", "true").forPc)
+        assertFalse(one("fullAutonomy", "true", "false").forPc)
+    }
+
+    @Test fun aRemovedModelCanBeWhatItWasButNeverWhatItBecomes() {
+        assertFalse(one("defaultModel", "\"gone\"", "\"m1\"").forPc)
+        assertEquals(listOf(null), (one("defaultModel", "\"gone\"", "\"m1\"").changes.single().before as DeskSettingValue.Models).models)
+        // Without a word on its price a model counts as paid.
+        assertTrue((one("defaultModel", "null", "\"m1\"").changes.single().after as DeskSettingValue.Models).models.single()!!.paid)
+    }
+}

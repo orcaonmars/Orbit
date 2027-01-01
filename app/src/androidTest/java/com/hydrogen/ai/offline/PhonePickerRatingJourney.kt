@@ -35,7 +35,34 @@ internal class PhonePickerRatingJourney(
         visible("recommendation for current preference") { it == res.getString(reason) }
     }
 
-    private fun ratings(measured: Boolean) {
+    private fun measuredLine(rate: Double): String {
+        val band = when {
+            rate >= 8 -> R.string.phone_rating_fast
+            rate >= 2 -> R.string.phone_rating_steady
+            else -> R.string.phone_rating_slow
+        }
+        // Keep the test's expected number independent of the UI formatter. Rounding just below
+        // either band boundary would otherwise print a value that describes the next band.
+        val crossesBand = rate >= 1.5 && rate < 2.0 || rate >= 7.5 && rate < 8.0
+        val number = NumberFormat.getNumberInstance(res.configuration.locales[0]).apply {
+            maximumFractionDigits = if (crossesBand) 2 else if (rate < 1.0) 1 else 0
+            if (crossesBand) roundingMode = java.math.RoundingMode.DOWN
+        }.format(rate.coerceAtLeast(0.1))
+        return res.getString(if (rate < 0.1) R.string.phone_rating_speed_low else R.string.phone_rating_speed,
+            res.getString(band), number)
+    }
+
+    private fun visibleTogether(description: String, vararg expected: String) {
+        val deadline = SystemClock.uptimeMillis() + 12_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val lines = ui.nodes().asSequence().filter { node -> node.isVisibleToUser }.flatMap(::lines).toSet()
+            if (expected.all { line -> line in lines }) return
+            SystemClock.sleep(80)
+        }
+        error("Could not find $description")
+    }
+
+    private fun ratings(measured: Boolean, expectedRate: Double? = null) {
         val formats = listOf(if (measured) R.string.phone_rating_speed else R.string.phone_rating_speed_approx,
             R.string.phone_rating_speed_low)
         val bands = listOf(R.string.phone_rating_fast, R.string.phone_rating_steady, R.string.phone_rating_slow)
@@ -57,6 +84,10 @@ internal class PhonePickerRatingJourney(
         visible("local speed provenance") { it == res.getString(source) }
         // The finite 5K-parameter F32 fixture is intentionally in the lowest quality band.
         visible("separate quality estimate") { it == res.getString(R.string.phone_rating_quality, 1) }
+        if (expectedRate != null) {
+            check(measured && expectedRate.isFinite() && expectedRate > 0)
+            visible("formatted rate from the installed model index", back = true) { it == measuredLine(expectedRate) }
+        }
     }
 
     fun beforeFirstAnswer(leaveSettings: () -> Unit, captureSettings: () -> Unit) {
@@ -91,11 +122,25 @@ internal class PhonePickerRatingJourney(
         // Leave best quality selected across the real chat and subsequent recreation.
     }
 
-    fun afterReopening(onMeasured: () -> Unit) {
+    fun afterReopening(
+        readRate: () -> Double?,
+        seedAndReopen: (Double) -> Unit,
+        onMeasured: () -> Unit,
+        onRecommended: () -> Unit,
+    ) {
         selected(R.string.phone_rating_quality_first)
         recommendation(R.string.phone_rating_why_quality)
-        ratings(measured = true)
-        onMeasured()
+        val first = checkNotNull(readRate())
+        ratings(measured = true, expectedRate = first)
+
+        // This intentionally impossible one-word decode rate is evidence of storage, not a new speed.
+        // Reopen so the picker must visibly show the sentinel; a stale UI cannot pass the final comparison.
+        val sentinel = 999_999.0
+        seedAndReopen(sentinel)
+        check(readRate() == sentinel)
+        selected(R.string.phone_rating_quality_first)
+        recommendation(R.string.phone_rating_why_quality)
+        ratings(measured = true, expectedRate = sentinel)
         ui.click(res.getString(R.string.phone_rating_test_speed_named, file), scroll = true)
         val saved = res.getString(R.string.phone_speed_test_saved)
         val failed = res.getString(R.string.phone_speed_test_empty)
@@ -109,6 +154,18 @@ internal class PhonePickerRatingJourney(
             SystemClock.sleep(100)
         }
         visible("new offline benchmark completed") { it == saved }
-        ratings(measured = true)
+        val tested = checkNotNull(readRate()) { "The local speed test did not persist a measurement" }
+        check(tested.isFinite() && tested > 0 && tested != sentinel) {
+            "The local speed test left the previous sentinel measurement in the model index"
+        }
+        ratings(measured = true, expectedRate = tested)
+        // The exact persisted number and its provenance must be in view after the refreshed inventory.
+        visibleTogether("measured speed and quality in the same view", measuredLine(tested),
+            res.getString(R.string.phone_rating_source_measured), res.getString(R.string.phone_rating_quality, 1))
+        onMeasured()
+        recommendation(R.string.phone_rating_why_quality)
+        visibleTogether("recommendation after the local speed test", res.getString(R.string.phone_rating_recommended, file),
+            res.getString(R.string.phone_rating_why_quality))
+        onRecommended()
     }
 }
