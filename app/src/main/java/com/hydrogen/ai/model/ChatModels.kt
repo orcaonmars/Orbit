@@ -24,7 +24,9 @@ enum class ProviderRoute(val displayName: String) {
     GOOGLE_AI_STUDIO_DIRECT("Google AI Studio (BYOK)"),
     LOCAL_OFFLINE("On this phone"),
     /** Anthropic's Messages API format: Anthropic itself, or another service that speaks the same format. */
-    ANTHROPIC_MESSAGES("Anthropic Messages API")
+    ANTHROPIC_MESSAGES("Anthropic Messages API"),
+    /** A model in LM Studio or Ollama on the paired PC, reached only through the encrypted pairing. See [PcServer]. */
+    PC_MODEL("On your PC")
 }
 
 /**
@@ -101,6 +103,8 @@ data class RelayConfig(
             // Never reuse a relay URL when the user switches provider routes.
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL
             ProviderRoute.LOCAL_OFFLINE -> ""
+            // Names a program, not an address. Nothing can be dialled with it.
+            ProviderRoute.PC_MODEL -> PcServer.ofUrl(baseUrl)?.url.orEmpty()
             // Blank means Anthropic itself; any other https address is a service using the same format.
             ProviderRoute.ANTHROPIC_MESSAGES ->
                 baseUrl.trim().trimEnd('/').ifEmpty { HydrogenDefaults.ANTHROPIC_BASE_URL }
@@ -112,6 +116,7 @@ data class RelayConfig(
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> modelId.isNotBlank()
             ProviderRoute.LOCAL_OFFLINE -> modelId == "nano" || Regex("gguf:[0-9a-f]{64}").matches(modelId)
             ProviderRoute.ANTHROPIC_MESSAGES -> modelId.isNotBlank()
+            ProviderRoute.PC_MODEL -> PcServer.ofUrl(baseUrl) != null && modelId.isNotBlank()
         }
 
     fun capabilities(): ProviderCapabilities = when (route) {
@@ -142,6 +147,16 @@ data class RelayConfig(
             supportsThinking = true,
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this)
+        )
+        ProviderRoute.PC_MODEL -> ProviderCapabilities(
+            supportsText = isConfigured,
+            supportsVision = false,
+            supportsStreaming = isConfigured,
+            supportsToolUse = false,
+            supportsThinking = true,
+            maxContextTokens = maxContextTokensBudget,
+            maxImagesPerRequest = 0,
+            sharedQuotaNote = "" // The person's own PC. There is no quota.
         )
         ProviderRoute.LOCAL_OFFLINE -> ProviderCapabilities(
             supportsText = isConfigured,
@@ -273,7 +288,12 @@ data class ProviderError(
     val sourceLayer: String = "client",
     /** Null when the step wasn't recorded; then nothing may be claimed about it. */
     val lastStep: RequestStep? = null
-)
+) {
+    companion object {
+        /** [sourceLayer] of a problem between this phone and the models on the paired PC. */
+        const val PC_LINK = "pc_link"
+    }
+}
 
 /** One-based photo numbers without a successful detailed read, split by evidence in the final request. */
 @Serializable

@@ -199,7 +199,7 @@ private fun LazyListScope.startItems(
         DeskFileLink(onOpenPcFiles, hasDesktopFiles = offerFileReview && info.fileReview)
     }
     if (onModelDraft != null) item {
-        DeskModelServers(controller.connectedHost(info)) { draft ->
+        DeskModelServers(controller.connectedHost(info), pairedModels = info.pcModels) { draft ->
             // A reconnect or revocation between display and tap invalidates the choice.
             if (controller.connectedHost(info) == draft.host) onModelDraft(draft)
         }

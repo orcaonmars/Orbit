@@ -75,6 +75,7 @@ class RoutingChatBackend(
     private val googleAiStudioBackend: ChatBackend,
     private val anthropicBackend: ChatBackend = HttpAnthropicMessagesBackend(),
     private val localBackend: ChatBackend? = null,
+    private val pcBackend: ChatBackend? = null,
     private val retryPause: suspend (millis: Long) -> Unit = { delay(it) }
 ) : ChatBackend {
 
@@ -84,6 +85,7 @@ class RoutingChatBackend(
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend.checkHealth(config, bearerToken)
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend.checkHealth(config, bearerToken)
             ProviderRoute.LOCAL_OFFLINE -> localBackend?.checkHealth(config, null) ?: RelayHealthResult.Failure(localUnavailableError())
+            ProviderRoute.PC_MODEL -> pcBackend?.checkHealth(config, null) ?: RelayHealthResult.Failure(pcUnavailableError())
         }
         return when (result) {
             is RelayHealthResult.Failure -> RelayHealthResult.Failure(result.error.hiding(bearerToken))
@@ -97,6 +99,7 @@ class RoutingChatBackend(
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend.listModels(config, bearerToken)
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend.listModels(config, bearerToken)
             ProviderRoute.LOCAL_OFFLINE -> localBackend?.listModels(config, null) ?: ModelListResult.Failure(localUnavailableError().userMessage)
+            ProviderRoute.PC_MODEL -> pcBackend?.listModels(config, null) ?: ModelListResult.Failure(pcUnavailableError().userMessage)
         }
         return if (result is ModelListResult.Failure) ModelListResult.Failure(hideKey(result.message, bearerToken)) else result
     }
@@ -113,10 +116,11 @@ class RoutingChatBackend(
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend
             ProviderRoute.LOCAL_OFFLINE -> return localBackend?.sendChat(request, config, null, onStreamDelta)
                 ?: ChatDispatchResult.Failure(localUnavailableError())
+            ProviderRoute.PC_MODEL -> pcBackend ?: return ChatDispatchResult.Failure(pcUnavailableError())
         }
         val result = run {
-            val ownServer = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
-                LocalServerPresets.isPrivateServer(config.effectiveBaseUrl)
+            val ownServer = config.route == ProviderRoute.PC_MODEL ||
+                (config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && LocalServerPresets.isPrivateServer(config.effectiveBaseUrl))
             sendWithOverloadRetry(onStreamDelta, retryPause, ownServer, request.resendWhenBusy) { deltas ->
                 // Each attempt (including a photo round) has its own limits. A parent cancellation
                 // is still Stop, not a timeout; the transport's cancellation handler closes the socket.
@@ -157,6 +161,12 @@ class RoutingChatBackend(
     // produce exactly the same replacement.
     private fun hideKey(text: String, key: String?): String =
         if (key.isNullOrBlank()) text else SecretRedactor.redact(text, listOf(key))
+
+    private fun pcUnavailableError(): ProviderError = ProviderError(
+        category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,
+        userMessage = "Models on your PC can't be used here. Pick another model.",
+        sourceLayer = ProviderError.PC_LINK
+    )
 
     private fun localUnavailableError(): ProviderError = ProviderError(
         category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,

@@ -26,7 +26,7 @@ object ContextWindowTrimmer {
      */
     fun budgetFor(config: RelayConfig): Int {
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE_CONTEXT_BUDGET_CHARS
-        if (config.route == ProviderRoute.LOCAL_OFFLINE) return ContextWindowPolicy.DEFAULT_BUDGET_CHARS
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return ContextWindowPolicy.DEFAULT_BUDGET_CHARS
         val host = runCatching { java.net.URI(config.effectiveBaseUrl.trim()).host }.getOrNull().orEmpty().lowercase()
         if (config.route == ProviderRoute.ANTHROPIC_MESSAGES && host.isOn("anthropic.com")) {
             return LARGE_CONTEXT_BUDGET_CHARS

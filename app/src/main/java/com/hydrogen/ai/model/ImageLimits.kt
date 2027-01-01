@@ -24,7 +24,7 @@ object ImageLimits {
      * docs.mistral.ai/inference/conversations/vision, console.groq.com/docs/vision.
      */
     fun providerCap(config: RelayConfig): Int {
-        if (config.route == ProviderRoute.LOCAL_OFFLINE) return 0
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return 0
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE
         val host = hostOf(config.effectiveBaseUrl)
         if (config.route == ProviderRoute.ANTHROPIC_MESSAGES) {
