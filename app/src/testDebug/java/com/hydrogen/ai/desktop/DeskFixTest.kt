@@ -66,6 +66,22 @@ class DeskFixTest {
         assertTrue(jpeg.size <= 2_500_000)
     }
 
+    @Test fun aBusyPictureIsMadeSmallerForMobileData() {
+        val random = java.util.Random(7)
+        val noisy = Bitmap.createBitmap(900, 1500, Bitmap.Config.ARGB_8888).apply {
+            // Blocks keep some of it compressible, like a photo inside a screenshot.
+            val row = IntArray(900)
+            for (y in 0 until 1500) {
+                if (y % 2 == 0) for (x in row.indices) if (x % 2 == 0) row[x] = random.nextInt() or (0xFF shl 24) else row[x] = row[x - 1]
+                setPixels(row, 0, 900, 0, y, 900, 1)
+            }
+        }
+        val full = com.hydrogen.ai.data.AndroidImageCodec.encodeJpeg(noisy)!!
+        val jpeg = read(ByteArrayOutputStream().also { noisy.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())!!.jpeg
+        assertTrue("${full.size} bytes", full.size > 600_000)
+        assertTrue("${jpeg.size} of ${full.size} bytes", jpeg.size < full.size)
+    }
+
     @Test fun aDamagedOrMissingPictureIsRefused() {
         val whole = png(200, 400)
         assertNotNull(read(whole))

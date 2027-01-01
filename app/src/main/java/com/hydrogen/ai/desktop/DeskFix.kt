@@ -22,6 +22,8 @@ internal object DeskFix {
     const val ENTRY = "com.hydrogen.ai.FixOnPc"
     /** The longest side the PC would use. */
     const val EDGE = 1568
+    /** Small enough for mobile data. Text in a screenshot stays readable. */
+    private const val SIZE_AIM = 600_000L
     private const val READ_LIMIT = 40L * 1024 * 1024
 
     /** A shared screenshot that no goal page has taken yet. In memory only, so it outlives a turned screen but not Orbit. */
@@ -48,7 +50,7 @@ internal object DeskFix {
         (AndroidImageCodec.read(context, uri, "image/*", READ_LIMIT) as? AndroidImageCodec.Read.Bytes)?.data
             ?.takeUnless(AndroidImageCodec::isCutOff)
             ?.let { AndroidImageCodec.decodeUpright(it, EDGE) }
-            ?.let { bitmap -> try { AndroidImageCodec.encodeJpeg(bitmap) } finally { bitmap.recycle() } }
+            ?.let { bitmap -> try { AndroidImageCodec.encodeJpeg(bitmap, aim = SIZE_AIM) } finally { bitmap.recycle() } }
             ?.let(::DeskGoalPicture)
     } catch (_: Exception) {
         null
