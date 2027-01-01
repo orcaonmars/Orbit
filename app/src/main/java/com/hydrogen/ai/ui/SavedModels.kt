@@ -55,7 +55,7 @@ internal class SavedModels(
         }
         if (loaded != null) list = loaded else {
             issue = if (current == null) resources().getString(R.string.locale_couldn_t_open_saved_models_try_loading_them)
-                else "Couldn’t remember this model. Check your phone’s storage."
+                else resources().getString(R.string.model_not_remembered)
             if (current != null) list = SavedConnections.remember(list, current)
         }
         loading = false

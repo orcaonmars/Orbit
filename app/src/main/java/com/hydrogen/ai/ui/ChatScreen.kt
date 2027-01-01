@@ -875,8 +875,9 @@ internal fun ComposerBar(
                 val readsInParts = com.hydrogen.ai.model.PhotoReadingPlan.needsReading(
                     stagedAttachments.size, maxImagesPerRequest
                 )
+                val trayCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
                 Text(
-                    text = if (readsInParts) {
+                    text = trayCopy.message(if (readsInParts) {
                         com.hydrogen.ai.model.PhotoReadingPlan.trayText(
                             stagedAttachments.size, maxImagesPerRequest,
                             com.hydrogen.ai.model.PhotoReadingPlan.rounds(stagedAttachments.size, maxImagesPerRequest).size
@@ -884,7 +885,7 @@ internal fun ComposerBar(
                     } else {
                         stagedOverLimitText(stagedAttachments.size, maxImagesPerRequest, plan.singles.size,
                             plan.sheets.size, plan.dropped.size)
-                    },
+                    }),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (plan.dropped.isNotEmpty() && !readsInParts) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,

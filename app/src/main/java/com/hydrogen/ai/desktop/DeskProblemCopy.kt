@@ -61,6 +61,42 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         "The plan changed. Review the latest version." -> R.string.locale_the_plan_changed_review_the_latest_version
         "This step changed. Review the latest version on the PC." -> R.string.locale_this_step_changed_review_the_latest_version_on
         "Task updates fell behind. Reconnect for the latest version." -> R.string.locale_task_updates_fell_behind_reconnect_for_the_latest
+        DESK_TURNED_AWAY -> R.string.desk_say_turned_away
+        "That task is no longer available. Refresh the list." -> R.string.desk_say_gone
+        "Open Phone on your PC and turn on fleet access, then refresh." -> R.string.desk_say_fleet_off
+        "The PC refused this request. Check the folder or review the latest step." ->
+            R.string.desk_say_refused
+        "Your PC is still on the current step. Wait for it to finish." -> R.string.desk_say_busy
+        "Too many requests. Wait a minute before trying again." -> R.string.desk_say_too_many
+        "Update Orbit on both devices before continuing." -> R.string.desk_say_update_both
+        "Your PC couldn't finish this request. Check the task there." -> R.string.desk_say_unfinished
+        "Update Orbit on both devices so they can connect." -> R.string.desk_say_update_connect
+        "Your PC took too long to answer. Reconnect and check the task there." -> R.string.desk_say_slow
+        "Check that web pages are turned on in Settings on your PC." -> R.string.desk_say_pages_off
+        "Check the public page address and choose a built-in provider." -> R.string.desk_say_page_address
+        "Update Orbit Desktop to request a page from your phone." -> R.string.desk_say_page_update
+        "The page request wasn’t confirmed. Check Fleet on your PC before trying again." ->
+            R.string.desk_say_page_unsure
+        "Check the folder on your PC. Remove it from sharing and share it again if needed." ->
+            R.string.desk_say_folder
+        "Start on your PC, or update Orbit Desktop to start in a shared folder." -> R.string.desk_say_start_on_pc
+        "Your PC didn’t confirm the start. Check Fleet before starting another task." ->
+            R.string.desk_say_start_unsure
+        "Your PC can't take guidance for this task right now. It may have ended, be waiting for your answer, or still have unread notes." ->
+            R.string.desk_say_no_guidance
+        "Update Orbit Desktop on your PC to send guidance from your phone." -> R.string.desk_say_guidance_update
+        "Your answer couldn’t be confirmed. Check the task on your PC before sending again." ->
+            R.string.desk_say_answer_unsure
+        "This code is from a newer Orbit Desktop. Update Orbit on this phone, then scan again." ->
+            R.string.desk_say_newer_code
+        "Your PC sent a message too long to receive. Try again." -> R.string.desk_say_too_long
+        "The code expired or was already used. Show a new code." -> R.string.desk_say_code_expired
+        "This phone is no longer paired. Forget the PC and pair again." -> R.string.desk_say_unpaired
+        "Update Orbit on both devices before connecting." -> R.string.desk_say_update_first
+        "Couldn't pair. Check the code and try again." -> R.string.desk_say_not_paired
+        "Your PC didn't answer. Check your network and phone access on the PC." -> R.string.desk_say_no_answer
+        "The PC didn’t accept this answer. Refresh the task or answer on your PC." ->
+            R.string.desk_say_answer_refused
         else -> null
     }
     val localized = id?.let { resources.getString(it) } ?: reason

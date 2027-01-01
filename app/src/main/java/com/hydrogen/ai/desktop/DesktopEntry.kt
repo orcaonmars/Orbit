@@ -241,9 +241,9 @@ internal object DesktopEntry {
                                 alertHint = when {
                                     fix != null && unpaired -> uiResources.getString(R.string.fleet_fix_pair)
                                     alertToken == null -> null
-                                    alert == null -> "This alert expired. Open the task list to see the latest status."
+                                    alert == null -> uiResources.getString(R.string.desk_alert_expired)
                                     !controller.busy && controller.saved == null ->
-                                        "This alert needs the PC it came from. Pair your desktop to see its current tasks."
+                                        uiResources.getString(R.string.desk_alert_unpaired)
                                     else -> null
                                 }
                             )

@@ -24,7 +24,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             setLocale(Locale.US)
         }).resources
     }
-    private val literal by lazy { fixed.associateBy { english.getString(it) } }
+    private val literal by lazy { (fixed + KnownMessages.whole).associateBy { english.getString(it).straight() } }
     private val templates by lazy {
         shaped.map { id ->
             val parts = english.getString(id).split("%1\$s")
@@ -33,7 +33,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private val serviceTemplates by lazy {
-        (serviceCopy.map { it to english.getString(it) } + OlderCopy.named.map { (wording, id) -> id to wording }).map { (id, wording) ->
+        ((serviceCopy + KnownMessages.named).map { it to english.getString(it) } + OlderCopy.named.map { (wording, id) -> id to wording }).map { (id, wording) ->
             val groupBySlot = mutableMapOf<Int, Int>()
             val regex = buildString {
                 var end = 0
@@ -62,7 +62,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private fun known(body: String): String? {
-        (literal[body] ?: OlderCopy.messages[body])?.let { return resources.getString(it) }
+        (literal[body.straight()] ?: OlderCopy.messages[body])?.let { return resources.getString(it) }
         templates.firstNotNullOfOrNull { (id, regex) ->
             regex?.matchEntire(body)?.let { match -> resources.getString(id, match.groupValues[1]) }
         }?.let { return it }
@@ -258,6 +258,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     })
 
     private companion object {
+        /** The code and the string files don't always use the same apostrophe. */
+        fun String.straight() = replace('’', '\'')
         val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?(?: Added (\d+) cop(?:y|ies) from the backup\.)?""")
         val copiesSummary = Regex("""Added (\d+) cop(?:y|ies) from the backup\.""")
         private const val waitMinute = " Wait a minute, then try again."
