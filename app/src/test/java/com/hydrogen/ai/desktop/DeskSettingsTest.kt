@@ -38,6 +38,19 @@ class DeskSettingsTest {
         unclear.forEachIndexed { index, change -> assertTrue("$index", change.forPc) }
     }
 
+    @Test fun readsAutomaticSwitchingAndItsAmountToTheCent() {
+        assertEquals(DeskSettingChange(DeskSetting.RelayDaily, DeskSettingValue.NoPaidModels, DeskSettingValue.Dollars(250)), one("relayDailyUsd", "null", "2.5").changes.single())
+        assertEquals(DeskSettingValue.Dollars(29), one("relayDailyUsd", "5", "0.29").changes.single().after)
+        assertEquals(DeskSettingValue.Toggle(true), one("relayAuto", "false", "true").changes.single().after)
+        assertEquals(DeskSettingValue.Choice(R.string.pc_setting_carry_full), one("relayCarry", "\"light\"", "\"full\"").changes.single().after)
+        for (amount in listOf("0", "-1", "2.505", "\"2\"", "true", "1e9")) assertTrue(amount, one("relayDailyUsd", "1", amount).forPc)
+        val order = read(SETTINGS_ALONE)!!
+        assertTrue(order.reviewable && order.changes[1].stays)
+        assertEquals(2, order.changed)
+        // A row that stays the same is no change to approve.
+        assertTrue(one("relayAuto", "true", "true").forPc)
+    }
+
     @Test fun fullAutonomyIsOnlyTurnedOnOnThePc() {
         assertTrue(one("fullAutonomy", "false", "true").forPc)
         assertFalse(one("fullAutonomy", "true", "false").forPc)
