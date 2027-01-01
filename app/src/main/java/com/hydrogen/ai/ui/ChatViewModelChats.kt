@@ -5,6 +5,8 @@ import com.hydrogen.ai.data.maskSecretToken
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.ConversationBranch
+import com.hydrogen.ai.model.ConversationBranchTree
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.ConversationTitler
 import com.hydrogen.ai.model.MessageVersions
@@ -267,19 +269,29 @@ private suspend fun ChatViewModel.openNewChat(chat: Conversation) {
  */
 fun ChatViewModel.branchFrom(messageId: String) {
     // A branch would be a saved copy of a chat that promised not to be saved.
-    if (_uiState.value.isSending || _uiState.value.isTemporaryChat) return
-    dismissPhotoJob()
-    val requestedId = _uiState.value.activeConversationId
+    val state = _uiState.value
+    if (state.isSending || state.isTemporaryChat || state.isDeletingLocalData || state.editingMessageId != null) return
+    val requestedId = state.activeConversationId
     launchHistoryChange {
         val current = _uiState.value
-        if (current.isDeletingLocalData || current.isSending || current.isTemporaryChat ||
+        if (current.isDeletingLocalData || current.isSending || current.isTemporaryChat || current.editingMessageId != null ||
             current.activeConversationId != requestedId) return@launchHistoryChange
         val source = current.activeConversation ?: return@launchHistoryChange
-        val branch = com.hydrogen.ai.model.ConversationBranch.branchAt(
+        val branch = ConversationBranch.forkAt(
             source, messageId, UUID.randomUUID().toString(), clock()
         ) { UUID.randomUUID().toString() } ?: return@launchHistoryChange
-        openNewChat(branch)
+        dismissPhotoJob()
+        openNewChat(branch.copy(title = ConversationBranch.availableTitle(source.title, current.conversations.map { it.title }.toSet())))
     }
+}
+
+/** Navigate the current family only. Never copy, send or apply a pending action when switching. */
+fun ChatViewModel.switchBranch(conversationId: String) {
+    val state = _uiState.value
+    val active = state.activeConversationId ?: return
+    if (state.isDeletingLocalData || state.isTemporaryChat || active == conversationId) return
+    if (ConversationBranchTree.rows(state.conversations, active).none { it.chatId == conversationId }) return
+    selectConversation(conversationId)
 }
 
 /** Deletes one message of the open chat, and what [com.hydrogen.ai.model.DeleteMessagePolicy] says goes with it. The chat stays. */

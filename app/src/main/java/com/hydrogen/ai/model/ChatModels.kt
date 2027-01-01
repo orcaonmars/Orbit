@@ -385,5 +385,9 @@ data class Conversation(
     /** A phone copy kept when a sync would replace local edits. Renaming the copy clears the label. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val syncConflict: Boolean = false
+    val syncConflict: Boolean = false,
+    /** Only lineage, never shared message state. Old chats have no known parent. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val forkOrigin: ConversationForkOrigin? = null
 )
