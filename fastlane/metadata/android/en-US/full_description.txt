@@ -1,5 +1,18 @@
-Ask a question, attach photos, or compare two answers without starting a second conversation. When you send a batch of images to a model that can read them, Orbit links findings back to the numbered photos.
+Orbit is an open-source chat app for the models you choose. There is no Orbit account, no ads and no tracking.
 
-Connect to a compatible local model server such as Ollama, or enter your own credentials for a supported hosted provider. The model runs on the server you select, not inside the Android app. When you send a question, your message and any included images or files go to that server. Hosted providers can charge for use.
+Choose where your model runs:
+- At a provider such as Google Gemini, OpenAI, Anthropic or OpenRouter, with your own key. Hosted providers can charge for use.
+- On your PC, with LM Studio or Ollama.
+- On your own server, if it works like one of these.
 
-Save chats on your phone, start a temporary chat, or export a conversation. Pairing with Orbit Desktop is optional; it lets you check tasks running on your own computer.
+Ask about your photos. Put up to 200 in one message. Orbit asks before a big job, reads them in parts and links the answer to the numbered photos, so you can open one and check.
+
+Compare answers. Ask up to four models the same question in one chat.
+
+Turn receipts into a table. Check it against the photos, then save it as CSV.
+
+Pair Orbit Desktop, if you use it. From your phone you can start Fleet tasks on your PC, approve a plan and review the finished work.
+
+Formulas and diagrams are drawn on the phone. You can bring your chats along from ChatGPT or Claude, use a temporary chat, and export or delete everything.
+
+Your chats and keys are stored on your phone. When you send a message, it goes to the model you picked, with the photos and files you added.

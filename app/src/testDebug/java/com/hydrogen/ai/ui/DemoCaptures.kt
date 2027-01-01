@@ -356,6 +356,15 @@ class DemoCaptures(private val shot: String, private val device: String, private
         photograph("fares-${PARTS + 3}")
     }
 
+    /** The same tickets as files, to put on a phone for a recording. */
+    private fun exportFares() {
+        val folder = File(app.filesDir, "hydrogen_attachments")
+        val photos = DemoFares.photos(app.filesDir)
+        photos.forEachIndexed { index, photo ->
+            File(folder, photo.fileName).copyTo(File(OUT, "fares/fare-%03d.png".format(java.util.Locale.ROOT, index + 1)))
+        }
+    }
+
     /** Asks about 200 tickets and answers every part. [keep] gets a name for each step. */
     private fun readFares(dark: Boolean, keep: (String) -> Unit): ChatViewModel {
         val backend = DemoFaresBackend(PARTS, say(DemoFares.ANSWER, DemoFares.ANSWER_ZH))
@@ -558,6 +567,10 @@ class DemoCaptures(private val shot: String, private val device: String, private
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun shots(): List<Array<Any>> = buildList {
             fun shot(name: String, device: String, draw: DemoCaptures.() -> Unit) = add(arrayOf(name, device, draw))
+            if (System.getenv("ORBIT_CAPTURE_FARES") != null) {
+                shot("fares-export", "en-rUS-w360dp-h720dp-night-mdpi") { exportFares() }
+                return@buildList
+            }
             if (System.getenv("ORBIT_CAPTURE_DEMO") != null) {
                 shot("fares", "en-rUS-w420dp-h492dp-night-xhdpi") { fares() }
                 shot("fares-frames", "en-rUS-w1000dp-h512dp-night-mdpi") { faresFrames() }

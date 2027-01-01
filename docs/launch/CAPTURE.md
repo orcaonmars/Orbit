@@ -1,6 +1,7 @@
 # Demo shot lists
 
-Use a demo phone and PC with made-up files. Hide notifications. Keep keys, names,
+Use a demo phone and PC with made-up files. Hide notifications. `python scripts/capture_screens.py --export-fares fares`
+saves the 200 fictional fares for the Android clip. Keep keys, names,
 account details, pairing codes and fingerprints out of the picture. Show the actual
 result, including the photo numbers the model gives. Shorten only the marked waits.
 

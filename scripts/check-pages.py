@@ -26,7 +26,7 @@ def local(base, ref, root):
     check(root in target.parents and target.is_file(), ref)
     if path.fragment and target.suffix == ".md":
         headings = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.M)
-        check(unquote(path.fragment) in (h.lower().replace(" ", "-") for h in headings), ref)
+        check(unquote(path.fragment) in (re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings), ref)
     return target
 
 
@@ -174,7 +174,7 @@ for setting in ("Never auto sleeping apps", "Orbit > Battery > Unrestricted", "P
 
 for file in (GUIDE, DOCS / "launch/FACTS.md", DOCS / "README.md", DOCS / "INSTALL.md",
              ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
-             DOCS / "DESKTOP-PREVIEW.md", DOCS / "GOOD-FIRST-ISSUES.md"):
+             DOCS / "PAIRING.md", DOCS / "GOOD-FIRST-ISSUES.md"):
     text = file.read_text(encoding="utf-8")
     for link in re.findall(r"\]\(([^)]+)\)", text):
         if link.startswith("#"):

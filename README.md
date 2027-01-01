@@ -34,7 +34,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Reads 200 screenshots in one message.** Tap **photo 37** in the answer to open that exact photo and check it.
 - **Compares answers.** Ask up to four models in the same chat.
 - **Turns receipts into a table.** Check it against your photos, then save it as CSV.
-- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start tasks, approve plans and review finished work.
+- **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/PAIRING.md#pair-a-pc) to start tasks, approve plans and review finished work.
 - **Draws formulas and diagrams** on the phone, without internet.
 - **Brings your chats along** from ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 

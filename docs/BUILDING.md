@@ -95,7 +95,8 @@ After a change to a screen, draw them again with Python 3.9 or newer. No phone o
 python scripts/capture_screens.py
 ```
 
-Add `--check` to compare without changing a file. Add `--demo` for the README's ten-second demo instead; it needs ffmpeg. The normal test run leaves these drawings out. Another computer or
+Add `--check` to compare without changing a file. Add `--demo` for the README's ten-second demo instead; it needs ffmpeg. Add
+`--export-fares <new folder>` to save the 200 made-up train tickets for a recording. The normal test run leaves these drawings out. Another computer or
 Android runtime may smooth edges a little differently, so commit only pictures whose screen really changed.
 
 ## Reproducible release builds
@@ -147,6 +148,37 @@ $env:ANDROID_SERIAL = "emulator-5554"
 
 Each task writes a JSON receipt under the debug app's files folder and prints a pass marker. Screenshots and
 accessibility dumps are saved there when a check fails.
+
+## Phone and PC link
+
+For the steps a user follows, see [pairing](PAIRING.md).
+
+- The [phone link](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md) uses Noise IK for authentication and ZXing to read QR codes. The link uses TCP, normally on
+  port 18813. The phone checks the pinned PC key and its own device ID before it saves the pairing in Android
+  Keystore-backed storage. Only one PC is saved at a time. The app stores no task history or pairing code with the key.
+  **Delete all local data** also removes the pairing.
+- The phone accepts the server's flat event format and the nested format in the protocol document. A gap in the event
+  sequence triggers a fresh snapshot. Before a decision, the app checks a fresh copy of the step against the preview
+  on screen. Protocol v1 has no atomic preview hash, so the PC must still reject obsolete steps.
+- Unit tests cover the protocol with a test vector and a loopback responder:
+  `bash gradlew :app:testDebugUnitTest --tests '*Desk*'`.
+- A device test covers the real UI, a generated QR code, the TCP session, storage, approvals, stop, reconnect and
+  erasure with a synthetic peer. It needs a disposable debug emulator and no real computer:
+
+  ```sh
+  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
+    -Porbit.testRunner=com.hydrogen.ai.DesktopInstrumentation
+  # Install both APKs on the same disposable emulator, then run
+  adb -s <disposable-emulator> shell am instrument -w -e disposableSynthetic true \
+    com.hydrogen.ai.test/com.hydrogen.ai.DesktopInstrumentation
+  ```
+
+  The test passes when its output includes `ORBIT_DESKTOP_PASS` and it writes `files/desktop-receipt.json`. It runs
+  no commands on a real computer.
+
+Physical camera capture, a live Electron build, roaming between networks, Tailscale, and pairing with a physical phone
+are not covered by these tests. Test them with a disposable project, and check the PC's approval and revocation
+behavior. Never record pairing codes or task contents in a test log.
 
 ## Companion interop tests
 
@@ -212,6 +244,7 @@ Before each release:
 
 - Raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android will not install a lower version over a
   higher one.
+- Run `python .github/scripts/store_text.py` to write the store's "what's new" text from `docs/RELEASE-NOTES.md`.
 - Update `model/WhatsNew.kt` so the next update shows its own notes.
 - Attach the signed APK to the GitHub release, and list its SHA-256 and the certificate's SHA-256 in the release notes.
 
@@ -228,8 +261,8 @@ The job that reads them runs in the `release` environment. To have every run wai
 Environments → release**, add yourself as a required reviewer and allow only the `main` branch. The secrets can then move there.
 
 Enter the `versionName` from `app/build.gradle.kts` (for example `1.2.0`). The run stops before building if a secret is
-missing, the version differs or tag `vX.Y.Z` exists. It runs the JVM tests and lint and builds the release APK with the
-key, which exists only for that job. The run stops if the APK isn't signed with the same certificate as earlier releases. A
+missing, the version differs or tag `vX.Y.Z` exists. It also stops if `verify`, `reproducible-release` or `emulator` has not passed on
+that commit (**Run CI on this commit first**), so it doesn't run the tests again. It builds the release APK with the key, which exists only for that job. The run stops if the APK isn't signed with the same certificate as earlier releases. A
 separate job attests the APK and `SHA256SUMS.txt` and checks both with `gh attestation verify`. The run then creates release
 **Orbit for Android X.Y.Z** with tag `vX.Y.Z` on the selected commit, with notes from `.github/release-notes-template.md`.
 
@@ -238,7 +271,11 @@ release. Its attestations are public and permanent, like those of a release.
 
 ## Continuous integration
 
-[`.github/workflows/android.yml`](../.github/workflows/android.yml) runs on every push, pull request and manual
+[`.github/workflows/android.yml`](../.github/workflows/android.yml) runs on `main`, pull requests and manual
 dispatch. It uses read-only repository permission and no provider or signing secrets. It runs the JVM tests, lint,
-debug assembly and unsigned release assembly, then uploads test and lint reports with APK checksums. On pull requests
-and `main`, the `reproducible-release` job also runs the [reproducible build check](#reproducible-release-builds).
+debug assembly and unsigned release assembly, then uploads test and lint reports with APK checksums. The
+`reproducible-release` job also runs the [reproducible build check](#reproducible-release-builds).
+
+[`android-device.yml`](../.github/workflows/android-device.yml) runs the device tests on an emulator, then times five cold launches of
+the release build, signed with a throwaway key. A pull request that changes only documentation or store text skips it. `main` never does,
+because a release needs it. [`codeql.yml`](../.github/workflows/codeql.yml) looks for security problems.
