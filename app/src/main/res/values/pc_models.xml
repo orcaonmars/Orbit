@@ -16,6 +16,11 @@
     <string name="pc_models_text_only">Models on your PC get text only over this link. Remove photos and files, or start a new chat.</string>
     <string name="pc_models_too_long">This chat is too long to send to your PC. Start a new chat or shorten the message.</string>
     <string name="pc_models_empty">The model on your PC finished without an answer. Try again or choose another model.</string>
+    <string name="pc_models_not_loaded">No model is loaded in the program on your PC. Load one there, then try again.</string>
+    <string name="pc_models_slow">The model on your PC took too long to answer. Try again, or choose a smaller model.</string>
+    <string name="pc_models_cut_off">The reply was cut off on your PC before it finished. Try again for a full reply.</string>
+    <string name="pc_models_rejected">The program on your PC rejected this message. Try a shorter chat or another model.</string>
+    <string name="pc_models_stopped">The model on your PC stopped with an error. Check it on the PC, then try again.</string>
     <string name="pc_models_lost">The connection to your PC was lost, so the model stopped. Any text already shown is saved.</string>
     <string name="pc_models_failed">Your PC couldn’t answer. Try again in a moment.</string>
     <string name="pc_models_link">Couldn’t talk to your PC securely. Update Orbit on both devices, or pair them again.</string>

@@ -22,8 +22,17 @@ internal enum class PcModelIssue {
     NOT_PAIRED, UNREACHABLE, TURNED_OFF, UPDATE_PC, MODEL_GONE, BUSY, TEXT_ONLY, TOO_LONG, EMPTY, LOST, FAILED, LINK
 }
 
-/** [detail] is the PC's or the link's own explanation. It is shown instead of the general text when there is one. */
-internal class PcModelFailure(val issue: PcModelIssue, val detail: String? = null) : IOException(detail ?: issue.name)
+/** Why the PC ended a reply. An older PC sends only an English sentence, and a newer one may send a reason not listed here. */
+internal enum class PcModelReason(val id: String) {
+    NOT_RUNNING("not-running"), NOT_LOADED("not-loaded"), SLOW("slow"), CUT_OFF("cut-off"), REJECTED("rejected"),
+    TURNED_OFF("turned-off"), FAILED("failed")
+}
+
+/**
+ * [detail] is the PC's or the link's own explanation. It is shown instead of the general text when there is one, unless
+ * [reason] says the same in the language of this phone.
+ */
+internal class PcModelFailure(val issue: PcModelIssue, val detail: String? = null, val reason: PcModelReason? = null) : IOException(detail ?: issue.name)
 
 /** Programs this version doesn't know are left out, so a newer PC can add one. */
 internal fun JsonElement.pcModels(): PcModelList {
@@ -47,7 +56,7 @@ internal sealed interface PcModelEvent {
     data class Words(val text: String) : PcModelEvent
     data class Thought(val text: String) : PcModelEvent
     data class Done(val cutOff: Boolean) : PcModelEvent
-    data class Failed(val text: String) : PcModelEvent
+    data class Failed(val text: String, val reason: PcModelReason? = null) : PcModelEvent
 }
 
 /** Null for events about anything else, including another run. */
@@ -55,7 +64,7 @@ internal fun JsonObject.pcModelEvent(run: String): PcModelEvent? {
     fun words(key: String) = get(key)?.jsonPrimitive?.contentOrNull
     if (words("event") != "model" || words("run") != run) return null
     return words("delta")?.let(PcModelEvent::Words) ?: words("thinking")?.let(PcModelEvent::Thought)
-        ?: words("error")?.let { PcModelEvent.Failed(it.take(300)) }
+        ?: words("error")?.let { text -> PcModelEvent.Failed(text.take(300), PcModelReason.entries.find { it.id == words("reason") }) }
         ?: if (words("done") == "true") PcModelEvent.Done(words("cutOff") == "true") else null
 }
 
