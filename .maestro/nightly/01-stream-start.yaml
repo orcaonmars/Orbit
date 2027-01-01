@@ -1,0 +1,10 @@
+appId: io.github.orcaonmars.orbit.debug
+name: A long reply is on its way
+---
+- runFlow: ../steps/connect.yaml
+- tapOn: "Message"
+- inputText: "slow death"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: ".*word3 .*"
+    timeout: 30000

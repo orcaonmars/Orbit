@@ -1,7 +1,11 @@
 # From the welcome screen: the pretend provider, added through the same form a person uses.
 appId: io.github.orcaonmars.orbit.debug
 ---
+- scrollUntilVisible:
+    element: "More providers"
 - tapOn: "More providers"
+- scrollUntilVisible:
+    element: "More: local servers and custom"
 - tapOn: "More: local servers and custom"
 - scrollUntilVisible:
     element: "Custom \\(OpenAI-compatible\\)"

@@ -5,6 +5,7 @@
 The last message decides the reply:
   "slow"   many words, one at a time, so a journey can stop or rotate in the middle
   "fail"   an HTTP 500
+  pictures any message with pictures is answered after two seconds
   else     "Echo:" and the message, then how many pictures came with it
 GET /count returns how many chat requests arrived, and for each message how often it was sent.
 """
@@ -67,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
         if "fail" in lowered:
             self.send_json({"error": {"message": "The test server failed on purpose."}}, 500)
             return
+        if pictures:
+            time.sleep(2)
         if "slow" in lowered:
             words, pause = [f"word{n} " for n in range(1, SLOW_WORDS + 1)] + ["finished."], 0.25
         else:

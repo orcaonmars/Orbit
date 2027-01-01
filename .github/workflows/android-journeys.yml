@@ -108,4 +108,5 @@ jobs:
         with:
           name: android-journeys-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
+          include-hidden-files: true
           path: journey-results/

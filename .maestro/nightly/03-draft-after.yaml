@@ -1,0 +1,13 @@
+appId: io.github.orcaonmars.orbit.debug
+name: After the kill the unsent words are still in the box
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "words not sent yet"
+    timeout: 60000
+- runScript:
+    file: ../steps/count.js
+    env:
+      TEXT: "words not sent yet"
+      TIMES: "0"
