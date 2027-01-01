@@ -19,6 +19,7 @@ class MathSpeechTest {
         says("3 root of 27", "\\sqrt[3]{27}")
         says("n choose k", "\\binom{n}{k}")
         says("90 degrees", "90^\\circ")
+        says("the limit from x to 0 x", "\\lim_{x \\to 0} x")
         says("x not in A", "x \\notin A")
         says("f prime ( x ) is at most 2", "f'(x) \\le 2")
     }

@@ -34,7 +34,7 @@ private val ENGLISH = MathWords(
         "∪" to "union", "∩" to "intersection", "∖" to "without", "∧" to "and", "∨" to "or", "¬" to "not", "∀" to "for all",
         "∃" to "there exists", "∅" to "the empty set", "∞" to "infinity", "∂" to "partial", "∇" to "nabla", "°" to "degrees", "%" to "percent",
         "′" to "prime", "!" to "factorial", "∣" to "given", "|" to "bar", "∥" to "parallel to", "⊥" to "perpendicular to",
-        "→" to "to", "⟶" to "to", "↦" to "maps to", "⇒" to "implies", "⟹" to "implies", "⇔" to "if and only if", "⟺" to "if and only if",
+        "\u2192" to "to", "⟶" to "to", "↦" to "maps to", "⇒" to "implies", "⟹" to "implies", "⇔" to "if and only if", "⟺" to "if and only if",
         "∴" to "therefore", "∵" to "because", "…" to "and so on", "⋯" to "and so on", "∑" to "the sum", "∏" to "the product",
         "∫" to "the integral", "∬" to "the double integral", "∭" to "the triple integral", "∮" to "the contour integral",
         "lim" to "the limit", "ln" to "natural log", "sin" to "sine", "cos" to "cosine", "tan" to "tangent"
@@ -51,7 +51,7 @@ private val CHINESE = MathWords(
         "≈" to "约等于", "≡" to "恒等于", "∼" to "相似于", "∝" to "正比于", "∈" to "属于", "⊂" to "真包含于", "⊆" to "包含于",
         "∪" to "并", "∩" to "交", "∖" to "减去集合", "∧" to "且", "∨" to "或", "¬" to "非", "∀" to "对任意", "∃" to "存在", "∅" to "空集",
         "∞" to "无穷", "∂" to "偏", "∇" to "梯度", "°" to "度", "%" to "百分号", "′" to "撇", "!" to "的阶乘", "∣" to "竖线", "|" to "竖线",
-        "∥" to "平行于", "⊥" to "垂直于", "→" to "趋向", "⟶" to "趋向", "↦" to "映射到", "⇒" to "推出", "⟹" to "推出",
+        "∥" to "平行于", "⊥" to "垂直于", "\u2192" to "趋向", "⟶" to "趋向", "↦" to "映射到", "⇒" to "推出", "⟹" to "推出",
         "⇔" to "当且仅当", "⟺" to "当且仅当", "∴" to "所以", "∵" to "因为", "…" to "等等", "⋯" to "等等", "∑" to "求和", "∏" to "求积",
         "∫" to "积分", "∬" to "二重积分", "∭" to "三重积分", "∮" to "曲线积分", "lim" to "极限", "ln" to "自然对数",
         "sin" to "正弦", "cos" to "余弦", "tan" to "正切"
@@ -166,7 +166,7 @@ private class MathSpeech(private val copy: MathWords) {
                 node.over?.let(::say)
             }
             is MathNode.LongArrow -> {
-                words += sign("→")
+                words += sign("\u2192")
                 node.over?.let(::say)
                 node.under?.let(::say)
             }
