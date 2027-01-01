@@ -1,6 +1,7 @@
 package com.hydrogen.ai.network.catalog
 
 import com.hydrogen.ai.model.download.ModelFileRef
+import com.hydrogen.ai.model.offline.HubModelLink
 import kotlinx.serialization.json.*
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -14,7 +15,7 @@ internal data class CatalogFile(val ref: ModelFileRef, val quant: String?, val p
     val usualPick get() = quant == "Q4_K_M" && !projector
 }
 internal data class CatalogChoices(val repo: String, val licence: String?, val licenceUrl: URI,
-    val parameters: Long?, val files: List<CatalogFile>)
+    val parameters: Long?, val files: List<CatalogFile>, val revision: String)
 
 internal class HuggingFaceCatalog(
     private val fetch: (URI) -> String = ::readPublicCatalog,
@@ -41,7 +42,7 @@ internal class HuggingFaceCatalog(
         return Json.parseToJsonElement(page(uri)).jsonArray.mapNotNull {
             val o = it as? JsonObject ?: return@mapNotNull null
             val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            if (!publicModel(o) || !validRepo(id)) return@mapNotNull null
+            if (!publicModel(o) || !HubModelLink.validModelRepo(id)) return@mapNotNull null
             PublicRepo(id, o["downloads"]?.jsonPrimitive?.longOrNull?.coerceAtLeast(0) ?: 0)
         }.distinctBy { it.id }.sortedByDescending { it.downloads }
     }
@@ -52,12 +53,20 @@ internal class HuggingFaceCatalog(
         return URI("https://huggingface.co/models?library=gguf&sort=downloads&num_parameters=max:$maxParameters&search=" + encode(query))
     }
 
-    fun files(repo: String, maxBytes: Long): CatalogChoices? {
-        require(validRepo(repo) && maxBytes >= 0)
-        val o = Json.parseToJsonElement(page(URI("https://huggingface.co/api/models/$repo?blobs=true"))).jsonObject
+    fun files(repo: String, maxBytes: Long, ref: String? = null, onGated: () -> Unit = {}): CatalogChoices? {
+        require(HubModelLink.validModelRepo(repo) && maxBytes >= 0)
+        require(ref == null || (ref.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,95}")) && ".." !in ref))
+        val suffix = if (ref == null) "" else "/revision/$ref"
+        val o = Json.parseToJsonElement(page(URI("https://huggingface.co/api/models/$repo$suffix?blobs=true"))).jsonObject
+        if (o["id"] == JsonPrimitive(repo) && o["private"] == JsonPrimitive(false) &&
+            (o["gated"] == JsonPrimitive(true) || o["gated"] == JsonPrimitive("auto") || o["gated"] == JsonPrimitive("manual"))) {
+            onGated()
+            return null
+        }
         if (!publicModel(o) || o["id"]?.jsonPrimitive?.content != repo) return null
         val revision = o["sha"]?.jsonPrimitive?.content ?: return null
         if (!revision.matches(Regex("[a-f0-9]{40}"))) return null
+        if (ref != null && ref.matches(Regex("[a-fA-F0-9]{40}")) && !revision.equals(ref, true)) return null
         val card = o["cardData"] as? JsonObject
         val licence = (card?.get("license") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it.length <= 128 }
         val parameters = (o["gguf"] as? JsonObject)?.get("total")?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }
@@ -73,8 +82,9 @@ internal class HuggingFaceCatalog(
             val name = path.substringAfterLast('/').uppercase(Locale.ROOT)
             val quant = knownQuant.find(name)?.groupValues?.get(1)
             CatalogFile(ref, quant, name.startsWith("MMPROJ") || name.startsWith("MMPROJECTOR"))
-        }.distinctBy { it.ref.path }.sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
-        return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices)
+        }.groupBy { it.ref.path }.values.mapNotNull { it.singleOrNull() }
+            .sortedWith(compareBy<CatalogFile> { it.projector }.thenByDescending { it.usualPick }.thenBy { it.ref.size })
+        return CatalogChoices(repo, licence, URI("https://huggingface.co/$repo/tree/$revision"), parameters, choices, revision)
     }
 
     companion object {
@@ -85,9 +95,6 @@ internal class HuggingFaceCatalog(
             "Q1_0|IQ1_[SM]|Q2_0|Q2_K|Q2_K_S|IQ2_(?:XXS|XS|S|M)|TQ[12]_0|" +
             "Q3_K_[SML]|IQ3_(?:XXS|XS|S|M)|Q4_[01]|Q4_K_[SM]|IQ4_(?:NL|XS)|" +
             "Q5_[01]|Q5_K_[SM]|Q6_K|Q8_0|FP?16|BF16|FP?32)\\.GGUF$")
-        private fun validRepo(id: String) = id.length <= 257 && id.split('/').let {
-            it.size == 2 && it.all { s -> s.matches(Regex("[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}")) && ".." !in s }
-        }
         private fun encode(query: String) = URLEncoder.encode(query.trim().take(120), "UTF-8")
         private fun publicModel(o: JsonObject) = o["gated"] == JsonPrimitive(false) && o["private"] == JsonPrimitive(false) &&
             (o["tags"] as? JsonArray)?.contains(JsonPrimitive("gguf")) == true

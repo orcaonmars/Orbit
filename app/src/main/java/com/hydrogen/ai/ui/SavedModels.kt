@@ -137,6 +137,7 @@ internal fun SavedModelSwitcher(
                 viewModel.usePcModel(target)
                 onDismiss()
             }
+            if (query.isBlank()) PhoneBrowserEntry(enabled = !phoneBusy)
             InstalledPhoneChoices(phone, query, state.relayConfig.modelId, allowRemoval = !phoneBusy,
                 onRemoved = { revision++ }) { id ->
                 val cfg = state.relayConfig

@@ -38,7 +38,7 @@ internal class LocalFileImport(private val filesDir: File, private val clearLoad
             } }
             if (count == 0L || expectedSize != null && expectedSize != count) throw IOException("Incomplete file")
             val (header, parameters) = GgufHeader.inspectForImport(part)
-            if (header.weightFileCount != 1 || header.architecture !in ARCHITECTURES)
+            if (!supported(header))
                 throw IOException("Unsupported architecture or split file")
             val record = InstalledModel("", name, hash.digest().joinToString("") { "%02x".format(it) }, count,
                 "unknown", header.quant ?: "unknown", parameters, experts = header.experts)
@@ -52,6 +52,8 @@ internal class LocalFileImport(private val filesDir: File, private val clearLoad
         } finally { Files.deleteIfExists(part.toPath()) }
     }
     companion object {
+        internal fun supported(header: GgufHeader) = header.weightFileCount == 1 && header.architecture in ARCHITECTURES
+
         // CPU text model families accepted for this import path. Never identify an architecture from the extension.
         private val ARCHITECTURES = setOf("llama", "qwen2", "qwen3", "qwen3moe", "qwen35", "qwen35moe", "gemma", "gemma2", "gemma3")
         private const val RESERVE = 1_000_000_000L

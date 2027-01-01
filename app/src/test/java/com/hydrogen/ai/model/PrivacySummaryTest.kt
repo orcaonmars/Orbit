@@ -174,6 +174,15 @@ class PrivacySummaryTest {
     }
 
     @Test
+    fun modelBrowsingHasItsOwnDestinationSeparateFromChat() {
+        val disclosure = "When you browse Hugging Face models in Orbit, the app contacts only huggingface.co."
+        for (profile in listOf(facts(url = "https://example.org"), facts(route = ProviderRoute.LOCAL_OFFLINE, url = ""))) {
+            assertEquals(1, lines(profile, "No tracking").count { it == disclosure })
+            assertFalse(lines(profile, "Where your messages go").any { it.contains("huggingface.co") })
+        }
+    }
+
+    @Test
     fun microphoneSectionSaysAudioIsNeverSaved() {
         val mic = lines(facts(), "Microphone")
         assertTrue(mic.any { it.contains("only while the recording bar or voice chat is on screen") })

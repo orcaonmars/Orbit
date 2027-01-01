@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
     /** Pending share from another app; consumed once by ChatScreen. */
     private var pendingShare by mutableStateOf<SharedContent?>(null)
+    private var pendingModelLink by mutableStateOf<String?>(null)
     /** The address of a screenshot shared to "Fix on my PC". */
     private var pendingFix by mutableStateOf<String?>(null)
 
@@ -97,11 +98,13 @@ class MainActivity : ComponentActivity() {
         }
         // Only on a fresh launch, so a rotation never re-applies the same share.
         if (savedInstanceState == null) {
-            pendingShare = readShare(intent)
+            pendingModelLink = com.hydrogen.ai.ui.sharedModelLink(intent)
+            if (pendingModelLink == null) pendingShare = readShare(intent)
             pendingFix = DeskFix.shared(intent, packageName)
             pendingQuickAction = QuickActionIntents.take(intent)
         } else {
             pendingFix = savedInstanceState.getString(FIX_PICTURE)
+            pendingModelLink = savedInstanceState.getString(MODEL_LINK)
             pendingQuickAction = QuickAction.entries.firstOrNull { it.name == savedInstanceState.getString(QUICK_ACTION) }
         }
 
@@ -216,6 +219,11 @@ class MainActivity : ComponentActivity() {
                     fixPicture = pendingFix,
                     onFixPictureTaken = { pendingFix = null }
                 )
+                pendingModelLink?.let { link ->
+                    androidx.compose.runtime.key(link) {
+                        com.hydrogen.ai.ui.PhoneModelBrowser(link) { pendingModelLink = null }
+                    }
+                }
                 }
             }
         }
@@ -234,14 +242,20 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
         pendingFix?.let { outState.putString(FIX_PICTURE, it) }
+        pendingModelLink?.let { outState.putString(MODEL_LINK, it) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readShare(intent)?.let { pendingShare = it }
-        DeskFix.shared(intent, packageName)?.let { pendingFix = it }
+        val link = com.hydrogen.ai.ui.sharedModelLink(intent)
+        if (link != null) pendingModelLink = link
+        else readShare(intent)?.let { pendingModelLink = null; pendingShare = it }
+        DeskFix.shared(intent, packageName)?.let {
+            pendingModelLink = null
+            pendingFix = it
+        }
         QuickActionIntents.take(intent)?.let { pendingQuickAction = it }
         DesktopAlertNotifications(applicationContext).knownToken(intent)?.let { pendingDesktopAlert = it }
     }
@@ -249,6 +263,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
         const val FIX_PICTURE = "pendingFixPicture"
+        const val MODEL_LINK = "modelLinkReview"
         const val QUICK_ACTION = "pendingLauncherAction"
 
         // The same scrims enableEdgeToEdge() uses by default (only visible with 3-button navigation).
