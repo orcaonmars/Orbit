@@ -1,0 +1,33 @@
+appId: io.github.orcaonmars.orbit.debug
+name: 200 photos are attached and reviewed before anything is sent
+---
+- runScript:
+    file: steps/total.js
+- runFlow: steps/connect.yaml
+- tapOn: "Add photos and files"
+- tapOn: "Photos"
+# The photo picker has no "select all". Its menu opens the file browser, which does.
+- tapOn: "More options"
+- tapOn: "Browse…"
+- tapOn: "Show roots"
+- tapOn:
+    id: "android:id/title"
+    text: "Images"
+- tapOn: "OrbitTest"
+- tapOn: "More options"
+- tapOn: "Select all"
+- tapOn: "Select"
+- extendedWaitUntil:
+    visible: "200 photos in 7 rounds.*"
+    timeout: 120000
+- tapOn: "196 more photos"
+- assertVisible: "Photo 5 of 200"
+- tapOn: "Remove from draft"
+- assertVisible: "199 photos in 7 rounds.*"
+- tapOn: "Clear all"
+- assertNotVisible: ".*photos in 7 rounds.*"
+- runScript:
+    file: steps/count.js
+    env:
+      TEXT: ""
+      TIMES: ${output.total}

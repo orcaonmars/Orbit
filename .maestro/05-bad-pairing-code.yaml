@@ -1,0 +1,16 @@
+appId: io.github.orcaonmars.orbit.debug
+name: A wrong pairing code is refused in plain words
+---
+- runFlow: steps/connect.yaml
+- tapOn: "Pair Orbit Desktop"
+- scrollUntilVisible:
+    element: "Pairing code"
+- tapOn: "Pairing code"
+- inputText: "not-a-code"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Review code"
+- tapOn: "Review code"
+- assertVisible: "That code could not be read.*"
+- tapOn: "Close desktop"
+- assertVisible: "Send message"
