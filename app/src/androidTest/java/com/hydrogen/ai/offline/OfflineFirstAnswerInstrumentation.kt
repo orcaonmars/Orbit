@@ -110,7 +110,7 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 check(answer.content == "a") { "The finite model must finish after its first token" }
                 check(answer.error == null && answer.spend.single().service == "Offline" &&
                     answer.spend.single().estimatedNanoUsd == 0L)
-                // Check the finite fixture's real greedy transitions after (never before) the cold UI answer.
+                // Check the finite fixture's real transitions after (never before) the cold UI answer.
                 runBlocking {
                     withTimeout(15_000) {
                         PhoneEngineConnection(ctx.applicationContext).use { engine ->

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
+import com.hydrogen.ai.data.CredentialBinding
 import com.hydrogen.ai.data.SavedConnectionStore
 import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.RelayConfig
@@ -75,6 +76,11 @@ internal class SavedModels(
         }
     }
 
+    /** [onServerUnused] runs once the list is saved and no model left in it could use the key saved for this server. */
+    fun remove(target: SavedConnection, onServerUnused: () -> Unit) {
+        update({ SavedConnections.remove(it, target) }) { if (list.none { sharesKey(it, target) }) onServerUnused() }
+    }
+
     fun deleteFile() = store.deleteAll()
 
     fun clear() { list = emptyList() }
@@ -93,6 +99,19 @@ internal fun rememberSavedModels(state: ChatUiState): SavedModels {
     }
     return saved
 }
+
+/** Whether both models are reached with the same saved key. */
+internal fun sharesKey(a: SavedConnection, b: SavedConnection): Boolean {
+    if (SavedConnections.sameServer(a, b)) return true
+    return keyBinding(a)?.let { it == keyBinding(b) } == true
+}
+
+private fun keyBinding(of: SavedConnection): String? =
+    CredentialBinding.forConfig(RelayConfig(route = of.route, baseUrl = of.baseUrl, modelId = of.modelId))
+
+/** Whether [target] is the last model in [list] that could use the key saved for its server. */
+internal fun takesKeyAlong(target: SavedConnection, list: List<SavedConnection>): Boolean =
+    keyBinding(target) != null && list.none { !it.sameTarget(target) && sharesKey(it, target) }
 
 /** Points the chat at a saved model; the key bound to that exact service is loaded by the view model. */
 internal fun ChatViewModel.useSavedModel(target: SavedConnection) {
@@ -154,7 +173,7 @@ internal fun SavedModelSwitcher(
         onRemove = { target, replacement ->
             // Switch away first, so the list never loses the model that is in use.
             if (replacement != null) onSwitch(replacement)
-            saved.update({ SavedConnections.remove(it, target) })
+            saved.remove(target) { viewModel.deleteProviderCredential(target.route, target.baseUrl) }
         },
         onRemoveProvider = { models, replacement ->
             val server = models.firstOrNull() ?: return@ConnectionSwitcherSheet

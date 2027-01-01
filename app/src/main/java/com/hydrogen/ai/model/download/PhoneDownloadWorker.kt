@@ -55,7 +55,12 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             cancelNotice(applicationContext, id)
         }
         val wifi = inputData.getBoolean("wifi", preferWifi(install?.bytes ?: ref.size))
+        var saved: () -> Long = { 0L }
+        var before = 0L
         return try {
+            val staging = install?.staging(applicationContext.filesDir) ?: directory
+            saved = { savedBytes(staging, listOfNotNull(ref, install?.vision)) }
+            before = saved()
             val connectivity = applicationContext.getSystemService(ConnectivityManager::class.java)
             val network = connectivity?.activeNetwork ?: return retry(ref, PhoneDownloadReason.WAITING_NETWORK)
             if (wifi && connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
@@ -72,7 +77,6 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             catch (_: IllegalStateException) { return failed(PhoneDownloadReason.FOREGROUND) }
             catch (_: SecurityException) { return failed(PhoneDownloadReason.FOREGROUND) }
             // Binding to the checked network prevents a large transfer silently switching to mobile data.
-            val staging = install?.staging(applicationContext.filesDir) ?: directory
             val transfer = VerifiedModelTransfer(staging, connect = { hubServices.connect(network, it) })
             fun active() {
                 if (isStopped || Thread.currentThread().isInterrupted) throw CancellationException()
@@ -85,7 +89,7 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
             Result.success(Data.Builder().putString("sha256", ref.sha256).build())
         } catch (_: NotEnoughDisk) { failed(PhoneDownloadReason.STORAGE) }
         catch (_: InvalidTransfer) { failed(PhoneDownloadReason.VERIFICATION) }
-        catch (_: IOException) { if (runAttemptCount < 4) retry(ref, PhoneDownloadReason.RETRY_CONNECTION)
+        catch (_: IOException) { if (runAttemptCount < 4 || saved() > before) retry(ref, PhoneDownloadReason.RETRY_CONNECTION)
             else failed(PhoneDownloadReason.CONNECTION) }
         catch (_: SecurityException) { failed(PhoneDownloadReason.ACCESS) }
         catch (_: IllegalArgumentException) { failed(PhoneDownloadReason.ACCESS) }
@@ -157,6 +161,10 @@ class PhoneDownloadWorker(context: Context, parameters: WorkerParameters) : Work
 
     companion object {
         private val noticeLock = Any()
+
+        /** What is on the phone of these files so far. A finished one counts in full, so going on to the next is progress. */
+        internal fun savedBytes(folder: File, files: List<ModelFileRef>) =
+            files.sumOf { maxOf(File(folder, "${it.sha256}.part").length(), File(folder, "${it.sha256}.gguf").length()) }
         private const val CHANNEL = "orbit_private_model_downloads"
         internal const val WIFI_TAG = "orbit-model-wifi"
         private const val DIGEST_TAG = "orbit-model-digest:"

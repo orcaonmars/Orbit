@@ -20,7 +20,7 @@ internal data class ModelDownload(val model: ModelFileRef, val licence: String?,
         if (vision != null) {
             require(model.repo == vision.repo && model.revision == vision.revision)
             require(model.sha256 != vision.sha256 && model.path != vision.path)
-            require(model.size <= Long.MAX_VALUE - DISK_MARGIN - vision.size)
+            require(model.size <= Long.MAX_VALUE / 2 - vision.size)
         }
     }
     val bytes get() = model.size + (vision?.size ?: 0)

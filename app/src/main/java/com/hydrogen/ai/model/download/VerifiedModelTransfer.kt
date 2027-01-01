@@ -18,7 +18,7 @@ internal data class ModelFileRef(val repo: String, val revision: String, val pat
         require(HubModelLink.validModelRepo(repo))
         require(path.length <= 512 && path.split('/').all(::segment) && path.endsWith(".gguf", true))
         require(revision.matches(Regex("[a-f0-9]{40}")) && sha256.matches(Regex("[a-f0-9]{64}")))
-        require(size in 1..(Long.MAX_VALUE - DISK_MARGIN))
+        require(size in 1..Long.MAX_VALUE / 2)
     }
     // Encode a decoded catalog path once. A space in a shared file name must stay a path character.
     val url: URL get() = URI("https", "huggingface.co", "/$repo/resolve/$revision/$path", null).toURL()
@@ -29,7 +29,8 @@ internal data class ModelFileRef(val repo: String, val revision: String, val pat
     }
 }
 
-internal const val DISK_MARGIN = 1_000_000_000L
+/** What a download leaves free for the rest of the phone. */
+internal fun diskMargin(size: Long): Long = maxOf(300_000_000L, size / 10)
 internal class InvalidTransfer(message: String) : IOException(message)
 internal class NotEnoughDisk : IOException("Insufficient disk space")
 
@@ -37,6 +38,8 @@ internal class NotEnoughDisk : IOException("Insufficient disk space")
 internal class VerifiedModelTransfer(
     private val directory: File,
     private val space: (File) -> Long = File::getUsableSpace,
+    /** Before going on with a download that dropped. */
+    private val pause: () -> Unit = { Thread.sleep(1_000) },
     private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
     fun download(ref: ModelFileRef, active: () -> Unit = {}): File = download(ref, null, active)
@@ -54,11 +57,13 @@ internal class VerifiedModelTransfer(
         if (part.length() > ref.size) Files.delete(part.toPath())
         // The check at review time can be stale by the time Android starts the work.
         val reserve = addOn?.let { remaining(it) } ?: 0L
+        val margin = diskMargin(ref.size + (addOn?.size ?: 0L))
         fun checkSpace(written: Long) {
             // Usable space already excludes the bytes held in the partial files.
-            if (space(directory) - reserve < (ref.size - written) + DISK_MARGIN) throw NotEnoughDisk()
+            if (space(directory) - reserve < (ref.size - written) + margin) throw NotEnoughDisk()
         }
-        if (part.length() < ref.size) {
+        // A weak connection can drop many times in one large file. Go on for as long as each try gets further.
+        while (part.length() < ref.size) {
             val offset = part.length()
             checkSpace(offset)
             active()
@@ -98,6 +103,12 @@ internal class VerifiedModelTransfer(
             } catch (bad: InvalidTransfer) {
                 Files.deleteIfExists(part.toPath())
                 throw bad
+            } catch (full: NotEnoughDisk) {
+                throw full
+            } catch (dropped: IOException) {
+                if (part.length() <= offset) throw dropped
+                active()
+                pause()
             } finally { response.disconnect() }
         }
         if (digest(part, active) != ref.sha256) {

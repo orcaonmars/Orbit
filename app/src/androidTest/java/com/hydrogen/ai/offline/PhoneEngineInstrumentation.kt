@@ -118,6 +118,18 @@ class PhoneEngineInstrumentation : Instrumentation() {
                 val measured = StringBuilder()
                 val elapsed = session.generateWithTiming("hello", 6) { measured.append(it) }
                 check(measured.toString().trim() == "aaaaaa" && elapsed != null && elapsed > 0L)
+                // The next question repeats the last one and its answer, so only what is new is read.
+                val next = "hello" + "a".repeat(6) + "b"
+                session.generate(next, 6) { }
+                EngineBoundaryProbe(ctx).use { probe ->
+                    probe.verifyIsolation()
+                    check(probe.samplers == "penalties,top-k,top-p,temp-ext,dist" || probe.samplers == "penalties,top-k,top-p,temp,dist") { probe.samplers }
+                    check(probe.reused >= session.count(next) - 2) { "Only ${probe.reused} of ${session.count(next)} tokens were reused" }
+                }
+                // A different question shares no more than its start, and answers the same as on a fresh engine.
+                val other = StringBuilder()
+                session.generate("b", 6) { other.append(it) }
+                check(other.toString().trim() == "aaaaaa") { other }
                 var cancelled = false
                 var sawChunk = false
                 try {

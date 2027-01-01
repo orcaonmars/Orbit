@@ -34,6 +34,13 @@ internal class EngineBoundaryProbe(private val context: Context) : AutoCloseable
     }
     private val remote by lazy { messenger() }
 
+    /** What picks each word of a reply. */
+    var samplers = ""
+        private set
+    /** How many tokens of the last prompt the engine had already read. */
+    var reused = 0
+        private set
+
     fun verifyIsolation(): Int {
         val root = File(context.applicationInfo.dataDir)
         val files = listOf(File(root, "shared_prefs/orbit-engine-boundary.fixture"), File(root, "files/hydrogen_chats/.engine-boundary.fixture"))
@@ -52,6 +59,8 @@ internal class EngineBoundaryProbe(private val context: Context) : AutoCloseable
                 check(result.what == EngineWire.OK && result.arg1 == 1)
                 check(result.sendingUid >= 0 && result.sendingUid != Process.myUid() && result.data.getInt("uid", -1) == result.sendingUid)
                 check(result.data.getBoolean("privatePreferences", true) == false && result.data.getBoolean("privateChat", true) == false)
+                samplers = result.data.getString("samplers").orEmpty()
+                reused = result.data.getInt("reused", -1)
                 check(files.all { it.readText() == "synthetic-marker" })
                 return result.data.getInt("pid", -1).also { check(it > 0 && it != Process.myPid()) }
             } finally { result.recycle() }

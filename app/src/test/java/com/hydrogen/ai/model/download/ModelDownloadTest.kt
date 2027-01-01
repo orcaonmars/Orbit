@@ -139,7 +139,7 @@ class ModelDownloadTest {
     @Test fun theWorkerReservesBothFilesButCountsBytesAlreadyOnDisk() {
         selected.approve(root, id)
         val dir = selected.staging(root)
-        val space = DISK_MARGIN + selected.bytes - 1
+        val space = diskMargin(selected.bytes) + selected.bytes - 1
         val transfer = VerifiedModelTransfer(dir, space = { space }) {
             URL("http://127.0.0.1:${server.address.port}${it.path}").openConnection() as HttpURLConnection
         }
@@ -151,6 +151,19 @@ class ModelDownloadTest {
         selected.install(root, id, transfer, {}, {})
         assertEquals(listOf(primary.url.path, addOn.url.path), requests)
         assertEquals(primary.sha256, store.available().single().sha256)
+    }
+
+    @Test fun aFinishedFirstFileCountsAsProgressForTheWorker() {
+        val both = listOf(primary, addOn)
+        fun saved() = PhoneDownloadWorker.savedBytes(root, both)
+        assertEquals(0L, saved())
+        File(root, "${primary.sha256}.part").writeBytes(model.copyOf(100))
+        assertEquals(100L, saved())
+        File(root, "${primary.sha256}.part").delete()
+        File(root, "${primary.sha256}.gguf").writeBytes(model)
+        assertEquals(primary.size, saved())
+        File(root, "${addOn.sha256}.part").writeBytes(projector.copyOf(7))
+        assertEquals(primary.size + 7, saved())
     }
 
     @Test fun aBadAddOnNeverPublishesTheMainFile() {

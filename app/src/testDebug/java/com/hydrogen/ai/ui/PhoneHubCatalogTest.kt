@@ -159,9 +159,9 @@ class PhoneHubCatalogTest {
     }
 
     @Test fun theDiskMarginAppliesToTheSelectedFilesTogetherBeforePreview() {
-        val insufficient = catalog(free = 1_000_003_999).files(repo) as BrowserFiles.Available
+        val insufficient = catalog(free = 300_003_999).files(repo) as BrowserFiles.Available
         assertFalse(insufficient.variants.single().selectable)
-        val single = catalog(free = 1_000_004_000).files(repo) as BrowserFiles.Available
+        val single = catalog(free = 300_004_000).files(repo) as BrowserFiles.Available
         val model = single.variants.single()
         assertTrue(model.selectable)
         assertEquals(FitVerdict.WONT_FIT, requireNotNull(single.checkFit)(model, single.projectors.single()))

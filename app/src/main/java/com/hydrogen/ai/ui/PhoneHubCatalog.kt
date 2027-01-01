@@ -4,8 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.StatFs
 import com.hydrogen.ai.R
-import com.hydrogen.ai.model.download.DISK_MARGIN
 import com.hydrogen.ai.model.download.ModelDownload
+import com.hydrogen.ai.model.download.diskMargin
 import com.hydrogen.ai.model.offline.FitCheck
 import com.hydrogen.ai.model.offline.FitVerdict
 import com.hydrogen.ai.model.offline.GgufHeader
@@ -69,7 +69,7 @@ internal class PhoneHubCatalog(
         if (!HubModelLink.validModelRepo(link.repo)) return BrowserFiles.Unavailable
         val store = ModelStore(context.filesDir)
         val installed = store.availableFiles().associateBy { it.first.sha256 }
-        val space = (freeBytes() - DISK_MARGIN).coerceAtLeast(0)
+        val free = freeBytes()
         var gated = false
         val choices = services.catalog.files(link.repo, Long.MAX_VALUE, link.revision) { gated = true }
             ?: return if (gated) BrowserFiles.Gated else BrowserFiles.Unavailable
@@ -85,7 +85,7 @@ internal class PhoneHubCatalog(
         fun row(file: CatalogFile): BrowserFile {
             val ref = file.ref
             val local = installed[ref.sha256]?.takeIf { it.first.size == ref.size }
-            val fitsLimit = (choices.parameters ?: 0L) <= limit && ref.size <= minOf(space, now.maxBytes)
+            val fitsLimit = (choices.parameters ?: 0L) <= limit && leavesRoom(ref.size, free) && ref.size <= now.maxBytes
             val verdict = when {
                 !fitsLimit -> FitVerdict.WONT_FIT
                 local != null -> installedPhoneFit(local.first, local.second, now.total, now.available, now.low)
@@ -98,7 +98,7 @@ internal class PhoneHubCatalog(
             }
             val status = when {
                 local != null -> R.string.hub_browser_installed
-                ref.size > space -> R.string.hub_browser_storage
+                !leavesRoom(ref.size, free) -> R.string.hub_browser_storage
                 file.projector -> R.string.hub_browser_optional
                 else -> fitCopy(verdict)
             }
@@ -125,8 +125,11 @@ internal class PhoneHubCatalog(
             }) { file, extra -> download(selection(file, extra)) }
     }
 
+    /** The same rule as the download itself. */
+    private fun leavesRoom(size: Long, free: Long) = size + diskMargin(size) <= free
+
     private fun checkFit(plan: ModelDownload, store: ModelStore): FitVerdict? {
-        if (plan.bytes > minOf(freeBytes() - DISK_MARGIN, memory().maxBytes)) return FitVerdict.WONT_FIT
+        if (!leavesRoom(plan.bytes, freeBytes()) || plan.bytes > memory().maxBytes) return FitVerdict.WONT_FIT
         val ref = plan.model
         return try {
             val header = store.resolve(ref.sha256)?.takeIf { it.length() == ref.size }?.let(GgufHeader::read)

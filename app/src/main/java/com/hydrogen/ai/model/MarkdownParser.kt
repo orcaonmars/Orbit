@@ -58,13 +58,24 @@ object MarkdownParser {
     const val MAX_TABLE_COLUMNS = 20
     const val MAX_TABLE_ROWS = 500
 
-    fun parse(markdown: String): List<MdBlock> {
+    fun parse(markdown: String): List<MdBlock> = parseLines(readable(markdown)) { _, _ -> }
+
+    /** The part of [markdown] that is shown. */
+    internal fun readable(markdown: String): String {
         var limit = minOf(markdown.length, MAX_INPUT_CHARS)
         if (
             limit > 0 && limit < markdown.length &&
             markdown[limit - 1] in '\uD800'..'\uDBFF' && markdown[limit] in '\uDC00'..'\uDFFF'
         ) limit--
-        val lines = markdown.take(limit).replace("\r\n", "\n").split('\n')
+        return markdown.take(limit)
+    }
+
+    /**
+     * [onSettled] gets a line number and how many blocks come before it, whenever no later text can change those
+     * blocks and the lines from there on read the same on their own.
+     */
+    internal fun parseLines(markdown: String, onSettled: (line: Int, blocks: Int) -> Unit): List<MdBlock> {
+        val lines = markdown.replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<MdBlock>()
         val paragraph = mutableListOf<String>()
         fun flushParagraph() {
@@ -145,6 +156,7 @@ object MarkdownParser {
                     i++
                 }
                 blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed, fence.groupValues[3].trim())
+                if (closed && i < lines.size) onSettled(i, blocks.size)
                 continue
             }
 
@@ -171,6 +183,8 @@ object MarkdownParser {
                 trimmed.isEmpty() -> {
                     flushParagraph()
                     blankSinceItem = true
+                    // Indented lines after a blank one can still belong to the list item above.
+                    if (itemMarker == null && i + 1 < lines.size) onSettled(i + 1, blocks.size)
                 }
                 heading != null -> {
                     flushParagraph()
@@ -183,6 +197,7 @@ object MarkdownParser {
                 listItem != null -> {
                     flushParagraph()
                     flushItem()
+                    if (i + 1 < lines.size) onSettled(i, blocks.size)
                     val rawMarker = listItem.groupValues[2]
                     itemMarker = if (rawMarker[0].isDigit()) rawMarker.dropLast(1) + "." else "•"
                     itemIndent = (listItem.groupValues[1].replace("\t", "    ").length / 2).coerceAtMost(4)
@@ -548,5 +563,39 @@ object MarkdownParser {
         if (!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) return false
         // A clickable destination needs an actual host, not a bare scheme or misleading user-info prefix.
         return !uri.host.isNullOrBlank() && uri.rawUserInfo == null && (uri.port == -1 || uri.port in 1..65535)
+    }
+}
+
+/**
+ * Reads a reply again and again while it grows. Blocks that no later word can change are kept, so each frame only reads
+ * the last few lines. The result is always what [MarkdownParser.parse] gives for the same text.
+ */
+class GrowingMarkdown {
+    private var settled = ""
+    private val kept = mutableListOf<MdBlock>()
+
+    /** Characters read by the last call. */
+    internal var read = 0
+        private set
+
+    fun parse(markdown: String): List<MdBlock> {
+        val text = MarkdownParser.readable(markdown)
+        if (!text.startsWith(settled)) {
+            settled = ""
+            kept.clear()
+        }
+        val tail = text.substring(settled.length)
+        read = tail.length
+        var line = 0
+        var count = 0
+        val blocks = MarkdownParser.parseLines(tail) { at, before -> line = at; count = before }
+        val all = kept + blocks
+        if (line > 0) {
+            var end = 0
+            repeat(line) { end = tail.indexOf('\n', end) + 1 }
+            settled = text.substring(0, settled.length + end)
+            kept += blocks.subList(0, count)
+        }
+        return all
     }
 }

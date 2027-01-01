@@ -105,6 +105,7 @@ import com.hydrogen.ai.model.CodeHighlighter
 import com.hydrogen.ai.model.CodeToken
 import com.hydrogen.ai.model.CodeTokenKind
 import com.hydrogen.ai.model.MdAlign
+import com.hydrogen.ai.model.GrowingMarkdown
 import com.hydrogen.ai.model.MarkdownParser
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
@@ -136,7 +137,8 @@ fun MarkdownMessage(
     /** The reply is still being written: each new paragraph fades in once. */
     writing: Boolean = false
 ) {
-    val blocks = remember(content) { MarkdownParser.parse(content) }
+    val growing = remember { GrowingMarkdown() }
+    val blocks = remember(content) { if (writing) growing.parse(content) else MarkdownParser.parse(content) }
     // How many blocks have been on screen. Text that turns into a list or grows by a word does not fade again.
     val seen = remember { intArrayOf(blocks.size) }
     val latestWriting by rememberUpdatedState(writing)
@@ -194,7 +196,7 @@ private fun Modifier.paragraphArrival(): Modifier {
     return graphicsLayer { alpha = shown.value }
 }
 
-/** Set by [MarkdownMessage]: a link tap asks first. Without it (previews, tests) links open as before. */
+/** Set by [MarkdownMessage]: a link tap asks first, unless the link's text is its address. Without it (previews, tests) links open as before. */
 internal val LocalLinkTap = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** The host a link really goes to, in lower case, or the whole address when it has none (mailto). */
@@ -206,6 +208,20 @@ internal fun linkHost(url: String): String {
     val host = authority.substringAfterLast('@').let { if (it.startsWith("[")) it.substringBefore("]") + "]" else it.substringBefore(':') }
     val ascii = runCatching { java.net.IDN.toASCII(host, java.net.IDN.ALLOW_UNASSIGNED) }.getOrNull()
     return ascii?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: trimmed
+}
+
+/**
+ * The link's own text already says where it goes, so there is nothing to ask. Only for https, and only when the text is
+ * the whole address or exactly its host. An address with letters from another alphabet can look like a different one.
+ */
+internal fun linkNamesItsTarget(text: String, url: String): Boolean {
+    val shown = text.trim()
+    val target = url.trim()
+    if (!target.startsWith("https://", ignoreCase = true) || target.any { it.code !in 33..126 }) return false
+    val authority = target.substring(8).substringBefore('/').substringBefore('?').substringBefore('#')
+    if (authority.isEmpty() || '@' in authority || '\\' in target) return false
+    return shown.removeSuffix("/") == target.removeSuffix("/") ||
+        shown.equals(authority, ignoreCase = true) || shown.equals(linkHost(target), ignoreCase = true) && ':' !in authority
 }
 
 internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${block::class.simpleName}"
@@ -450,6 +466,33 @@ internal fun punctuationRuns(code: String, tokens: List<CodeToken>): List<IntRan
 
 private const val PUNCTUATION = "()[]{}<>.,;:=+-*/%&|!?^~"
 
+/** How long the colours of code that is still being written may lag behind its words. */
+internal const val OPEN_CODE_COLOURS_MS = 150L
+
+/**
+ * Colours for a code block that is still being written. Reading all of it for every word would hold up the screen, so
+ * the colours already worked out stay on the code they belong to and the newest words wait for the next turn.
+ */
+internal class OpenCodeColours(private val clock: () -> Long, private val colour: (String) -> AnnotatedString) {
+    private var done = AnnotatedString("")
+    private var doneAt: Long? = null
+
+    fun show(code: String): AnnotatedString {
+        if (code.isEmpty() || code.length > MAX_HIGHLIGHT_CHARS) return AnnotatedString(code)
+        val now = clock()
+        val last = doneAt
+        if (last == null || now - last >= OPEN_CODE_COLOURS_MS || now < last) {
+            done = colour(code)
+            doneAt = now
+        }
+        return when {
+            done.text == code -> done
+            code.startsWith(done.text) -> AnnotatedString(code, done.spanStyles)
+            else -> AnnotatedString(code)
+        }
+    }
+}
+
 private fun highlight(code: String, language: String, palette: CodePalette): AnnotatedString {
     val tokens = runCatching { CodeHighlighter.tokenize(code, language) }.getOrDefault(emptyList())
     if (tokens.isEmpty()) return AnnotatedString(code)
@@ -481,9 +524,14 @@ internal fun CodeBlockView(block: MdBlock.CodeBlock, name: String? = null) {
     val orbit = OrbitTheme.colors
     val background = orbit.code
     val palette = remember(orbit) { codePaletteFor(orbit) }
+    val open = remember(block.language, palette) {
+        OpenCodeColours(android.os.SystemClock::uptimeMillis) { highlight(it, block.language, palette) }
+    }
     val highlighted = remember(block.code, block.language, block.closed, palette) {
         if (shouldHighlightCode(block.code, block.closed)) {
             highlight(block.code, block.language, palette)
+        } else if (!block.closed) {
+            open.show(block.code)
         } else {
             AnnotatedString(block.code)
         }
@@ -756,7 +804,7 @@ internal fun spansToAnnotated(
                 // The spec underlines links on hover only. A phone has no hover, so links keep the underline: color
                 // alone would be the only cue that the text is a link.
                 val target = url!!
-                withLink(LinkAnnotation.Url(target, links, onLink?.let { ask -> LinkInteractionListener { ask(target) } })) {
+                withLink(LinkAnnotation.Url(target, links, onLink?.takeUnless { linkNamesItsTarget(span.text, target) }?.let { ask -> LinkInteractionListener { ask(target) } })) {
                     withStyle(style) { add() }
                 }
             } else {

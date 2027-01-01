@@ -14,6 +14,9 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 
+/** Stopping a request never waits behind other blocking work, and never takes more than two threads. */
+private val connectionCleanup = Dispatchers.IO.limitedParallelism(2)
+
 /**
  * Runs a blocking request on [conn] and schedules socket disconnection on Stop. Some HTTP implementations block
  * inside disconnect while a read holds their lock, so cleanup must not run on the thread pressing Stop.
@@ -52,7 +55,7 @@ internal fun armConnectionDisconnect(
 ): DisposableHandle? =
     job?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
         if (cause != null && disconnected.compareAndSet(false, true)) {
-            Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable { runCatching { conn.disconnect() } })
+            connectionCleanup.dispatch(EmptyCoroutineContext, Runnable { runCatching { conn.disconnect() } })
         }
     }
 
@@ -108,6 +111,6 @@ internal class CloseOnCancel(private val job: Job?) {
     private fun closeAllLater() {
         val snapshot = opened.toList()
         if (snapshot.isEmpty()) return
-        Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable { snapshot.forEach { runCatching { it.close() } } })
+        connectionCleanup.dispatch(EmptyCoroutineContext, Runnable { snapshot.forEach { runCatching { it.close() } } })
     }
 }
