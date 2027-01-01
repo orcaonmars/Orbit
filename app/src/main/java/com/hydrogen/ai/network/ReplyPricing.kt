@@ -60,7 +60,7 @@ internal object ReplyPricing {
             ProviderRoute.ANTHROPIC_MESSAGES -> ProviderPreset.ANTHROPIC.takeIf {
                 ProviderPresets.endpointIdentity(endpoint) == HydrogenDefaults.ANTHROPIC_BASE_URL
             }
-            ProviderRoute.LOCAL_OFFLINE -> null
+            ProviderRoute.LOCAL_OFFLINE, ProviderRoute.PC_MODEL -> null
         }
     }
 
@@ -73,7 +73,7 @@ internal object ReplyPricing {
 
     private fun nameOf(config: RelayConfig): String = serviceFor(config)?.title ?: when {
         config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
-        LocalServerPresets.isPrivateServer(config.effectiveBaseUrl) -> "Local server"
+        config.route == ProviderRoute.PC_MODEL || LocalServerPresets.isPrivateServer(config.effectiveBaseUrl) -> "Local server"
         else -> "Custom provider"
     }
 
@@ -84,7 +84,7 @@ internal object ReplyPricing {
     fun capture(
         config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
     ): SpendReceipt {
-        if (config.route == ProviderRoute.LOCAL_OFFLINE) return SpendReceipt(nameOf(config), photoRead, estimatedNanoUsd = 0L)
+        if (config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return SpendReceipt(nameOf(config), photoRead, estimatedNanoUsd = 0L)
         val service = serviceFor(config)
         val name = nameOf(config)
         val u = result.usage ?: return SpendReceipt(name, photoRead)

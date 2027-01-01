@@ -821,7 +821,7 @@
     <string name="ui_checking_your_pc">Checking your PC…</string>
     <string name="ui_choose_a_project_in_phone_on_your_pc_then">Choose a project in Phone on your PC, then refresh this list.</string>
     <string name="ui_choose_again">Choose again</string>
-    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">From ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop. Choose the export or backup file. Text only.</string>
+    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop. Choose the export or backup file. Text only.</string>
     <string name="ui_choose_one_folder_you_ll_see_its_name_again">Choose one folder. You’ll see its name again before starting.</string>
     <string name="ui_choose_qr_image">Choose QR image</string>
     <string name="ui_choose_share_once_in_orbit_desktop_then_check_here">Choose Share once in Orbit Desktop, then check here. The request lasts one minute.</string>
@@ -1295,7 +1295,7 @@
     <string name="ui_not_enough_memory_try_a_smaller_conversation_file">Not enough memory. Try a smaller conversation file.</string>
     <string name="ui_only_the_visible_text_is_added_no_files_or">Only the visible text is added. Existing chats stay as they are. Nothing is sent now.%1$s</string>
     <string name="ui_only_the_visible_text_is_added_no_files_or_details">Files and alternate replies are left out. Continuing a chat can share its earlier messages with your provider.</string>
-    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit can’t import this file. Choose a chat export from ChatGPT, Orbit Desktop or another supported app.</string>
+    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit can’t import this file. Choose a chat export from ChatGPT, Claude, Orbit Desktop or another supported app.</string>
     <string name="ui_reading_the_selected_file">Reading the selected file…</string>
     <string name="ui_saving_chats">Saving chats…</string>
     <string name="ui_there_s_no_share_code_to_paste_in_orbit">There’s no share code to paste. In Orbit Desktop, choose Copy share code in the chat’s menu, then copy it here.</string>
@@ -1734,6 +1734,10 @@
     <string name="import_no_room">Couldn\'t make room for attachments on this phone.</string>
     <string name="import_too_large_or_unreadable">This file is too large to attach, or it can\'t be read.</string>
     <string name="import_screenshot_gone">That screenshot changed or is no longer available. Choose it again.</string>
+    <plurals name="import_older_left">
+        <item quantity="one">%1$d chat is left out: too long, or no room beside newer ones. Import the file again to add what didn’t fit.</item>
+        <item quantity="other">%1$d chats are left out: too long, or no room beside newer ones. Import the file again to add what didn’t fit.</item>
+    </plurals>
     <plurals name="import_files_left">
         <item quantity="one">%1$d file stays in the %2$s backup. Its message shows that it is missing.</item>
         <item quantity="other">%1$d files stay in the %2$s backup. Their messages show what is missing.</item>
@@ -2138,7 +2142,7 @@
     <string name="privacy_card_mic_recognizer">Your phone\'s speech recognizer turns what you say into text, on the phone when it can. Orbit never saves the audio.</string>
     <string name="privacy_card_mic_draft">Dictated words stay in the message box until you send them.</string>
     <string name="privacy_card_pc_none">No PC is paired, so Orbit doesn\'t talk to any computer.</string>
-    <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.</string>
+    <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it over an encrypted link: on its screen, in the model menu and for replies.</string>
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
     <string name="link_confirm_title">Open %1$s?</string>
@@ -2306,6 +2310,24 @@
     <string name="fleet_lead_log_whole_accepted">reviewed all changes together and found no problem</string>
     <string name="fleet_lead_log_whole_rejected">reviewed all changes together and found problems</string>
     <string name="fleet_lead_log_whole_unreviewed">finished without a review of all changes together</string>
+    <string name="fleet_lead_log_steered">guided the work</string>
+    <string name="fleet_lead_log_tried_again">tried the unfinished work again</string>
+    <string name="fleet_lead_log_updated">took in your newer branch</string>
+    <string name="fleet_lead_notes">Your guidance</string>
+    <string name="fleet_lead_guide">Guide the work</string>
+    <string name="fleet_lead_guide_help">Workers read this before their next step. Finished tasks stay as they are.</string>
+    <string name="fleet_lead_guide_all">All unfinished tasks</string>
+    <string name="fleet_lead_guide_gone">That task is finished. Choose again.</string>
+    <string name="fleet_lead_guide_note">What should the workers know?</string>
+    <string name="fleet_lead_guide_send">Send guidance</string>
+    <string name="fleet_lead_retry">Try unfinished work again</string>
+    <string name="fleet_lead_retry_help">Finished tasks stay and aren’t paid for again. New attempts count toward the same cap.</string>
+    <string name="fleet_lead_retry_plan_help">The lead makes a new plan for the same goal. It counts toward the same cap.</string>
+    <string name="fleet_lead_retry_note">What should be different? (optional)</string>
+    <string name="fleet_lead_problem_retry">Your PC can’t try this again from here. Open the Fleet lead tab there.</string>
+    <string name="fleet_lead_clash">Your branch changed these files too, so this result can’t be applied yet.</string>
+    <string name="fleet_lead_clash_help">Your version stays. A worker makes its change again on top of it, within the same cap.</string>
+    <string name="fleet_lead_update">Redo these on my version</string>
     <string name="fleet_lead_shared">%1$s receives your goal, the folder names, the text files in each task’s folder and the changes made there.</string>
     <string name="fleet_lead_shared_local">%1$s on your PC reads your goal, the folder names, the text files in each task’s folder and the changes made there.</string>
     <string name="fleet_lead_edits">Workers edit their own copies without asking. They can’t run commands.</string>

@@ -136,7 +136,8 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
 
 /** What "Show as QR code" shares about the saved service: the address and the models used with it. Never the key. */
 internal fun sharedProviderCode(config: RelayConfig, saved: List<SavedConnection>, name: String): ProviderCode.Companion.Shared? {
-    if (!config.isConfigured || config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT || config.route == ProviderRoute.LOCAL_OFFLINE) return null
+    if (!config.isConfigured || config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT ||
+        config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) return null
     val here = ProviderPresets.endpointIdentity(config.effectiveBaseUrl)
     val models = listOf(config.modelId) + saved.filter {
         it.route == config.route && !it.hidden && ProviderPresets.endpointIdentity(it.baseUrl) == here

@@ -82,6 +82,8 @@ internal object DesktopEntry {
     fun forget(context: Context) {
         DesktopAlertService.stop(context, clearNotices = true)
         DeskVault(context).forget()
+        DeskFix.waiting = null
+        DeskFix.offer(context, false)
     }
 
     /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
@@ -130,6 +132,21 @@ internal object DesktopEntry {
                 controller.resume(resume)
             }
         }
+        // A shared screenshot waits here until a goal page has it. Connecting only reads.
+        val fix = DeskFix.waiting.takeIf { alertToken == null }
+        var tried by remember(controller) { mutableStateOf<DeskGoalPicture?>(null) }
+        LaunchedEffect(active, controller.saved, controller.busy, fix) {
+            if (fix != null && active && controller.saved != null && !controller.busy && tried !== fix) {
+                tried = fix
+                controller.openFix(fix, uiResources.getString(R.string.fleet_fix_goal)) { if (DeskFix.waiting === fix) DeskFix.waiting = null }
+            }
+        }
+        val connected = controller.info
+        val unpaired = !controller.busy && controller.saved == null && !controller.unreadable
+        LaunchedEffect(connected, unpaired) {
+            if (connected != null) DeskFix.offer(context, connected.fleetLeadPicture)
+            else if (unpaired) DeskFix.offer(context, false)
+        }
         DisposableEffect(owner, controller) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
@@ -139,6 +156,7 @@ internal object DesktopEntry {
                     }
                     Lifecycle.Event.ON_STOP -> {
                         active = false
+                        tried = null
                         if (activity?.isChangingConfigurations == true) turned = controller.resumePoint()
                         controller.disconnect()
                     }
@@ -160,7 +178,7 @@ internal object DesktopEntry {
             }
             onDispose { DesktopAlertService.onScreen = { false } }
         }
-        val close = { controller.disconnect(); onClose() }
+        val close = { controller.disconnect(); DeskFix.waiting = null; onClose() }
         val task = controller.task
         // A turn can move the same task between the full screen and the detail pane.
         val reviews = task?.let { rememberDeskTaskReviews(it) }
@@ -221,6 +239,7 @@ internal object DesktopEntry {
                                 onForget = { if (chatSync != null) scope.launch { runCatching { chatSync.clear() } } },
                                 chatSync = chatSync?.let { sync -> { ChatSyncSection(sync, chatTitle) { pairingId(context) } } },
                                 alertHint = when {
+                                    fix != null && unpaired -> uiResources.getString(R.string.fleet_fix_pair)
                                     alertToken == null -> null
                                     alert == null -> "This alert expired. Open the task list to see the latest status."
                                     !controller.busy && controller.saved == null ->

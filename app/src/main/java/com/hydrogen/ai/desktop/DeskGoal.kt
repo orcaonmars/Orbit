@@ -31,7 +31,11 @@ internal data class DeskGoalUse(
 )
 
 /** Without [use] the owner has to start the first goal in this project on the PC. */
-internal data class DeskGoalProject(val folder: DeskFolder, val use: DeskGoalUse?)
+internal data class DeskGoalProject(
+    val folder: DeskFolder, val use: DeskGoalUse?,
+    /** The one model that gets a screenshot. Null when none of these models reads pictures. */
+    val look: DeskGoalModel? = null
+)
 
 /** Work that never joined the result. Without [files] the PC couldn't read the copy. */
 internal data class DeskGoalCopy(val task: Int, val name: String, val files: List<String>?, val count: Int)
@@ -45,7 +49,8 @@ internal data class DeskGoalOffer(
 )
 
 /** Everything one request sends, exactly as it was on screen. */
-internal data class DeskGoalStart(val project: DeskGoalProject, val goal: String, val capUsd: Double, val clear: String?)
+internal data class DeskGoalStart(val project: DeskGoalProject, val goal: String, val capUsd: Double, val clear: String?,
+    val picture: DeskGoalPicture? = null)
 
 // The same spaces the PC joins, so both count the same length.
 private val SPACES = Regex("[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
@@ -55,6 +60,7 @@ internal fun goalLine(text: String) = text.replace(SPACES, " ").trim()
 internal class DeskGoalForm(val pairing: Long) {
     var goal by mutableStateOf("")
     var cap by mutableStateOf("")
+    var picture by mutableStateOf<DeskGoalPicture?>(null)
     var offer by mutableStateOf<DeskGoalOffer?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
@@ -94,8 +100,8 @@ internal class DeskGoalForm(val pairing: Long) {
         val project = project ?: return null
         val cap = capUsd ?: return null
         val line = goalLine(goal)
-        if (line.isEmpty() || over > 0 || (shown.last != null && !clearing)) return null
-        return DeskGoalStart(project, line, cap, shown.last?.clear)
+        if (line.isEmpty() || over > 0 || (shown.last != null && !clearing) || (picture != null && project.look == null)) return null
+        return DeskGoalStart(project, line, cap, shown.last?.clear, picture)
     }
 }
 
@@ -142,7 +148,8 @@ internal fun JsonElement.goalOffer(): DeskGoalOffer {
     val folders = JsonArray(rows.map { JsonObject(it + ("id" to it.getValue("folder")) + ("fleet" to JsonPrimitive(true))) }).folders()
     val projects = folders.zip(rows).filter { (folder, _) -> folder.fleet }.map { (folder, row) ->
         val choice = if ("choice" in row) row.string("choice").checkedId() else null
-        DeskGoalProject(folder, choice?.let { id -> (row["use"] as? JsonObject)?.goalUse(id) })
+        DeskGoalProject(folder, choice?.let { id -> (row["use"] as? JsonObject)?.goalUse(id) },
+            (row["look"] as? JsonObject)?.goalModel())
     }
     val cap = view.getValue("capUsd").jsonObject
     val min = cap.usd("min")

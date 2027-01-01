@@ -611,7 +611,8 @@ internal fun ChatBodyContent(
         errorService?.let { keyPageFor(com.hydrogen.ai.model.ProviderPresets.detect(state.relayConfig)) }
     }
     val errorOwnServer = remember(state.relayConfig.effectiveBaseUrl, errorService) {
-        errorService == null && com.hydrogen.ai.model.LocalServerPresets.isPrivateServer(state.relayConfig.effectiveBaseUrl)
+        errorService == null && (state.relayConfig.route == ProviderRoute.PC_MODEL ||
+            com.hydrogen.ai.model.LocalServerPresets.isPrivateServer(state.relayConfig.effectiveBaseUrl))
     }
     var showCompare by remember { mutableStateOf(false) }
     val canCompare = !state.isSending && CompareModelsPolicy.canCompare(messages)
@@ -1037,7 +1038,7 @@ private fun displayMessage(message: ChatMessage): ChatMessage {
 
 /** The service's name, or only the host of a server that isn't a known service. A saved address can hold more. */
 private fun connectionPlace(route: ProviderRoute, baseUrl: String, resources: Resources): String =
-    ProviderPresets.serviceNameFor(route, baseUrl) ?: com.hydrogen.ai.model.PrivacySummary.hostOf(baseUrl)
+    com.hydrogen.ai.model.PcServer.ofUrl(baseUrl)?.title ?: ProviderPresets.serviceNameFor(route, baseUrl) ?: com.hydrogen.ai.model.PrivacySummary.hostOf(baseUrl)
         ?: resources.getString(R.string.ui_the_service)
 
 /** System font scale above which side-by-side layouts switch to stacked ones. */
