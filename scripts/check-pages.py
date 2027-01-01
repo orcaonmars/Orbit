@@ -63,6 +63,16 @@ class Page(HTMLParser):
             self.primaries += 1
 
 
+for name, other in (("index.html", "index.zh-CN.html"), ("index.zh-CN.html", "index.html")):
+    html = (DOCS / name).read_text(encoding="utf-8")
+    check(f'href="{other}"' in html, f"{name} language link")
+    release = f'href="{GITHUB}/releases/latest"'
+    check(f'class="primary" {release}' in html, f"{name} primary download")
+    download = html.partition('<section id="download"')[2].partition("</section>")[0]
+    check(release in download and "<strong>Assets</strong>" in download, f"{name} APK in release assets")
+    check('class="note"' not in download, f"{name} download instructions in one place")
+
+
 page = Page()
 page.feed((DOCS / "index.html").read_text(encoding="utf-8"))
 page.close()
