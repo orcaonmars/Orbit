@@ -2093,7 +2093,7 @@
     <string name="privacy_card_mic_recognizer">手机的语音识别会将你的话转成文字，并尽可能在手机上处理。Orbit 不会保存录音。</string>
     <string name="privacy_card_mic_draft">听写的文字会留在消息输入框中，直到你主动发送。</string>
     <string name="privacy_card_pc_none">未配对电脑，因此 Orbit 不会与任何电脑通信。</string>
-    <string name="privacy_card_pc_desktop">已配对 Orbit Desktop。只有在你打开 Orbit Desktop 时，Orbit 才会通过加密会话与它通信。</string>
+    <string name="privacy_card_pc_desktop">已配对 Orbit Desktop。Orbit 只在你打开 Orbit Desktop 或模型菜单，以及使用电脑上的模型回复时与它通信，且全程加密。</string>
     <string name="privacy_card_pc_file">电脑已配对，可用于文件共享。只有在你主动请求时，Orbit 才会通过加密会话与电脑通信。</string>
     <string name="privacy_card_pc_approve">操作必须先在电脑上获准，才会在电脑上执行。</string>
     <string name="link_confirm_title">要打开 %1$s 吗？</string>

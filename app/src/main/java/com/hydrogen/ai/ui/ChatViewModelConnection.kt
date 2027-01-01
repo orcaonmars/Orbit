@@ -77,7 +77,7 @@ fun ChatViewModel.saveRelaySettings(
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> HydrogenDefaults.PRIMARY_MODEL_ID
         ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_DEFAULT_MODEL
         ProviderRoute.ANTHROPIC_MESSAGES -> "claude-opus-5-5"
-        ProviderRoute.LOCAL_OFFLINE -> ""
+        ProviderRoute.LOCAL_OFFLINE, ProviderRoute.PC_MODEL -> ""
     }
     val previous = _uiState.value.relayConfig
     // Keys are looked up by service/origin; switching retains each provider's own key.
@@ -88,6 +88,7 @@ fun ChatViewModel.saveRelaySettings(
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL
             ProviderRoute.ANTHROPIC_MESSAGES -> baseUrl.trim().trimEnd('/').ifEmpty { HydrogenDefaults.ANTHROPIC_BASE_URL }
             ProviderRoute.LOCAL_OFFLINE -> ""
+            ProviderRoute.PC_MODEL -> com.hydrogen.ai.model.PcServer.ofUrl(baseUrl)?.url.orEmpty()
         },
         modelId = modelId.trim().ifBlank { defaultModel },
         maxContextTokensBudget = maxContextTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
@@ -360,7 +361,7 @@ internal fun isLocalRelay(config: RelayConfig): Boolean =
 
 /** True when a token is set, or the route is a local relay that does not need one. Never true for remote hosts without a token. */
 internal fun credentialReady(config: RelayConfig, hasToken: Boolean): Boolean =
-    hasToken || isLocalRelay(config) || (config.route == ProviderRoute.LOCAL_OFFLINE && config.isConfigured)
+    hasToken || isLocalRelay(config) || ((config.route == ProviderRoute.LOCAL_OFFLINE || config.route == ProviderRoute.PC_MODEL) && config.isConfigured)
 
 internal fun buildBaselineReadiness(
     config: RelayConfig,
@@ -371,6 +372,8 @@ internal fun buildBaselineReadiness(
     val detail = when (config.route) {
         ProviderRoute.LOCAL_OFFLINE ->
             if (configured) "" else "The on-device model isn't installed yet. Pick another way to run your AI."
+        ProviderRoute.PC_MODEL ->
+            if (configured) "Set to ${config.modelId} on your paired PC. Not tested yet." else "Choose a model on your PC to start chatting."
         ProviderRoute.ANTHROPIC_MESSAGES -> when {
             !hasToken -> "Add your Anthropic-compatible API key to start chatting."
             else -> "Set to ${config.modelId} with the Anthropic format. Not tested yet."

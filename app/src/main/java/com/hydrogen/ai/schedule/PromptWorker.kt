@@ -94,7 +94,7 @@ internal fun openSchedule(app: OrbitApp): ScheduledPrompts {
     val images = AndroidContentImagePayloadLoader(app)
     val backend by lazy {
         RoutingChatBackend(HttpGeminiHydrogenRelayBackend(imageLoader = images), HttpGoogleAiStudioBackend(imageLoader = images),
-            HttpAnthropicMessagesBackend(imageLoader = images))
+            HttpAnthropicMessagesBackend(imageLoader = images), pcBackend = com.hydrogen.ai.network.PcModelBackend.create(app))
     }
     val notifications = ScheduleNotifications(app)
     return ScheduledPrompts(File(app.filesDir, ScheduledPrompts.FILE), SavedScheduleConnection(app), { backend }, WorkWakeUp(app), notifications::show)
