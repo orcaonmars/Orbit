@@ -25,9 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,8 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -230,9 +228,7 @@ private fun DeskTaskRow(item: DeskSummary, controller: DeskController) {
 private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, enabled: Boolean, choose: (DeskFolder) -> Unit) {
     val uiResources = LocalResources.current
     var picking by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { picking = true }, enabled = enabled, shape = OrbitButtonShape) {
-        Text(selected?.name ?: uiResources.getString(R.string.ui_select_a_folder))
-    }
+    OrbitButton(selected?.name ?: uiResources.getString(R.string.ui_select_a_folder), { picking = true }, enabled = enabled, style = OrbitButtonStyle.Secondary)
     if (picking) OrbitDialog(
         title = uiResources.getString(R.string.ui_select_a_folder),
         onDismiss = { picking = false },
@@ -282,10 +278,7 @@ private fun DeskPrompt(
     Column(Modifier.padding(top = space.xs), verticalArrangement = Arrangement.spacedBy(space.s)) {
         DeskDraftField(controller.draftSession, field, target, controller.draft,
             !controller.busy, controller::changeDraft)
-        Button(
-            onClick = send, modifier = Modifier.fillMaxWidth(), shape = OrbitButtonShape,
-            enabled = target != null && !controller.busy && controller.draft.isNotBlank()
-        ) { Text(action) }
+        OrbitButton(action, send, Modifier.fillMaxWidth(), enabled = target != null && !controller.busy && controller.draft.isNotBlank())
     }
 }
 
@@ -341,12 +334,11 @@ internal fun DeskTaskPanel(
                 if (task.summary.state == "working" && task.summary.pending == 0) {
                     DesktopFollowButton(controller, DesktopTaskKey(AlertArea.PROJECT, task.summary.id))
                 }
-                if (task.canAct) Button({ opened.plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_review_plan)) }
+                if (task.canAct) OrbitButton(uiResources.getString(R.string.ui_review_plan), { opened.plan = task }, enabled = !busy)
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
-                    OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {
-                        Icon(OrbitIcons.Stop, null, Modifier.padding(end = space.xs))
-                        Text(uiResources.getString(R.string.ui_stop_task))
-                    }
+                    // The same look as Stop on a Fleet task.
+                    OrbitButton(uiResources.getString(R.string.ui_stop_task), controller::stop, enabled = !busy,
+                        style = OrbitButtonStyle.Danger, leadingIcon = OrbitIcons.Stop)
                 }
             }
         }
