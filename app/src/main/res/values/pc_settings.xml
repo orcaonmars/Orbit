@@ -79,6 +79,7 @@
     <string name="pc_setting_allows_relay_auto">Your PC sends a chat to the next model without asking, with your personal settings and memory if they are on. Files, projects and web searches never go along.</string>
     <string name="pc_setting_allows_relay_alone">Your PC switches to these models without asking.</string>
     <string name="pc_setting_allows_relay_daily">Replies after a switch can cost up to %1$s a day. The last one can go over.</string>
+    <string name="pc_setting_allows_relay_carry">More of each chat goes to the next provider without a question.</string>
     <string name="pc_setting_allows_relay_away">Your PC can switch to models outside it without asking.</string>
     <string name="pc_setting_allows_relay_cache">Saving shared text for five minutes can cost extra.</string>
     <plurals name="pc_settings_question">

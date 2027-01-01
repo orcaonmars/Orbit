@@ -78,6 +78,12 @@ internal fun Resources.settingAllows(proposal: DeskSettingsProposal): List<Strin
         val asks = proposal.after(DeskSetting.RelayAuto) == DeskSettingValue.Toggle(false) || proposal.after(DeskSetting.Relay) == DeskSettingValue.Off
         return@mapNotNull getString(R.string.pc_setting_allows_relay_away).takeIf { after == DeskSettingValue.Toggle(false) && !asks }
     }
+    if (setting == DeskSetting.RelayCarry) {
+        // While the PC asks before each switch, the owner sees what goes along.
+        val order = listOf(R.string.pc_setting_carry_light, R.string.pc_setting_carry_balanced, R.string.pc_setting_carry_full)
+        val more = order.indexOf((after as? DeskSettingValue.Choice)?.label) > order.indexOf((before as? DeskSettingValue.Choice)?.label)
+        return@mapNotNull getString(R.string.pc_setting_allows_relay_carry).takeIf { more && alone }
+    }
     if (setting == DeskSetting.DefaultModel) {
         val next = (after as? DeskSettingValue.Models)?.models?.single() ?: return@mapNotNull null
         val old = (before as? DeskSettingValue.Models)?.models?.single()

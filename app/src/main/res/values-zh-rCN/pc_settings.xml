@@ -79,6 +79,7 @@
     <string name="pc_setting_allows_relay_auto">电脑会直接把聊天发送给下一个模型，不再询问。如果已开启个人设置和记忆，也会一并发送。文件、项目和网页搜索绝不会随之发送。</string>
     <string name="pc_setting_allows_relay_alone">电脑会直接切换到这些模型，不再询问。</string>
     <string name="pc_setting_allows_relay_daily">切换后的回复每天最多可花费 %1$s。最后一条回复可能会超出。</string>
+    <string name="pc_setting_allows_relay_carry">每个聊天会有更多内容直接发送给下一个服务商，不再询问。</string>
     <string name="pc_setting_allows_relay_away">电脑可以直接切换到电脑以外的模型，不再询问。</string>
     <string name="pc_setting_allows_relay_cache">将共享文本保存五分钟可能会产生额外费用。</string>
     <plurals name="pc_settings_question">

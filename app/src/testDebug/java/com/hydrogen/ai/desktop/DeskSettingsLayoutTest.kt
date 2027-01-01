@@ -69,6 +69,19 @@ class DeskSettingsLayoutTest {
         compose.onNodeWithText("Approve").assertIsNotEnabled()
     }
 
+    @Test fun saysWhenMoreOfAChatGoesAlongWithoutAQuestion() {
+        show(SETTINGS_CARRY)
+        fits("Becomes: Full: all chat text")
+        fits("More of each chat goes to the next provider without a question.")
+        compose.onNodeWithText("Approve").assertIsNotEnabled()
+    }
+
+    @Test fun sendingLessOfAChatAllowsNothingNew() {
+        show(SETTINGS_CARRY.replace("\"light\",\"after\":\"full\"", "\"full\",\"after\":\"light\""))
+        fits("Becomes: Light: summary and last 4 turns")
+        compose.onAllNodesWithText("More of each chat goes to the next provider without a question.").assertCountEquals(0)
+    }
+
     @Test fun aSmallChangeTakesOnePressAndBackDecidesNothing() {
         show(SETTINGS_LOW)
         fits("Becomes: 110%")
