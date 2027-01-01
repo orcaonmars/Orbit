@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.hydrogen.ai.ui.components.OrbitNotices
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.robolectric.RuntimeEnvironment
@@ -29,8 +32,12 @@ import org.robolectric.Shadows.shadowOf
  * the test looks for something, and once more when the test ends, so the states a test already
  * walks through are covered without extra code. Icons beside text are fine: the control takes the
  * text as its name, and a second label would be read twice.
+ *
+ * Work a screen starts also goes on where the app would do it. By default it goes on in the thread that
+ * loaded something, which can then change the screen while Compose is still drawing it for the first time.
  */
-internal fun createNamedComposeRule(): ComposeContentTestRule = NamedContentRule(createComposeRule())
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+internal fun createNamedComposeRule(): ComposeContentTestRule = NamedContentRule(createComposeRule(StandardTestDispatcher()))
 
 /** For tests that launch their own activity. */
 internal fun createNamedEmptyComposeRule(): ComposeTestRule = NamedRule(createEmptyComposeRule())
