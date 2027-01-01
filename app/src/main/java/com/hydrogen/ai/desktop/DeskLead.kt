@@ -17,7 +17,7 @@ internal const val LEAD_DENIED = "Your PC didn’t accept this. Refresh, then re
 internal const val LEAD_GONE = "That run is no longer on your PC, or its folder isn’t shared."
 internal const val LEAD_UNCONFIRMED = "Your PC didn’t confirm this. Check the run there before trying again."
 
-/** Starting a run and Full autonomy stay on the PC, so they have no action here. Applying a result has its own review. */
+/** Full autonomy stays on the PC, so it has no action here. Starting a goal and applying a result have their own screens. */
 internal enum class DeskLeadAction(val wire: String, val decides: Boolean = false) {
     Approve("approve", true), Decline("decline", true), Continue("continue"), Stop("stop")
 }

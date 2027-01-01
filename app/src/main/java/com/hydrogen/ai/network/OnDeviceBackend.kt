@@ -110,10 +110,14 @@ internal class OnDeviceBackend(
         var fileUse: java.io.Closeable? = null
         try {
             if (id == "nano") {
-                val started = now()
-                val result = nano?.sendChat(request, config, null, onStreamDelta)
-                    ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
-                if (result is ChatDispatchResult.Success) saveSpeed(id, result.assistantText, now() - started, onSaved)
+                // The system model times its actual generation, just as the first-run answer does.
+                var elapsed: Long? = null
+                val result = if (nano is NanoChatBackend) nano.sendMeasuredChat(request) { elapsed = it }
+                    else nano?.sendChat(request, config, null, onStreamDelta)
+                        ?: ChatDispatchResult.Failure(error(PhoneIssue.NOT_INSTALLED))
+                if (result is ChatDispatchResult.Success) elapsed?.let {
+                    saveSpeed(id, result.assistantText, it, onSaved)
+                }
                 return@withContext result
             }
             val (digest, file, context) = checkGguf(config)

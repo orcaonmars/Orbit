@@ -32,7 +32,7 @@ internal fun PhoneModelComparison(selected: String, busy: Boolean, choose: (Stri
     val close = { open = false }
     OrbitPanel(onDismiss = close) {
         var revision by remember { mutableIntStateOf(0) }
-        val inventory = rememberPhoneInventory(revision)
+        val inventory = rememberPhoneInventory(revision, replyBusy = busy)
         Column {
             OrbitPanelTitle(title, stringResource(R.string.ui_close), close)
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())

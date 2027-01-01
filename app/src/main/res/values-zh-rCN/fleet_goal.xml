@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_release_to_add">松开即可填入</string>
+    <string name="fleet_goal_new">新目标</string>
+    <string name="fleet_goal_close">关闭新目标</string>
+    <string name="fleet_goal_label">目标</string>
+    <string name="fleet_goal_project">项目</string>
+    <string name="fleet_goal_no_projects">请先在电脑上为 Fleet 共享一个文件夹，然后重试。</string>
+    <string name="fleet_goal_first_on_pc">请在电脑上发起它的第一个目标。</string>
+    <string name="fleet_goal_models">模型</string>
+    <string name="fleet_goal_lead">负责人：%1$s</string>
+    <string name="fleet_goal_worker">执行者：%1$s</string>
+    <string name="fleet_goal_model_on_pc">%1$s：%2$s，在电脑上运行</string>
+    <string name="fleet_goal_preset">每项任务的选择方式：%1$s</string>
+    <string name="fleet_goal_preset_cheapest">能完成即可，选最便宜的</string>
+    <string name="fleet_goal_preset_balanced">均衡</string>
+    <string name="fleet_goal_preset_best">质量最佳</string>
+    <string name="fleet_goal_local_first">优先使用电脑上的模型。</string>
+    <string name="fleet_goal_models_help">这是你上次为此项目选择的模型。请在电脑上更改。</string>
+    <string name="fleet_goal_cap">花费上限（美元）</string>
+    <string name="fleet_goal_cap_range">请输入 US$%1$s 至 US$%2$s 之间的金额。</string>
+    <string name="fleet_goal_cap_sent">电脑会收到此目标的上限：US$%1$s。</string>
+    <string name="fleet_goal_paid">制定计划可能产生费用，但不会超出此上限。</string>
+    <string name="fleet_goal_next">负责人会先制定计划。你批准后，执行者才会开始。</string>
+    <string name="fleet_goal_draft">制定计划</string>
+    <string name="fleet_goal_busy">电脑上有一次运行正在进行。</string>
+    <string name="fleet_goal_busy_hidden">其项目未与这台手机共享。请在电脑上查看。</string>
+    <string name="fleet_goal_open_run">打开本次运行</string>
+    <string name="fleet_goal_last">上次运行</string>
+    <string name="fleet_goal_last_on_pc">请先在电脑上清除上次运行。</string>
+    <string name="fleet_goal_last_none">新目标会取代它。它的所有工作都已并入结果。</string>
+    <string name="fleet_goal_last_copies">新目标会删除这些副本。其中的更改从未并入结果。</string>
+    <string name="fleet_goal_copy_unread">电脑无法读取此副本。</string>
+    <string name="fleet_goal_branch_stays">分支 %1$s 会保留。</string>
+    <string name="fleet_goal_clear">清除上次运行</string>
+    <string name="fleet_goal_clear_copies">清除上次运行并删除这些副本</string>
+    <string name="fleet_goal_problem_unsure">电脑没有确认此目标，也没有与它对应的运行。再次发送前，请先查看电脑。</string>
+    <string name="fleet_goal_problem_unread">电脑无法说明目标可以在哪里发起。请重试，或在电脑上发起。</string>
+    <string name="fleet_goal_problem_refused">电脑没有接受此目标。请检查下方的内容，然后重试。</string>
+    <string name="fleet_goal_refused_key">此目标似乎包含密钥或密码。请先将其删除。</string>
+    <string name="fleet_goal_refused_models">此项目的模型已更改。请重新查看。</string>
+    <string name="fleet_goal_refused_last">上次运行已发生变化。请重新查看。</string>
+    <string name="fleet_goal_refused_busy">请先完成或停止当前运行。</string>
+    <string name="fleet_goal_refused_folder">此文件夹已不再为 Fleet 共享。</string>
+    <string name="fleet_goal_refused_read_only">此文件夹在 Orbit 中为只读。请先在电脑上更改。</string>
+    <plurals name="fleet_goal_over">
+        <item quantity="other">请将此目标缩短 %1$d 个字符。</item>
+    </plurals>
+    <plurals name="fleet_goal_copy_files">
+        <item quantity="other">%1$d 个更改过的文件</item>
+    </plurals>
+    <plurals name="fleet_goal_copy_more">
+        <item quantity="other">另有 %1$d 个文件</item>
+    </plurals>
+</resources>

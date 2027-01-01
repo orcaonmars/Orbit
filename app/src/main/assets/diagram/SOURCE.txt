@@ -26,4 +26,4 @@ After an update, check the original file in build.mjs and update the versions an
 
 The page also gets orbit.ttf. That is the app's own typeface, res/font/schibsted_grotesk_variable.ttf, not a copy of it.
 
-page.html and draw.js are Orbit's own and are under Orbit's MIT License.
+page.html and draw.js are Orbit's own and are under Orbit's own license, AGPL-3.0.

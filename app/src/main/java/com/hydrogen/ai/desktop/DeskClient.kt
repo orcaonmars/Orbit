@@ -32,14 +32,16 @@ internal const val FLEET_ASK_OLD = "Answer on your PC, or update Orbit Desktop t
 internal const val FLEET_ASK_UNCONFIRMED = "Your answer couldn’t be confirmed. Check the task on your PC."
 internal const val UPDATE_FLEET_SPEND = "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty."
 
-/** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
-internal class DeskRefusal(val reason: String, val code: String = "") : IOException(reason)
+/** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code; [said] is the PC's sentence, for screens that show it. */
+internal class DeskRefusal(val reason: String, val code: String = "", val said: String = "") : IOException(reason)
 
 private fun JsonObject.result(expected: Long): JsonElement {
     require(string("type") == "reply" && number("re") == expected)
     if (!flag("ok")) {
-        val code = getValue("error").jsonObject.string("code")
-        throw DeskRefusal(code = code, reason = when (code) {
+        val error = getValue("error").jsonObject
+        val code = error.string("code")
+        val said = (error["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().pcSentence()
+        throw DeskRefusal(code = code, said = said, reason = when (code) {
             "not-found" -> "That task is no longer available. Refresh the list."
             "fleet-disabled" -> "Open Phone on your PC and turn on fleet access, then refresh."
             "denied" -> "The PC refused this request. Check the folder or review the latest step."
@@ -302,6 +304,28 @@ internal class DeskClient(
         }
     }
 
+    /** The settings change that waits on the PC, or null. Only for a PC that lets this phone answer. */
+    suspend fun settingsProposal() = request("settings.proposal.get").settingsProposal()
+
+    /** One answer to exactly the change that was on screen. It can never start or edit a change. */
+    suspend fun decideSettings(proposal: DeskSettingsProposal, approve: Boolean, confirmRisk: Boolean) {
+        require(!approve || !proposal.forPc && (!proposal.risky || confirmRisk))
+        try {
+            val receipt = request("settings.proposal.decide") {
+                put("proposal", proposal.id)
+                put("approve", approve)
+                if (approve && proposal.risky) put("confirmRisk", true)
+            }
+            if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(SETTINGS_UNCONFIRMED)
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied", "not-found" -> DeskRefusal(SETTINGS_GONE, refused.code)
+                "failed" -> DeskRefusal(SETTINGS_UNCONFIRMED, refused.code)
+                else -> refused
+            }
+        }
+    }
+
     /** Answers one request of a running agent. The answer is bound to the preview that was on screen. */
     suspend fun decideFleet(ask: FleetAsk, approve: Boolean, confirmRisk: Boolean) {
         val answer = ask.answer(approve, confirmRisk)
@@ -345,6 +369,25 @@ internal class DeskClient(
         if (picks) put("picks", true)
         if (picks && programs) put("programReview", true)
     }.leadRun(programs && picks)
+
+    /** The shared projects a goal can start in. Only for a PC that says it takes one. */
+    suspend fun goalOffer() = request("fleet.lead.projects").goalOffer()
+
+    /** Sends one goal, once. Returns the id of the new run, whose plan still waits for an approval. */
+    suspend fun newGoal(start: DeskGoalStart): String {
+        val use = requireNotNull(start.project.use)
+        require(start.goal.isNotBlank() && start.goal.length <= GOAL_DRAFT_LIMIT)
+        val receipt = request("fleet.lead.start") {
+            put("folder", start.project.folder.id.checkedId())
+            put("folderName", start.project.folder.name)
+            put("goal", start.goal)
+            put("choice", use.choice)
+            put("capUsd", start.capUsd)
+            start.clear?.let { put("clear", it) }
+        }
+        return runCatching { receipt.jsonObject.string("run").checkedId() }.getOrNull()
+            ?: throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")
+    }
 
     /** Names the run, and for a decision the plan, that was on screen. The PC refuses anything else. */
     suspend fun actOnLead(run: DeskLeadRun, action: DeskLeadAction, note: String = "") {
