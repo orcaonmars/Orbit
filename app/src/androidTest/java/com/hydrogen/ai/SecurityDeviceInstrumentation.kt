@@ -272,18 +272,23 @@ class SecurityDeviceInstrumentation : Instrumentation() {
             }
             activity = startActivitySync(share)
             waitForIdleSync()
-            // Seeded history opens the update sheet; close it through its own button when it shows.
-            val sheetEnd = SystemClock.uptimeMillis() + 4_000
-            while (SystemClock.uptimeMillis() < sheetEnd) {
-                val startChatting = screen().firstOrNull { it.text?.toString() == "Start chatting" }
-                if (startChatting != null) {
-                    click(startChatting, "Start chatting")
-                    break
+            // Seeded history opens the update sheet. Its button can appear after the first frame.
+            val startLabel = targetContext.getString(R.string.ui_start_chatting)
+            var dismissedSheet = false
+            waitUntil("the shared text in the composer") {
+                val visible = screen().filter { it.isVisibleToUser }
+                val start = visible.firstOrNull { it.text?.toString() == startLabel }
+                if (start != null) {
+                    if (!dismissedSheet) {
+                        click(start, startLabel)
+                        dismissedSheet = true
+                        notes["updateSheet"] = "dismissed"
+                    }
+                    false
+                } else {
+                    visible.any { it.said().contains(SHARE_MARKER) }
                 }
-                Thread.sleep(100)
             }
-            // The shared text reaching the composer proves the share was handled.
-            waitUntil("the shared text in the composer") { screen().any { it.said().contains(SHARE_MARKER) } }
             if (galleryUri != null) {
                 waitUntil("the gallery photo to be attached") { stagedFiles(attachmentsDir).isNotEmpty() }
             }
