@@ -132,11 +132,20 @@ class ScrollPerformanceBudgetTest {
             val latest = compose.onNodeWithText(latestText, useUnmergedTree = true)
             val latestReply = compose.onNodeWithContentDescription(latestText, substring = true, useUnmergedTree = true)
             // Loaded state alone cannot tell us that the initial lazy viewport has drawn the newest reply.
-            compose.waitUntil("Stored long chat displays its newest reply", 15_000) {
+            try { compose.waitUntil("Stored long chat displays its newest reply", 15_000) {
                 shadowOf(Looper.getMainLooper()).idle()
                 val state = model.uiState.value
                 contentReady.get() && !state.isLoading && state.activeConversationId == chat.id &&
                     latestReply.isDisplayed() && latest.isDisplayed()
+            } } catch (e: Throwable) {
+                val st = model.uiState.value
+                println("DIAG ready=${contentReady.get()} loading=${st.isLoading} active=${st.activeConversationId} n=${st.activeConversation?.messages?.size} whatsNew=${st.whatsNew} reply=${latestReply.isDisplayed()} latest=${latest.isDisplayed()}")
+                fun walk(n: androidx.compose.ui.semantics.SemanticsNode, d: Int) {
+                    val c = n.config.joinToString(" ") { it.key.name + "=" + it.value.toString().take(70) }
+                    println("DIAG " + " ".repeat(d) + n.boundsInRoot + " " + c.take(330)); n.children.forEach { walk(it, d + 1) }
+                }
+                compose.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach { walk(it, 0) }
+                throw e
             }
             val jump = compose.onNode(hasContentDescription("Jump to latest") and hasClickAction())
             val composer = compose.onNode(hasContentDescription("Message") and hasSetTextAction())
