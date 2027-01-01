@@ -61,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -141,7 +142,8 @@ fun MarkdownMessage(
     val seen = remember { intArrayOf(blocks.size) }
     val latestWriting by rememberUpdatedState(writing)
     // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
-    var pendingLink by remember { mutableStateOf<String?>(null) }
+    // Keep the review on rotation without writing a private address into saved instance state.
+    var pendingLink by retain { mutableStateOf<String?>(null) }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     pendingLink?.let { url ->
         val res = androidx.compose.ui.platform.LocalResources.current
