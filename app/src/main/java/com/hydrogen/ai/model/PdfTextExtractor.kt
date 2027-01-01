@@ -28,12 +28,19 @@ object PdfTextExtractor {
      * file of many tiny compressed streams expand to gigabytes, held in memory as unpacked objects.
      */
     internal const val MAX_DOCUMENT_INFLATED_BYTES = 48 * 1024 * 1024
+    private const val MAX_PAGES = 5_000
+    private const val MAX_PARENTS = 12
     private val FILTER = Regex("/Filter\\s*(\\[[^\\]]*\\]|/[A-Za-z0-9]+)")
     private val NON_CONTENT = Regex(
         "/Subtype\\s*/(Image|Type1C|CIDFontType0C|OpenType|XML)|/Length[123]\\b|/Type\\s*/(XRef|ObjStm|EmbeddedFile|Metadata)"
     )
     private val OBJ_HEADER = Regex("(\\d+)\\s+\\d+\\s+obj\\b")
     private val FONT_MAP = Regex("/Font\\s*(<<([^<>]*)>>|(\\d+)\\s+\\d+\\s+R)")
+    private val PAGE = Regex("/Type\\s*/Page(?![A-Za-z])")
+    private val CONTENTS = Regex("/Contents\\s*(?:\\[([^\\]]*)\\]|(\\d+)\\s+\\d+\\s+R)")
+    private val RESOURCES = Regex("/Resources\\s*(?:(\\d+)\\s+\\d+\\s+R|<<)")
+    private val PARENT = Regex("/Parent\\s+(\\d+)\\s+\\d+\\s+R")
+    private val REF = Regex("(\\d+)\\s+\\d+\\s+R")
     private val NAME_REF = Regex("/([^\\s/<>\\[\\]()]+)\\s*(\\d+)\\s+\\d+\\s+R")
 
     fun extract(bytes: ByteArray, maxChars: Int = 20_000): Result = try {
@@ -63,7 +70,7 @@ object PdfTextExtractor {
             if (!content.contains("BT")) continue
             out.pageBreak()
             val mark = out.length
-            ContentParser(content, out, doc).run()
+            ContentParser(content, out, doc, doc.fontsOf(stream)).run()
             if (out.length > mark) {
                 val pageLen = out.length - mark
                 if (out.countPrintableFrom(mark) * 5 < pageLen * 3) {
@@ -159,13 +166,21 @@ object PdfTextExtractor {
         private val objectStarts = HashMap<Int, Int>()
         private val packedObjects = HashMap<Int, String>()
         private val fontRefs = HashMap<String, Int>()
-        private val fontCache = HashMap<String, FontInfo?>()
+        private val fontCache = HashMap<Int, FontInfo?>()
+        /** Each page has its own names for fonts, by where the page's content starts. */
+        private val pageFonts = HashMap<Int, Map<String, Int>>()
 
         init {
             OBJ_HEADER.findAll(s).forEach { objectStarts.putIfAbsent(it.groupValues[1].toInt(), it.range.last + 1) }
             for (stream in streams) if (Regex("/Type\\s*/ObjStm").containsMatchIn(stream.dict)) unpackObjectStream(stream)
             collectFontRefs(s)
             packedObjects.values.forEach { collectFontRefs(it) }
+            PAGE.findAll(s).take(MAX_PAGES).forEach { at ->
+                val start = s.lastIndexOf("obj", at.range.first) + 3
+                val end = s.indexOf("endobj", at.range.last).let { if (it < 0) s.length else it }
+                if (start >= 3 && end - start in 0..8192) collectPage(s.substring(start, end))
+            }
+            packedObjects.values.forEach { if (PAGE.containsMatchIn(it)) collectPage(it) }
         }
 
         private fun findStreams(): List<Stream> {
@@ -228,13 +243,48 @@ object PdfTextExtractor {
             }
         }
 
-        private fun collectFontRefs(text: String) {
+        private fun fontRefsIn(text: String): Map<String, Int> {
+            val refs = HashMap<String, Int>()
             FONT_MAP.findAll(text).forEach { m ->
                 val inline = m.groupValues[2]
                 val body = if (m.groupValues[3].isNotEmpty()) objectText(m.groupValues[3].toInt()) ?: "" else inline
-                NAME_REF.findAll(body).forEach { ref -> fontRefs.putIfAbsent(ref.groupValues[1], ref.groupValues[2].toInt()) }
+                NAME_REF.findAll(body).forEach { ref -> refs.putIfAbsent(ref.groupValues[1], ref.groupValues[2].toInt()) }
             }
+            return refs
         }
+
+        private fun collectFontRefs(text: String) = fontRefsIn(text).forEach { (name, number) -> fontRefs.putIfAbsent(name, number) }
+
+        /** The fonts that a page or a form names in its resources. A page without any takes those of its parent. */
+        private fun resourceFonts(dict: String): Map<String, Int> {
+            var text = dict
+            repeat(MAX_PARENTS) {
+                val found = RESOURCES.find(text)
+                if (found != null) {
+                    val number = found.groupValues[1].toIntOrNull()
+                    return fontRefsIn(if (number != null) objectText(number).orEmpty() else text.substring(found.range.first))
+                }
+                text = PARENT.find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { objectText(it) } ?: return emptyMap()
+            }
+            return emptyMap()
+        }
+
+        private fun collectPage(dict: String) {
+            val contents = CONTENTS.find(dict) ?: return
+            val numbers = if (contents.groupValues[2].isNotEmpty()) {
+                val number = contents.groupValues[2].toIntOrNull() ?: return
+                // One object can hold the list of the page's parts instead of the content itself.
+                if (streamAt(number) != null) listOf(number) else numbersIn(objectText(number).orEmpty())
+            } else numbersIn(contents.groupValues[1])
+            val fonts = resourceFonts(dict)
+            if (fonts.isNotEmpty()) numbers.forEach { number -> streamAt(number)?.let { pageFonts.putIfAbsent(it.start, fonts) } }
+        }
+
+        private fun numbersIn(list: String) = REF.findAll(list).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+
+        /** What the font names in [stream] stand for. Empty when that isn't known. */
+        fun fontsOf(stream: Stream): Map<String, Int> = pageFonts[stream.start]
+            ?: if (RESOURCES.containsMatchIn(stream.dict)) resourceFonts(stream.dict) else emptyMap()
 
         /** The dictionary text of object [number] (stream data excluded). */
         fun objectText(number: Int): String? {
@@ -245,16 +295,20 @@ object PdfTextExtractor {
             return s.substring(start, minOf(endObj, streamAt, start + 8192, s.length))
         }
 
-        private fun streamOf(number: Int): ByteArray? {
+        private fun streamAt(number: Int): Stream? {
             val start = objectStarts[number] ?: return null
-            val stream = streams.firstOrNull { it.start > start } ?: return null
+            val at = streams.binarySearchBy(start + 1) { it.start }.let { if (it < 0) -it - 1 else it }
+            val stream = streams.getOrNull(at) ?: return null
             val endObj = s.indexOf("endobj", start)
-            if (endObj in 0 until stream.start) return null
-            return decode(stream)
+            return if (endObj in 0 until stream.start) null else stream
         }
 
-        fun font(name: String): FontInfo? = fontCache.getOrPut(name) {
-            val dict = fontRefs[name]?.let { objectText(it) } ?: return@getOrPut null
+        private fun streamOf(number: Int): ByteArray? = streamAt(number)?.let { decode(it) }
+
+        fun font(name: String, own: Map<String, Int>): FontInfo? = (own[name] ?: fontRefs[name])?.let(::fontAt)
+
+        private fun fontAt(number: Int): FontInfo? = fontCache.getOrPut(number) {
+            val dict = objectText(number) ?: return@getOrPut null
             val composite = Regex("/Subtype\\s*/Type0").containsMatchIn(dict) || dict.contains("/Identity-H") || dict.contains("/Identity-V")
             val cmapText = Regex("/ToUnicode\\s+(\\d+)\\s+\\d+\\s+R").find(dict)?.groupValues?.get(1)?.toIntOrNull()
                 ?.let { streamOf(it) }?.let { String(it, Charsets.ISO_8859_1) }
@@ -365,7 +419,8 @@ object PdfTextExtractor {
     private class Op(val value: String)
 
     /** A small tokenizer for PDF content streams that only acts on text operators. */
-    private class ContentParser(private val c: String, private val out: TextOut, private val doc: Document) {
+    private class ContentParser(private val c: String, private val out: TextOut, private val doc: Document,
+        private val fonts: Map<String, Int>) {
         private var i = 0
         private var inText = false
         private var font: FontInfo? = null
@@ -421,7 +476,7 @@ object PdfTextExtractor {
                     "BT" -> { inText = true; y = 0.0; lineX = 0.0; curX = 0.0 }
                     "ET" -> inText = false
                     "Tf" -> {
-                        (operands.getOrNull(operands.size - 2) as? Name)?.let { font = doc.font(it.value) }
+                        (operands.getOrNull(operands.size - 2) as? Name)?.let { font = doc.font(it.value, fonts) }
                         (last as? Double)?.let { if (abs(it) > 0.01) fontSize = abs(it) }
                     }
                     "Tj" -> if (inText) (last as? Str)?.let { emit(it.bytes) }
