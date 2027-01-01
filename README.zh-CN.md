@@ -59,4 +59,4 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 
 ## 许可证
 
-[MIT 许可证](LICENSE)。由 [Orcaonmars](https://github.com/orcaonmars) 制作。
+[AGPL-3.0](LICENSE)，并附加许可，允许包含 Google 的设备端 AI 库（ML Kit、Gemini Nano），这些库不是开源软件。由 [Orcaonmars](https://github.com/orcaonmars) 制作。

@@ -90,7 +90,9 @@ internal class MlKitPhoneModel internal constructor(
         emit(PhoneDownload.Failed)
     }
 
-    override suspend fun answer(prompt: String): PhoneAnswer {
+    override suspend fun answer(prompt: String): PhoneAnswer = answerWithTiming(prompt) {}
+
+    override suspend fun answerWithTiming(prompt: String, onGenerated: (Long) -> Unit): PhoneAnswer {
         if (prompt.isBlank()) return PhoneAnswer.Failed
         return try {
             val model = client() ?: return PhoneAnswer.Unavailable
@@ -102,7 +104,10 @@ internal class MlKitPhoneModel internal constructor(
             if (!active()) PhoneAnswer.Unavailable
             else text?.takeIf { it.isNotBlank() }?.let {
                 sample?.invoke(it, elapsed)
-                if (active()) PhoneAnswer.Text(it) else PhoneAnswer.Unavailable
+                if (active()) {
+                    onGenerated(elapsed)
+                    PhoneAnswer.Text(it)
+                } else PhoneAnswer.Unavailable
             } ?: PhoneAnswer.Failed
         } catch (cancel: CancellationException) {
             throw cancel

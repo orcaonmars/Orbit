@@ -40,8 +40,10 @@ internal class DeskTestPeer : AutoCloseable {
         leadPicks: Boolean = false,
         /** A PC that takes guidance, tries again and redoes files the owner's branch changed. */
         leadSteer: Boolean = false,
+        leadStart: Boolean = false,
         fleetDecide: Boolean = false,
         chatSync: Boolean = false,
+        settingsApprovals: Boolean = false,
         /** Close before replying, as a PC that no longer knows this phone does. */
         hangUp: Boolean = false,
         /** Send the first part of the reply, then drop the connection, as a lost network does. */
@@ -103,11 +105,12 @@ internal class DeskTestPeer : AutoCloseable {
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
                     val lead = if (fleetLead) ""","fleetLead":true,"fleetLeadPicks":$leadPicks,"fleetLeadSteer":$leadSteer,"fleetLeadUpdate":$leadSteer""" else ""
+                    val start = if (leadStart) ""","fleetLeadStart":true""" else ""
                     val decide = if (fleetDecide) ""","fleetDecide":true""" else ""
-                    val chats = if (chatSync) ""","chatSync":true""" else ""
+                    val chats = (if (chatSync) ""","chatSync":true""" else "") + if (settingsApprovals) ""","settingsApprovals":true""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
                     val programs = if (programReview) ""","fleetLeadProgramReview":true""" else ""
-                    val result = """{"protocol":1$programs$page$files$lead$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
+                    val result = """{"protocol":1$programs$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
                     if (fixtureLeadTimelineAvailability == null) endpoint.reply(result)
                     else endpoint.reply(JsonObject(Json.parseToJsonElement(result).jsonObject +
                         ("fleetLeadTimeline" to fixtureLeadTimelineAvailability)))
@@ -167,14 +170,14 @@ internal class DeskEndpoint(private val wire: DeskWire, private val socket: Sock
             put("result", result)
         })
     }
-    fun deny(code: String = "denied") {
+    fun deny(code: String = "denied", message: String = "Synthetic untrusted error") {
         wire.send(buildJsonObject {
             put("type", "reply")
             put("re", lastId)
             put("ok", false)
             putJsonObject("error") {
                 put("code", code)
-                put("message", "Synthetic untrusted error")
+                put("message", message)
             }
         })
     }
