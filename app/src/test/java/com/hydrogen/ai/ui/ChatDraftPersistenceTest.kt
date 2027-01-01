@@ -568,4 +568,18 @@ class ChatDraftPersistenceTest {
         val saved = FileChatDraftStore(root, dispatcher).load()["a"]
         assertEquals(listOf("0"), saved?.attachments?.map { it.id })
     }
+
+    @Test fun sharedFilesAreReadAfterHistoryIntoTheChatThatWasOpen() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        val asked = mutableListOf<Pair<String, List<String>>>()
+        vm.receiveShare(SharedContent("Summarize", emptyList(), fileUris = listOf("content://docs/1")),
+            importFiles = { target, uris -> asked += target to uris; vm.appendImportedText(target, "Page one", intoDraft = true) }) { error("No photos") }
+        assertTrue(asked.isEmpty())
+        advanceUntilIdle()
+        assertEquals(listOf("a" to listOf("content://docs/1")), asked)
+        assertEquals("Summarize\n\nPage one", vm.uiState.value.draftText)
+        assertTrue(vm.uiState.value.activeConversation!!.messages.isEmpty())
+    }
 }

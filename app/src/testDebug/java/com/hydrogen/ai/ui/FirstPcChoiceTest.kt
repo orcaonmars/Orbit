@@ -28,14 +28,16 @@ class FirstPcChoiceTest {
         }
         compose.runOnIdle { assertEquals(0, pairs) }
         compose.onNodeWithText("A model on your PC").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("The sheet only lists the three ways", 0, pairs) }
+        compose.onNodeWithText("Orbit Desktop").performClick()
         compose.runOnIdle { assertEquals(1, pairs) }
     }
 
     @Test fun lmStudioOnAPhoneOpensOnlyAnEditableKeylessDraft() =
-        server("LM Studio on my PC", ProviderPreset.LM_STUDIO, LocalServerPresets.DEVICE_HOST, 1234)
+        server("LM Studio", ProviderPreset.LM_STUDIO, LocalServerPresets.DEVICE_HOST, 1234)
 
     @Test fun ollamaOnAnEmulatorUsesOnlyItsHostAlias() =
-        server("Ollama on my PC", ProviderPreset.OLLAMA, LocalServerPresets.EMULATOR_HOST, 11434)
+        server("Ollama", ProviderPreset.OLLAMA, LocalServerPresets.EMULATOR_HOST, 11434)
 
     private fun server(title: String, wanted: ProviderPreset, host: String, port: Int) {
         val previous = LocalServerPresets.pcHost
@@ -57,6 +59,7 @@ class FirstPcChoiceTest {
                         onBrowseModels = { _, _, _, _ -> effects++; ModelListUiState() })
                 }
             }
+            compose.onNodeWithText("A model on your PC").performScrollTo().performClick()
             compose.onNodeWithText(title).performScrollTo().performClick()
             compose.runOnIdle { assertEquals(wanted, selected.value) }
             val address = compose.onNode(hasText("http://$host:$port") and hasSetTextAction())
@@ -67,5 +70,18 @@ class FirstPcChoiceTest {
             compose.onNodeWithText("Not sent over Wi-Fi", substring = true).assertExists()
             compose.runOnIdle { assertEquals(0, effects) }
         } finally { LocalServerPresets.pcHost = previous }
+    }
+
+    @Test fun theWelcomeScreenHasOneMainButtonAndThreeRows() {
+        compose.setContent {
+            EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        val choices = listOf("OpenRouter free models", "A model on your PC", "More providers")
+        for (row in choices) compose.onNodeWithText(row).assertExists()
+        for (older in listOf("LM Studio", "Ollama", "Orbit Desktop")) compose.onNodeWithText(older).assertDoesNotExist()
+        val ways = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { node ->
+            node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString(" ")
+        }
+        assertEquals(4, ways.count { way -> choices.any(way::contains) || "Gemini" in way })
     }
 }

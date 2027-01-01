@@ -298,7 +298,8 @@ class FirstRunFlowTest {
 
     @Test fun openRouterStartsOnAFreeModelAndOpensNoPageByItself() {
         launch()
-        tap("OpenRouter: free models")
+        tap("OpenRouter free models")
+        tap("Paste a key instead")
         shown("OpenRouter API key")
         assertNull(started())
         compose.onNodeWithText("Companies behind free models may keep what you send", substring = true).performScrollTo().assertIsDisplayed()

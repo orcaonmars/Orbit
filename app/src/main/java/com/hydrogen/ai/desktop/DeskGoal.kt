@@ -27,7 +27,9 @@ internal data class DeskGoalModel(val provider: String, val model: String, val e
 internal data class DeskGoalUse(
     val lead: DeskGoalModel, val workers: List<DeskGoalModel>, val preset: String, val localFirst: Boolean, val paid: Boolean,
     /** Names exactly these models. The PC refuses the goal when they changed. */
-    val choice: String
+    val choice: String,
+    /** Nobody chose models for this project yet, so the PC offers the ones it would start with. */
+    val defaults: Boolean = false
 )
 
 /** Without [use] the owner has to start the first goal in this project on the PC. */
@@ -123,7 +125,7 @@ private fun JsonObject.goalModel() = DeskGoalModel(words("provider", 80), words(
 private fun JsonObject.goalUse(choice: String) = DeskGoalUse(
     getValue("lead").jsonObject.goalModel(),
     getValue("workers").jsonArray.also { require(it.size in 1..12) }.map { it.jsonObject.goalModel() },
-    words("preset", 32), has("localFirst"), flag("paid"), choice
+    words("preset", 32), has("localFirst"), flag("paid"), choice, has("defaults")
 )
 
 private fun JsonObject.goalLast() = DeskGoalLast(

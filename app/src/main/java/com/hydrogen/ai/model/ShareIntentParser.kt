@@ -1,9 +1,12 @@
 package com.hydrogen.ai.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Content another app shared into Hydrogen (ACTION_SEND / ACTION_SEND_MULTIPLE).
  * It is only ever placed in the composer for the user to review; it is never auto-sent.
  */
+@Serializable
 data class SharedContent(
     val text: String?,
     val imageUris: List<String>,
@@ -15,9 +18,11 @@ data class SharedContent(
     /** Photos past [ShareIntentParser.MAX_SHARED_IMAGES]; counted apart from [droppedItems] so the notice can say why. */
     val overLimit: Int = 0,
     /** Extra copies of a photo the other app listed more than once. The photo itself is added once. */
-    val repeated: Int = 0
+    val repeated: Int = 0,
+    /** Everything that isn't declared as a picture. It goes the same way as a file from the Files button, with its checks. */
+    val fileUris: List<String> = emptyList()
 ) {
-    val isEmpty: Boolean get() = text.isNullOrBlank() && imageUris.isEmpty()
+    val isEmpty: Boolean get() = text.isNullOrBlank() && imageUris.isEmpty() && fileUris.isEmpty()
 }
 
 /** Pure share-intent rules, kept out of Android/Compose so they can be unit tested. */
@@ -61,16 +66,16 @@ object ShareIntentParser {
             .ifBlank { null }
 
         val offered = streams.filterNotNull().filter { it.isNotBlank() }
-        val accepted = if (type.startsWith("image/")) {
-            offered.filter { isAcceptableStream(it, ownPackage) }
-        } else {
-            emptyList()
-        }
-        val images = accepted.distinct()
+        val accepted = offered.filter { isAcceptableStream(it, ownPackage) }
+        val areImages = type.startsWith("image/")
+        val streamsOnce = accepted.distinct()
+        val images = if (areImages) streamsOnce else emptyList()
+        // A mixed share, such as a photo with a PDF, has no single type. Its files are told apart when they are read.
+        val files = if (areImages) emptyList() else streamsOnce
         val overLimit = (images.size - MAX_SHARED_IMAGES).coerceAtLeast(0)
         val kept = images.take(MAX_SHARED_IMAGES)
-        // Streams we could not take (non-image or non-content://) are reported, not read; extra photos separately.
-        val dropped = offered.distinct().size - images.size
+        // Streams we could not take (not content://, or Orbit's own) are reported, not read; extra photos separately.
+        val dropped = offered.distinct().size - streamsOnce.size
 
         val declaredImageType = type.takeIf { kept.isNotEmpty() && CONCRETE_IMAGE_TYPE.matches(it) }
         val result = SharedContent(
@@ -78,7 +83,8 @@ object ShareIntentParser {
             imageUris = kept,
             droppedItems = dropped,
             overLimit = overLimit,
-            repeated = accepted.size - images.size,
+            repeated = if (areImages) accepted.size - images.size else 0,
+            fileUris = files.take(MAX_SHARED_IMAGES),
             declaredImageType = declaredImageType,
             textTruncated = textTruncated
         )

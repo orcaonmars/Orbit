@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.hydrogen.ai.ui.math.mathSpeech
 import com.hydrogen.ai.ui.voice.SpeechFocus
 import com.hydrogen.ai.model.PlaybackGeneration
 import com.hydrogen.ai.model.ReplyPlaybackPolicy
@@ -74,7 +75,7 @@ class MessageSpeaker(context: Context) {
 
     /** Reads [markdown] aloud from the start. False when there is nothing speakable in it. */
     fun speak(messageId: String, markdown: String): Boolean {
-        val chunks = SpeakableText.chunk(SpeakableText.fromMarkdown(markdown, codeNote = null))
+        val chunks = SpeakableText.chunk(SpeakableText.fromMarkdown(markdown, codeNote = null, formula = ::mathSpeech))
         if (chunks.isEmpty()) return false
         playback.advance()
         paused = false

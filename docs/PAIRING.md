@@ -7,7 +7,7 @@ Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and 
 1. In **Phone** on the PC, turn on **Let paired phones connect**. Keep Orbit Desktop open.
 2. Use the same trusted local network, or connect both devices to your own Tailscale network. For Tailscale, open **Network and task access** and turn on **Also accept phones on my Tailscale network**. Don’t forward a port on your router.
 3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Orbit Desktop**. Use **Photograph QR code** with a camera app you trust. Or choose **Copy as text** on the PC, transfer the code privately, paste it on the phone and tap **Review code**. The code works once and expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
-4. Compare the first three groups of the PC fingerprint on both screens. Cancel if they differ. If they match, enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
+4. Compare the PC fingerprint on both screens. Cancel if it differs. After a pasted code or a chosen image, also enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
 5. Check the phone fingerprint against the device list on your PC. Revoke any phone you don’t recognize.
 
 If a code expires, choose **Show pairing code** again.
@@ -19,8 +19,10 @@ If a code expires, choose **Show pairing code** again.
 2. Open Ollama, or open LM Studio and turn on its local server.
 3. On Android, tap the model name at the top of a chat and choose a model under your PC’s name.
 
-The chat travels over the encrypted pairing and Orbit keeps no copy on the PC. The model gets text only: no photos, files or tools. Stopping
-a reply or losing the connection also stops the model. The PC must be awake with Orbit open.
+The chat travels over the encrypted pairing and Orbit keeps no copy on the PC. The model gets text only: no photos, files or tools. Older photos
+in the same chat become a short note with their names. A new message with a photo is refused. Stopping
+a reply or losing the connection also stops the model. If the model goes silent, the reply ends after two minutes, or after five if it hasn’t written
+anything yet. The PC must be awake with Orbit open.
 
 **Away from home**, connect both devices to your Tailscale network. The phone uses the address you chose when you paired, so
 pair with the PC’s Tailscale address. That address also works at home while Tailscale is on.
@@ -39,8 +41,9 @@ With an Orbit Desktop version that can take a goal from the phone, Fleet shows *
 **Hold to talk** and speak. Your phone turns the speech into text. Letting go puts the words in the field, where you can
 change them. The PC never gets the audio, and speech never sends anything.
 
-Choose a project and a spending cap. The page shows the models you last chose for that project on the PC, so start a
-project’s first goal there. If a finished run left copies whose changes never joined the result, the page lists them and
+Choose a project and a spending cap. The page shows the models you last chose for that project on the PC.
+For a project without a choice of its own it says **Uses your PC’s default models**: the ones you last used for any goal
+on that PC. An older Orbit Desktop doesn’t offer them, so start a project’s first goal on the PC there. If a finished run left copies whose changes never joined the result, the page lists them and
 asks you before a new goal deletes them. **Draft a plan** sends the goal once. Making the plan can cost money, within the
 cap. No worker starts until you approve the plan.
 

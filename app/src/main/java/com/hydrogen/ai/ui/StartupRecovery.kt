@@ -29,7 +29,8 @@ internal fun reconcileInterruptedConversations(
                         } else {
                             "Orbit closed before this reply finished. The provider may still count it. Tap Try again to send it again."
                         },
-                        technicalDetail = "Previous status was "+msg.status.name+"; partial response preserved without fabrication.",
+                        technicalDetail = if (msg.content.isBlank()) "The reply stopped when Orbit closed. None of it had arrived."
+                            else "The reply stopped when Orbit closed. The text above is what arrived.",
                         sourceLayer = "local_lifecycle"
                     )
                 )

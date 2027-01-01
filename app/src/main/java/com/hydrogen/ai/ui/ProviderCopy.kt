@@ -462,6 +462,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             // Chats saved by older versions still hold this wording.
             R.string.ui_orbit_closed_before_this_reply_finished_tap_try_again,
             R.string.reply_interrupted_outcome_unknown,
+            R.string.reply_interrupted_partial,
+            R.string.reply_interrupted_nothing,
             R.string.ui_enter_a_google_ai_studio_api_key_before_verifying,
             R.string.ui_add_your_google_ai_studio_api_key_in_set,
             R.string.ui_this_model_couldn_t_use_web_search_turn_off,

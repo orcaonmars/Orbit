@@ -27,6 +27,9 @@ import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.network.OpenRouterSignIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.hydrogen.ai.network.OpenRouterReturn
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitPanel
@@ -39,6 +42,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 internal val LocalFirstRouterFactory = staticCompositionLocalOf<() -> OpenRouterSignIn> { { OpenRouterSignIn() } }
@@ -59,14 +63,17 @@ internal fun ChatViewModel.saveFirstRouterConnection(key: String): Boolean {
 }
 
 @Composable
-internal fun FirstRouterSignIn(content: @Composable (() -> Unit) -> Unit) {
+internal fun FirstRouterSignIn(onPasteKey: () -> Unit, content: @Composable (() -> Unit) -> Unit) {
     val context = LocalContext.current
     val factory = LocalFirstRouterFactory.current
     val open = LocalFirstBrowser.current
     val save = LocalFirstRouterSave.current
     val scope = rememberCoroutineScope()
     // All session state, including the masked one-time code, dies with this screen.
+    var shown by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf<OpenRouterSignIn?>(null) }
+    // The browser shows a code to paste back instead of returning to Orbit.
+    var pasting by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var settings by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<Int?>(null) }
@@ -75,21 +82,25 @@ internal fun FirstRouterSignIn(content: @Composable (() -> Unit) -> Unit) {
     fun clear() {
         work?.cancel(); work = null
         session?.cancel(); session = null; code = ""; settings = null; note = null; restart = false
+        OpenRouterReturn.clear()
     }
-    fun begin() {
+    fun close() { clear(); shown = false }
+    fun begin(paste: Boolean = false) {
         clear()
         val flow = factory()
         session = flow
-        if (!open(context, flow.begin())) {
+        pasting = paste
+        if (!open(context, flow.begin(if (paste) null else OpenRouterReturn.callback(context.packageName)))) {
             flow.cancel(); note = R.string.first_router_no_browser; restart = true
         }
     }
     DisposableEffect(Unit) { onDispose { clear() } }
-    content(::begin)
-    val active = session ?: return
-    fun check() {
-        if (work != null || restart) return
-        val pasted = code
+    content { clear(); shown = true }
+    if (!shown) return
+    val active = session
+    fun check(returned: String? = null) {
+        if (active == null || work != null || restart) return
+        val pasted = returned ?: code
         code = ""; note = null
         work = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -98,7 +109,7 @@ internal fun FirstRouterSignIn(content: @Composable (() -> Unit) -> Unit) {
                 if (active !== session) return@launch
                 when (result) {
                     is OpenRouterSignIn.Result.Connected -> {
-                        if (save(result.key)) clear()
+                        if (save(result.key)) close()
                         else { restart = true; note = R.string.first_router_save_failed }
                     }
                     is OpenRouterSignIn.Result.AdjustLimit -> {
@@ -115,30 +126,51 @@ internal fun FirstRouterSignIn(content: @Composable (() -> Unit) -> Unit) {
         }
         work?.start()
     }
-    OrbitPanel(onDismiss = ::clear, strayTaps = false, secure = true) {
+    val connect by rememberUpdatedState<(String) -> Unit> { check(it) }
+    LaunchedEffect(active) {
+        if (active != null) OpenRouterReturn.address.filterNotNull().collect { address ->
+            OpenRouterReturn.clear()
+            active.codeFrom(address)?.let { connect(it) }
+        }
+    }
+    OrbitPanel(onDismiss = ::close, strayTaps = false, secure = true) {
         Column {
-            OrbitPanelTitle(stringResource(R.string.first_router_sign_in), stringResource(R.string.ui_close), ::clear)
+            OrbitPanelTitle(stringResource(R.string.first_router_sign_in), stringResource(R.string.ui_close), ::close)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l),
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                Text(stringResource(R.string.first_router_instructions), style = OrbitTheme.type.bodyMedium)
+                Text(stringResource(when {
+                    active == null -> R.string.first_router_intro
+                    pasting -> R.string.first_router_instructions
+                    else -> R.string.first_router_waiting
+                }), style = OrbitTheme.type.bodyMedium)
                 Text(stringResource(R.string.setup_openrouter_data), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
                 note?.let { OrbitProblem(stringResource(it)) }
                 when {
-                    restart -> OrbitButton(stringResource(R.string.first_router_restart), ::begin, Modifier.fillMaxWidth())
+                    active == null -> {
+                        OrbitButton(stringResource(R.string.first_router_sign_in), { begin() }, Modifier.fillMaxWidth())
+                        OrbitButton(stringResource(R.string.first_router_paste_key), { close(); onPasteKey() }, Modifier.fillMaxWidth(),
+                            style = OrbitButtonStyle.Secondary)
+                    }
+                    restart -> OrbitButton(stringResource(R.string.first_router_restart), { begin(pasting) }, Modifier.fillMaxWidth())
                     active.canRecheck || settings != null -> {
                         settings?.let { url ->
                             OrbitButton(stringResource(R.string.first_router_settings), {
                                 if (!open(context, url)) note = R.string.first_router_no_browser
                             }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary, enabled = work == null)
                         }
-                        OrbitButton(stringResource(R.string.first_router_recheck), ::check, Modifier.fillMaxWidth(), loading = work != null)
+                        OrbitButton(stringResource(R.string.first_router_recheck), { check() }, Modifier.fillMaxWidth(), loading = work != null)
+                    }
+                    !pasting -> {
+                        OrbitButton(stringResource(R.string.first_router_open_again), { begin() }, Modifier.fillMaxWidth(), loading = work != null)
+                        OrbitButton(stringResource(R.string.first_router_use_code), { begin(paste = true) }, Modifier.fillMaxWidth(),
+                            style = OrbitButtonStyle.Secondary, enabled = work == null)
                     }
                     else -> {
                         OrbitTextField(code, { value -> code = value.take(2048) }, stringResource(R.string.first_router_code),
                             Modifier.fillMaxWidth(), enabled = work == null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                             visualTransformation = PasswordVisualTransformation())
-                        OrbitButton(stringResource(R.string.first_router_connect), ::check, Modifier.fillMaxWidth(),
+                        OrbitButton(stringResource(R.string.first_router_connect), { check() }, Modifier.fillMaxWidth(),
                             enabled = code.isNotBlank() || work != null, loading = work != null)
                     }
                 }

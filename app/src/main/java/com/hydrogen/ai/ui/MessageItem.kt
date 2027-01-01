@@ -738,7 +738,7 @@ private fun MessageStatusContent(
                 ?: if (temporaryChat) uiResources.getString(R.string.ui_something_went_wrong_your_message_stays_in_this_chat) else uiResources.getString(R.string.ui_something_went_wrong_your_message_is_saved)
             val detail = listOfNotNull(
                 err?.httpStatus?.let { "HTTP $it" },
-                err?.technicalDetail?.takeIf { it.isNotBlank() }
+                err?.technicalDetail?.takeIf { it.isNotBlank() }?.let { errorCopy.message(it, temporaryChat) }
             ).joinToString(", ")
             var showDetail by remember(message.id) { mutableStateOf(false) }
             // The chat may have moved to another service since; the steps are for the one that failed.

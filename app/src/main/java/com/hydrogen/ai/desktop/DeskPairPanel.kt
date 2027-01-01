@@ -63,6 +63,8 @@ internal fun DeskPairPanel(
     val space = OrbitTheme.space
     var input by remember { mutableStateOf("") }
     var offer by remember { mutableStateOf<DeskOffer?>(null) }
+    // Photographed from the PC's own screen, so comparing the fingerprint by eye is enough.
+    var photographed by remember { mutableStateOf(false) }
     var issue by remember { mutableStateOf<String?>(null) }
     var forget by remember { mutableStateOf(false) }
     fun reset() {
@@ -70,17 +72,19 @@ internal fun DeskPairPanel(
         offer?.destroy()
         offer = null
         issue = null
+        photographed = false
     }
-    fun review(raw: String) {
+    fun review(raw: String, photo: Boolean = false) {
         reset()
         try {
             offer = DeskOffer.read(raw)
+            photographed = photo
         } catch (failure: DeskFailure) {
             issue = failure.description
         }
     }
-    val camera = rememberDeskCamera(::review) { issue = it }
-    val pickImage = rememberDeskPicker(::review) { issue = it }
+    val camera = rememberDeskCamera({ review(it, photo = true) }) { issue = it }
+    val pickImage = rememberDeskPicker({ review(it) }) { issue = it }
     val preview = offer
     LaunchedEffect(active) { if (!active) reset() }
     DisposableEffect(Unit) { onDispose { offer?.destroy() } }
@@ -128,49 +132,10 @@ internal fun DeskPairPanel(
                 DeskHint(uiResources.getString(R.string.ui_to_revoke_this_phone_open_phone_on_the_pc))
                 TextButton({ forget = true }) { Text(uiResources.getString(R.string.ui_forget_this_pc), color = OrbitTheme.colors.negative) }
             }
-            preview != null -> {
-                var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
-                var check by remember(preview) { mutableStateOf("") }
-                val keyboard = LocalSoftwareKeyboardController.current
-                DeskIntro(OrbitIcons.Shield, "Step 2 of 2: Verify", uiResources.getString(R.string.ui_pair_with, preview.name),
-                    uiResources.getString(R.string.ui_this_phone_can_review_and_approve_changes_in_shared))
-                DeskCard {
-                    Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelMedium)
-                    Text(preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
-                    DeskHint(uiResources.getString(R.string.ui_check_that_the_first_three_groups_match_the_pc))
-                    Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelMedium)
-                    OrbitTextField(check, { value ->
-                        if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
-                    }, label = null, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) },
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
-                        // Keep focus here: with a hardware keyboard, clearing it let the same Enter press reach Close.
-                        keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-                        isError = check.length == 4 && !preview.matchesFingerprint(check))
-                    if (check.length == 4 && !preview.matchesFingerprint(check)) {
-                        DeskProblem(uiResources.getString(R.string.ui_those_characters_don_t_match_check_the_code_on))
-                    }
-                    Text(uiResources.getString(R.string.ui_pc_address), style = OrbitTheme.type.labelMedium)
-                    Column(Modifier.selectableGroup()) {
-                        for (address in preview.addresses) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = space.touch).orbitChoice(
-                                    selected = selected == address, role = Role.RadioButton, onClick = { selected = address }
-                                ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)
-                            ) {
-                                RadioButton(selected == address, null)
-                                Text(if (address.tailnet) "Tailscale ${address.host}" else address.host)
-                            }
-                        }
-                    }
-                }
-                if (selected?.tailnet == true) DeskHint(uiResources.getString(R.string.ui_use_this_address_only_if_both_devices_are_on))
-                Button(onClick = {
-                    val address = selected ?: return@Button
-                    offer = null
-                    controller.connect(preview, address)
-                }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && preview.matchesFingerprint(check), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_pair_this_phone)) }
-                TextButton(::reset) { Text(uiResources.getString(R.string.ui_use_another_code)) }
-            }
+            preview != null -> DeskOfferReview(preview, photographed, onPair = { address ->
+                offer = null
+                controller.connect(preview, address)
+            }, onReset = ::reset)
             else -> {
                 val cameraAvailable = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
                 PairingStart(cameraAvailable, camera, pickImage)
@@ -213,6 +178,53 @@ internal fun DeskPairPanel(
     }
 }
 
+/** The last check before pairing. A photo of the PC's screen needs a look; a pasted code could come from anywhere, so it needs the PC. */
+@Composable
+internal fun DeskOfferReview(preview: DeskOffer, photographed: Boolean, onPair: (DeskAddress) -> Unit, onReset: () -> Unit) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    var selected by remember(preview) { mutableStateOf(preview.addresses.singleOrNull() ?: preview.addresses.firstOrNull { !it.tailnet }) }
+    var check by remember(preview) { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    DeskIntro(OrbitIcons.Shield, uiResources.getString(R.string.pair_step_verify), uiResources.getString(R.string.ui_pair_with, preview.name),
+        uiResources.getString(R.string.ui_this_phone_can_review_and_approve_changes_in_shared))
+    DeskCard {
+        Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelMedium)
+        Text(if (photographed) preview.fingerprint else preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
+        DeskHint(uiResources.getString(if (photographed) R.string.pair_compare_fingerprint
+            else R.string.ui_check_that_the_first_three_groups_match_the_pc))
+        if (!photographed) {
+            Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelMedium)
+            OrbitTextField(check, { value ->
+                if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
+            }, label = null, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                // Keep focus here: with a hardware keyboard, clearing it let the same Enter press reach Close.
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                isError = check.length == 4 && !preview.matchesFingerprint(check))
+            if (check.length == 4 && !preview.matchesFingerprint(check)) {
+                DeskProblem(uiResources.getString(R.string.ui_those_characters_don_t_match_check_the_code_on))
+            }
+        }
+        Text(uiResources.getString(R.string.ui_pc_address), style = OrbitTheme.type.labelMedium)
+        Column(Modifier.selectableGroup()) {
+            for (address in preview.addresses) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = space.touch).orbitChoice(
+                        selected = selected == address, role = Role.RadioButton, onClick = { selected = address }
+                    ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)
+                ) {
+                    RadioButton(selected == address, null)
+                    Text(if (address.tailnet) "Tailscale ${address.host}" else address.host)
+                }
+            }
+        }
+    }
+    if (selected?.tailnet == true) DeskHint(uiResources.getString(R.string.ui_use_this_address_only_if_both_devices_are_on))
+    Button(onClick = { selected?.let(onPair) }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && (photographed || preview.matchesFingerprint(check)), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_pair_this_phone)) }
+    TextButton(onReset) { Text(uiResources.getString(R.string.ui_use_another_code)) }
+}
+
 @Composable
 internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
     val uiResources = LocalResources.current
@@ -229,7 +241,7 @@ internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
 @Composable
 internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () -> Unit) {
     val uiResources = LocalResources.current
-    DeskIntro(OrbitIcons.Phone, "Step 1 of 2: Connect", uiResources.getString(R.string.ui_pair_with_your_pc),
+    DeskIntro(OrbitIcons.Phone, uiResources.getString(R.string.pair_step_connect), uiResources.getString(R.string.ui_pair_with_your_pc),
         uiResources.getString(R.string.ui_follow_tasks_send_guidance_and_review_changes_without_leaving))
     DeskCard {
         DeskHeading(uiResources.getString(R.string.ui_on_your_computer))

@@ -254,4 +254,17 @@ class OfflineBackendTest {
         assertTrue(backend(session).sendChat(request, config.copy(modelId = "gguf:../file"), null) {} is ChatDispatchResult.Failure)
         assertEquals(0, session.loaded)
     }
+
+    @Test fun anOlderPictureDoesNotStopATextQuestionButANewOneDoes() = runBlocking {
+        val picture = AttachmentManifestItem("p", "tulip.jpg", "image/jpeg", 1L, "file:///p")
+        val session = Session()
+        val old = turn(MessageRole.USER, "What is this?").copy(attachments = listOf(picture))
+        // The request lists pictures of the whole chat, not only of the new message.
+        val result = backend(session).sendChat(request.copy(attachments = listOf(picture),
+            messages = listOf(old, turn(MessageRole.ASSISTANT, "A tulip."), turn(MessageRole.USER, "How deep?"))), config, null)
+        assertTrue(result is ChatDispatchResult.Success)
+        assertEquals("user:What is this?\n\n[Attached here earlier, and not visible to you: tulip.jpg]|assistant:A tulip.|user:How deep?", session.prompt)
+        val refused = backend(Session()).sendChat(request.copy(messages = listOf(old)), config, null) as ChatDispatchResult.Failure
+        assertEquals("TEXT_ONLY", refused.error.userMessage)
+    }
 }

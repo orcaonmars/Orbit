@@ -57,21 +57,23 @@ internal val LocalFirstPhoneFactory = staticCompositionLocalOf<(Context, () -> B
 }
 internal val LocalFirstPhoneSave = staticCompositionLocalOf<(String, String) -> Boolean> { { _, _ -> false } }
 
+/** The one main way to start: this phone when it can answer, otherwise [gemini]. */
 @Composable
-internal fun PhoneFirstRunEntry(onHosted: (String) -> Unit, gemini: @Composable (Boolean) -> Unit) {
+internal fun PhoneFirstRunEntry(onHosted: (String) -> Unit, gemini: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     val life = LocalLifecycleOwner.current.lifecycle
     val factory = LocalFirstPhoneFactory.current
     val model = remember(context, life, factory) {
         factory(context) { life.currentState.isAtLeast(Lifecycle.State.STARTED) }
     }
-    if (model == null) { PhoneModelRecommendation(); gemini(false); return }
+    val other: @Composable () -> Unit = { if (offeredPhoneModel() != null) PhoneModelRecommendation() else gemini() }
+    if (model == null) { other(); return }
     DisposableEffect(model) { onDispose { model.close() } }
-    FirstPhoneAnswer(model, onHosted, gemini)
+    FirstPhoneAnswer(model, onHosted, other)
 }
 
 @Composable
-internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gemini: @Composable (Boolean) -> Unit) {
+internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, other: @Composable () -> Unit) {
     val life = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -122,7 +124,6 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            style = if (available) OrbitButtonStyle.Primary else OrbitButtonStyle.Secondary,
             size = OrbitButtonSize.L, loading = consent && status == null
         )
         if (consentFailure) OrbitProblem(stringResource(R.string.phone_model_consent_save_failed))
@@ -135,8 +136,7 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
     }
     if (status == PhoneModelStatus.AVAILABLE) Text(stringResource(R.string.phone_model_ready),
         style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
-    PhoneModelRecommendation(stronger = status == PhoneModelStatus.AVAILABLE)
-    gemini(available)
+    if (status == PhoneModelStatus.UNAVAILABLE) other()
     if (!panel || !available) return
     OrbitPanel(onDismiss = ::dismiss, strayTaps = false) {
         Column {

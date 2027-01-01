@@ -2,7 +2,9 @@ package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
@@ -37,6 +39,58 @@ internal class ChatPickers(
     val camera: (() -> Unit)?,
     val files: () -> Unit
 )
+
+/**
+ * Adds picked or shared files to the draft of [targetId]: a document's words, a scanned PDF's pages or a picture. Nothing is
+ * sent. With [intoDraft] a message being edited is left alone.
+ */
+internal suspend fun importDocuments(
+    context: Context, uris: List<Uri>, targetId: String, viewModel: ChatViewModel,
+    documentImporter: DocumentImporter, attachmentStorage: LocalAttachmentStorage, intoDraft: Boolean = false
+) {
+    val uiResources = context.resources
+    val chosen = uris.take(6)
+    val notices = mutableListOf<String>()
+    if (uris.size > chosen.size) {
+        notices += uiResources.getString(R.string.locale_only_the_first_6_documents_were_imported_select)
+    }
+    var importedCount = 0
+    for (uri in chosen) {
+        // Page images no longer have to fit the service's per-message limit: past it, Orbit reads a
+        // message's pictures in parts before answering. Each PDF still renders at most its page limit.
+        val remainingImages = com.hydrogen.ai.model.FileAttachPolicy.MAX_PDF_PAGES
+        when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {
+            is DocumentImportResult.Text -> {
+                if (viewModel.appendImportedText(targetId, result.draftText, intoDraft)) importedCount++
+                else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_document_not)
+                if (result.truncated) notices += uiResources.getString(R.string.locale_only_the_beginning_was_added, result.displayName)
+            }
+            is DocumentImportResult.Images -> {
+                if (remainingImages <= 0) {
+                    result.items.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
+                    notices += uiResources.getString(R.string.locale_pdf_image_limit_reached_no_pages_attached)
+                } else {
+                    val accepted = result.items.take(remainingImages).count { viewModel.addStagedAttachment(it, targetId, intoDraft) }
+                    result.items.drop(remainingImages).forEach { attachmentStorage.deleteIfOwned(it.localUri) }
+                    if (accepted > 0) importedCount++ else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_pages_not)
+                    if (result.totalPages > result.items.size || result.items.size > remainingImages) {
+                        notices += uiResources.getString(R.string.locale_some_pdf_pages_were_omitted_check_the_attachment)
+                    }
+                }
+            }
+            is DocumentImportResult.Failure -> {
+                viewModel.reportAttachmentImportFailure(result.reason)
+                notices += uiResources.getString(R.string.locale_a_selected_document_could_not_be_imported)
+            }
+        }
+    }
+    if (importedCount > 0) {
+        notices.add(0, uiResources.getString(R.string.locale_document_s_added_to_the_draft_review_before, importedCount))
+    }
+    if (notices.isNotEmpty()) {
+        OrbitNotices.show(notices.take(3).joinToString("\n"))
+    }
+}
 
 /** What comes back goes to the chat that was open when the picker was opened. */
 @Composable
@@ -124,47 +178,7 @@ internal fun rememberChatPickers(
         pendingFileChat = null
         if (uris.isNotEmpty() && targetId != null) {
             scope.launch {
-                val chosen = uris.take(6)
-                val notices = mutableListOf<String>()
-                if (uris.size > chosen.size) {
-                    notices += uiResources.getString(R.string.locale_only_the_first_6_documents_were_imported_select)
-                }
-                var importedCount = 0
-                for (uri in chosen) {
-                    // Page images no longer have to fit the service's per-message limit: past it, Orbit reads a
-                    // message's pictures in parts before answering. Each PDF still renders at most its page limit.
-                    val remainingImages = com.hydrogen.ai.model.FileAttachPolicy.MAX_PDF_PAGES
-                    when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {
-                        is DocumentImportResult.Text -> {
-                            if (viewModel.appendImportedText(targetId, result.draftText)) importedCount++
-                            else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_document_not)
-                            if (result.truncated) notices += uiResources.getString(R.string.locale_only_the_beginning_was_added, result.displayName)
-                        }
-                        is DocumentImportResult.Images -> {
-                            if (remainingImages <= 0) {
-                                result.items.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                notices += uiResources.getString(R.string.locale_pdf_image_limit_reached_no_pages_attached)
-                            } else {
-                                val accepted = result.items.take(remainingImages).count { viewModel.addStagedAttachment(it, targetId) }
-                                result.items.drop(remainingImages).forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                if (accepted > 0) importedCount++ else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_pages_not)
-                                if (result.totalPages > result.items.size || result.items.size > remainingImages) {
-                                    notices += uiResources.getString(R.string.locale_some_pdf_pages_were_omitted_check_the_attachment)
-                                }
-                            }
-                        }
-                        is DocumentImportResult.Failure -> {
-                            viewModel.reportAttachmentImportFailure(result.reason)
-                            notices += uiResources.getString(R.string.locale_a_selected_document_could_not_be_imported)
-                        }
-                    }
-                }
-                if (importedCount > 0) {
-                    notices.add(0, uiResources.getString(R.string.locale_document_s_added_to_the_draft_review_before, importedCount))
-                }
-                if (notices.isNotEmpty()) {
-                    OrbitNotices.show(notices.take(3).joinToString("\n"))
-                }
+                importDocuments(context, uris, targetId, viewModel, documentImporter, attachmentStorage)
             }
         }
     }

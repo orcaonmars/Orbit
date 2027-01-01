@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,15 +21,19 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -46,6 +51,7 @@ import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitListRow
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -54,6 +60,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -80,6 +87,9 @@ internal data class PhoneModelActions(
     val installed: List<ReadyPhoneFile>? = null,
     val estimateTokensPerSecond: ((PhoneModelOffer) -> Double?)? = null,
     val download: ((PhoneModelRequest) -> Unit)? = null,
+    val cancel: ((PhoneModelOffer) -> Unit)? = null,
+    /** Follows one offered file while its card is on screen. */
+    val transfer: ((PhoneModelOffer) -> Flow<PhoneModelTransfer>)? = null,
     val select: ((String) -> Unit)? = null,
     val importFile: (() -> Unit)? = null,
     val pasteLink: (() -> Unit)? = null,
@@ -95,24 +105,39 @@ private fun currentPhone(): PhoneHardware {
     return remember(context, read) { read(context) }
 }
 
-/** Shows one recommended download, and confirms its exact file and network preference before dispatch. */
+/** The download this phone gets, or null when the phone or this build can't run one. */
 @Composable
-internal fun PhoneModelRecommendation(stronger: Boolean = false, settings: Boolean = false) {
-    val offer = currentPhone().recommendation() ?: return
+internal fun offeredPhoneModel(): PhoneModelOffer? =
+    currentPhone().recommendation().takeIf { LocalPhoneModelActions.current.download != null }
+
+/**
+ * Shows one recommended download, and confirms its exact file and network preference before dispatch. It then follows
+ * the download until the file can answer. Nothing is shown when no download is offered.
+ */
+@Composable
+internal fun PhoneModelRecommendation(settings: Boolean = false) {
+    val offer = offeredPhoneModel() ?: return
     val actions = LocalPhoneModelActions.current
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val space = OrbitTheme.space
+    val follow by rememberUpdatedState(actions.transfer)
+    val transfer by produceState<PhoneModelTransfer>(PhoneModelTransfer.None, offer, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { follow?.invoke(offer)?.collect { value = it } }
+    }
     val estimate = actions.estimateTokensPerSecond?.invoke(offer)?.takeIf { it.isFinite() && it > 0.0 }
     val reference = 2_000_000_000.0 / offer.parameters * 2.0 // Core SpeedEstimator's conservative unknown-SoC CPU seed.
     val speed = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(estimate ?: reference)
-    var confirm by remember(offer, actions.download) { mutableStateOf(false) }
-    var wifi by remember(offer, actions.download) { mutableStateOf(true) }
+    var confirm by remember(offer) { mutableStateOf(false) }
+    var wifi by remember(offer) { mutableStateOf(true) }
     val size = Formatter.formatShortFileSize(context, offer.bytes)
     val detail = stringResource(R.string.phone_model_metadata, offer.quant, size, offer.licence)
+    // On the welcome screen this is the one filled button.
+    val main = if (settings) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary
     Surface(shape = OrbitTheme.shapes.l, color = OrbitTheme.colors.surface) {
         Column(Modifier.fillMaxWidth().padding(space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
             Text(
-                stringResource(if (stronger) R.string.phone_model_stronger else if (settings) R.string.phone_model_recommended else R.string.phone_model_title),
+                stringResource(if (settings) R.string.phone_model_recommended else R.string.phone_model_title),
                 style = OrbitTheme.type.titleSmall, modifier = Modifier.semantics { heading() },
             )
             Text(offer.title, style = OrbitTheme.type.bodyLarge)
@@ -121,12 +146,34 @@ internal fun PhoneModelRecommendation(stronger: Boolean = false, settings: Boole
                 stringResource(if (estimate == null) R.string.phone_model_reference_speed else R.string.phone_model_speed, speed),
                 style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted,
             )
-            OrbitButton(stringResource(R.string.first_phone_download), {
-                wifi = true
-                confirm = true
-            }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary, enabled = actions.download != null)
-            Text(stringResource(if (actions.download != null) R.string.phone_model_wifi else R.string.phone_model_unavailable),
-                style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+            when (val now = transfer) {
+                is PhoneModelTransfer.Ready -> {
+                    Text(stringResource(R.string.phone_model_downloaded), style = OrbitTheme.type.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    OrbitButton(stringResource(R.string.phone_model_use), { actions.select?.invoke(now.id) },
+                        Modifier.fillMaxWidth(), style = main, enabled = actions.select != null)
+                }
+                is PhoneModelTransfer.Running, is PhoneModelTransfer.Waiting -> {
+                    if (now is PhoneModelTransfer.Running) {
+                        Text(stringResource(R.string.first_phone_bytes, Formatter.formatShortFileSize(context, now.bytes), size),
+                            style = OrbitTheme.type.bodyMedium)
+                        LinearProgressIndicator({ (now.bytes.toFloat() / offer.bytes).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                    } else if (now is PhoneModelTransfer.Waiting) Text(stringResource(now.message), style = OrbitTheme.type.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    actions.cancel?.let { cancel ->
+                        OrbitButton(stringResource(R.string.phone_model_cancel), { cancel(offer) }, Modifier.fillMaxWidth(),
+                            style = OrbitButtonStyle.Secondary)
+                    }
+                }
+                is PhoneModelTransfer.Failed, PhoneModelTransfer.None -> {
+                    if (now is PhoneModelTransfer.Failed) OrbitProblem(stringResource(now.message))
+                    OrbitButton(stringResource(R.string.first_phone_download), {
+                        wifi = true
+                        confirm = true
+                    }, Modifier.fillMaxWidth(), style = main)
+                    Text(stringResource(R.string.phone_model_wifi_default), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+                }
+            }
         }
     }
     if (!settings) Spacer(Modifier.height(space.l))
@@ -251,7 +298,7 @@ internal fun PhoneModelSettingsGroup(chooseRegistered: ((String) -> Unit)? = nul
 
             }
         }
-        if (hardware.recommendation() != null && actions.download != null) PhoneModelRecommendation(settings = true)
+        PhoneModelRecommendation(settings = true)
         if (read != null || actions.installed != null) {
             Text(stringResource(R.string.phone_model_installed), style = OrbitTheme.type.titleSmall,
                 modifier = Modifier.semantics { heading() })

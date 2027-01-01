@@ -75,14 +75,16 @@ object SpeakableText {
     /**
      * Symbols are read in the language of the text itself, so an English reply on a Chinese phone stays English and
      * the other way round. Text without words, such as "5 % 3", follows [chinesePhone]. [codeNote] stands in for
-     * a code block; null means a note in the language of the text.
+     * a code block; null means a note in the language of the text. [formula] puts LaTeX into words, given whether they
+     * are Chinese; where it gives null, the formula is read as it was written.
      */
-    fun fromMarkdown(markdown: String, chinesePhone: Boolean = phoneIsChinese(), codeNote: String? = CODE_BLOCK_NOTE): String {
+    fun fromMarkdown(markdown: String, chinesePhone: Boolean = phoneIsChinese(), codeNote: String? = CODE_BLOCK_NOTE,
+        formula: (latex: String, chinese: Boolean) -> String? = { _, _ -> null }): String {
         var text = markdown.replace("\r\n", "\n").replace('\r', '\n')
         val formulas = mutableListOf<String>()
         val prose = bareUrl.replace(liftFormulas(stripFencedCode(text, " "), mutableListOf()), " ")
         val spoken = if (isChinese(prose) ?: chinesePhone) chinese else english
-        text = liftFormulas(stripFencedCode(text, codeNote ?: spoken.codeNote), formulas)
+        text = liftFormulas(stripFencedCode(text, codeNote ?: spoken.codeNote), formulas) { formula(it, spoken === chinese) }
         text = referenceDefinition.replace(text, "")
         text = imageRef.replace(text) { it.groupValues[1] }
         text = image.replace(text) { it.groupValues[1] }
@@ -133,7 +135,7 @@ object SpeakableText {
      * Takes LaTeX out of [text] and into [formulas], each replaced by one mark. A formula is read as it was written,
      * without its `$` signs: the rules below would drop its underscores and braces and read its arrows as words.
      */
-    private fun liftFormulas(text: String, formulas: MutableList<String>): String {
+    private fun liftFormulas(text: String, formulas: MutableList<String>, words: (String) -> String? = { null }): String {
         if ('$' !in text && "\\(" !in text && "\\[" !in text) return text
         if (text.any { it in FORMULA_MARK until FORMULA_MARK + MAX_FORMULAS }) return text
         val out = StringBuilder(text.length)
@@ -149,7 +151,7 @@ object SpeakableText {
             val formula = if ((c == '$' || c == '\\') && formulas.size < MAX_FORMULAS) MathText.at(text, i) else null
             if (formula != null) {
                 out.append(FORMULA_MARK + formulas.size)
-                formulas += formula.latex.replace(Regex("\\s+"), " ")
+                formulas += words(formula.latex) ?: formula.latex.replace(Regex("\\s+"), " ")
                 i = formula.end
             } else {
                 out.append(c)

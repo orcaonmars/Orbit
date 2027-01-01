@@ -485,7 +485,15 @@ internal fun ConversationDrawerContent(
                     }
                     if (showProjects) {
                         item(key = "section-projects", contentType = "header") {
-                            DrawerSectionTitle(uiResources.getString(R.string.ui_projects), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                            Column(Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)) {
+                                DrawerSectionTitle(uiResources.getString(R.string.ui_projects))
+                                if (mainList && projects.isEmpty() && state.panelProblems[SavedPanel.PROJECTS] == null) Text(
+                                    uiResources.getString(R.string.ui_projects_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
+                                )
+                            }
                         }
                         items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
                             val count = projectChatCounts[project.id] ?: 0

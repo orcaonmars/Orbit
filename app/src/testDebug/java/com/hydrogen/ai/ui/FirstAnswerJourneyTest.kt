@@ -25,6 +25,7 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.OpenRouterReturn
 import com.hydrogen.ai.network.OpenRouterSignIn
 import com.hydrogen.ai.network.OpenRouterSignInApi
 import com.hydrogen.ai.network.ModelListResult
@@ -77,7 +78,7 @@ class FirstAnswerJourneyTest {
             exchanges += code
             return ROUTER_KEY.takeIf { code == ONE_TIME_CODE }
         }
-        override suspend fun confirmMonthlyLimit(key: String): Boolean {
+        override suspend fun confirmLimit(key: String): Boolean {
             limitChecks += key
             return key == ROUTER_KEY && capConfirmed
         }
@@ -167,6 +168,7 @@ class FirstAnswerJourneyTest {
     }
 
     @After fun close() {
+        OpenRouterReturn.clear()
         host?.close()
         if (::model.isInitialized) model.viewModelScope.cancel()
     }
@@ -264,7 +266,7 @@ class FirstAnswerJourneyTest {
         assertEquals(existing, configs.loadConfig())
         assertEquals("previous-synthetic-key", keys.getToken(existing))
         compose.onNodeWithText("Check this phone").assertDoesNotExist()
-        compose.onNodeWithText("Sign in with OpenRouter").assertDoesNotExist()
+        compose.onNodeWithText("OpenRouter free models").assertDoesNotExist()
         assertEquals(0, phone.probes.get())
         assertTrue(pages.isEmpty() && hostedCalls.isEmpty())
     }
@@ -304,6 +306,15 @@ class FirstAnswerJourneyTest {
         assertTrue(hostedCalls.isEmpty())
     }
 
+    private fun openSignIn() {
+        tap("OpenRouter free models")
+        assertTrue("Nothing opens before Sign in", pages.isEmpty())
+        tap("Sign in with OpenRouter")
+    }
+    private fun useOneTimeCode() {
+        openSignIn()
+        tap("Use a one-time code instead")
+    }
     private fun enterCode(value: String) {
         val field = hasSetTextAction() and hasText("One-time code")
         shown(field)
@@ -315,17 +326,18 @@ class FirstAnswerJourneyTest {
         capConfirmed = false
         launch(null)
         assertTrue(pages.isEmpty())
-        tap("Sign in with OpenRouter")
-        val authPage = pages.single()
+        useOneTimeCode()
+        val authPage = pages.last()
+        assertFalse("A code to paste has no address to return to", authPage.contains("callback_url"))
         assertTrue(authPage.startsWith("https://openrouter.ai/auth?"))
         assertTrue(authPage.contains("key_label=Orbit"))
         enterCode(ONE_TIME_CODE)
-        shown(hasText("Check monthly limit"))
+        shown(hasText("Check the limit again"))
         assertEquals(listOf(ONE_TIME_CODE), exchanges.toList())
         assertFalse(keys.hasToken(configs.loadConfig()))
         assertTrue(hostedCalls.isEmpty())
         capConfirmed = true
-        tap("Check monthly limit")
+        tap("Check the limit again")
         until("Free route saved with the verified key") {
             val config = configs.loadConfig()
             config.modelId == "openrouter/free" && keys.getToken(config) == ROUTER_KEY
@@ -346,10 +358,30 @@ class FirstAnswerJourneyTest {
         assertTrue(savedTurns().flatten().none { it.second.contains(ONE_TIME_CODE) || it.second.contains(ROUTER_KEY) })
     }
 
+    @Test fun theBrowserBringsTheCodeBackWithoutPasting() {
+        launch(null)
+        openSignIn()
+        val page = android.net.Uri.parse(pages.single())
+        val callback = requireNotNull(page.getQueryParameter("callback_url"))
+        val state = requireNotNull(page.getQueryParameter("state"))
+        shown(hasText("Finish in the browser.", substring = true))
+        // Another app can open the same address, but doesn't know this sign-in's state.
+        assertTrue(OpenRouterReturn.offer(app.packageName, "$callback?code=$ONE_TIME_CODE&state=guessed"))
+        until("The wrong answer was dropped") { OpenRouterReturn.address.value == null }
+        assertTrue(exchanges.isEmpty())
+        assertTrue(OpenRouterReturn.offer(app.packageName, "$callback?code=$ONE_TIME_CODE&state=$state"))
+        until("Free route saved with the verified key") {
+            val config = configs.loadConfig()
+            config.modelId == "openrouter/free" && keys.getToken(config) == ROUTER_KEY
+        }
+        assertEquals(listOf(ONE_TIME_CODE), exchanges.toList())
+        assertFalse("Signing in sends no message", hostedCalls.contains(QUESTION))
+    }
+
     @Test fun cancelledSignInDoesNotTouchSettingsOrChats() {
         launch(null)
         val original = configs.loadConfig()
-        tap("Sign in with OpenRouter")
+        useOneTimeCode()
         val field = hasSetTextAction() and hasText("One-time code")
         shown(field)
         compose.onNode(field).performTextInput(ONE_TIME_CODE)
@@ -366,7 +398,7 @@ class FirstAnswerJourneyTest {
     @Test fun rejectedCodeNeverConfiguresAProviderOrSendsAMessage() {
         launch(null)
         val original = configs.loadConfig()
-        tap("Sign in with OpenRouter")
+        useOneTimeCode()
         enterCode("declined-example-code")
         shown(hasText("Restart sign-in") and hasClickAction())
         assertEquals(listOf("declined-example-code"), exchanges.toList())

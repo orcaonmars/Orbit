@@ -7,6 +7,8 @@
     <string name="fleet_goal_project">Project</string>
     <string name="fleet_goal_no_projects">Share a folder for Fleet on your PC, then try again.</string>
     <string name="fleet_goal_first_on_pc">Start its first goal on the PC.</string>
+    <string name="fleet_goal_defaults">Uses your PC’s default models.</string>
+    <string name="fleet_goal_defaults_help">These are the models you last used for a goal on this PC. Start a goal there to choose others for this project.</string>
     <string name="fleet_goal_models">Models</string>
     <string name="fleet_goal_lead">Lead: %1$s</string>
     <string name="fleet_goal_worker">Worker: %1$s</string>

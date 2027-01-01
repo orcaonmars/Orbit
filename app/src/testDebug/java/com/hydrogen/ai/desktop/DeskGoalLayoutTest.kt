@@ -227,4 +227,23 @@ class DeskGoalLayoutTest {
         compose.onNode(hasContentDescription("Goal")).performTextInput("Typed")
         compose.runOnIdle { assertEquals("Typed", form.goal); assertNull(form.capUsd) }
     }
+
+    @Test fun aNewProjectStartsWithThePcsDefaultModelsAndStillNeedsACap() {
+        form.goal = "Add a total"
+        show(GOAL_OFFER.replace("\"name\":\"Greenhouse\"", "\"name\":\"Greenhouse\",\"choice\":\"choice-d\",\"use\":" +
+            "{\"lead\":{\"provider\":\"OpenAI\",\"model\":\"gpt-5.5\"},\"workers\":[{\"provider\":\"OpenAI\",\"model\":\"gpt-5.5\"}]," +
+            "\"preset\":\"balanced\",\"paid\":true,\"defaults\":true}"))
+        fits("Uses your PC’s default models.")
+        compose.onNodeWithText("Greenhouse").performScrollTo().assertIsEnabled().performClick()
+        fits("These are the models you last used for a goal on this PC. Start a goal there to choose others for this project.")
+        draft().assertIsNotEnabled()
+        compose.onNodeWithText("Spending cap (US$)").performScrollTo().performTextInput("2")
+        draft().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            val use = sent.single().project.use!!
+            assertEquals("choice-d" to "balanced", use.choice to use.preset)
+            assertTrue(use.defaults)
+            assertEquals(2.0, sent.single().capUsd, 0.0)
+        }
+    }
 }

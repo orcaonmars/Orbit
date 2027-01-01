@@ -99,12 +99,13 @@ internal class OnDeviceBackend(
         return saved
     }
 
-    private suspend fun sendLocal(request: ChatDispatchRequest, config: RelayConfig,
+    private suspend fun sendLocal(whole: ChatDispatchRequest, config: RelayConfig,
         onStreamDelta: suspend (StreamDelta) -> Unit, onSaved: (Double) -> Unit): ChatDispatchResult = withContext(Dispatchers.IO) {
         val id = config.modelId
-        if (request.attachments.isNotEmpty() || request.messages.any { it.attachments.isNotEmpty() } ||
-            request.tools.isNotEmpty() || request.toolRounds.isNotEmpty() || request.hostedSearch != null)
+        val history = textOnlyHistory(whole.messages.filterNot { it.comparison })
+        if (history == null || whole.tools.isNotEmpty() || whole.toolRounds.isNotEmpty() || whole.hostedSearch != null)
             return@withContext ChatDispatchResult.Failure(error(PhoneIssue.TEXT_ONLY))
+        val request = whole.copy(messages = history, attachments = emptyList())
         if (!lock.tryLock()) return@withContext ChatDispatchResult.Failure(error(PhoneIssue.BUSY))
         var emitted = false
         var fileUse: java.io.Closeable? = null
