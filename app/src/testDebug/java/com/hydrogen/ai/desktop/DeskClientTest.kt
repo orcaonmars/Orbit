@@ -212,6 +212,37 @@ class DeskClientTest {
         assertTrue(failure is DeskFailure)
     }
 
+    @Test fun aGoalWithAPictureGetsMoreTimeThanOneWithout() = runBlocking {
+        withTimeout(20_000) {
+            val offer = Json.parseToJsonElement(GOAL_OFFER_LOOK).goalOffer()
+            for (picture in listOf(DeskGoalPicture(ByteArray(600_000) { it.toByte() }), null)) DeskTestPeer().use { peer ->
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadStart = true, leadPicture = true) {
+                        val start = read("fleet.lead.start")
+                        assertEquals(if (picture == null) null else 800_000, start["picture"]?.let { start.string("picture").length })
+                        // Longer than an ordinary request may take.
+                        Thread.sleep(2_500)
+                        if (picture != null) reply("""{"run":"run-2"}""")
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    val client = DeskClient(timeoutMs = 1_500, pictureMs = 15_000)
+                    var result: Result<String>? = null
+                    runCatching {
+                        client.run(peer.target, identity, peer.offer, {}) {
+                            result = runCatching { client.newGoal(DeskGoalStart(offer.projects.first(), "Fix it", 2.0, null, picture)) }
+                            throw Done()
+                        }
+                    }
+                    if (picture != null) assertEquals("run-2", result!!.getOrThrow())
+                    else assertTrue(result!!.exceptionOrNull() is DeskFailure)
+                }
+                host.await()
+            }
+        }
+    }
+
     @Test fun closingAPairedSessionReleasesAnOutstandingRequest() = runBlocking {
         withTimeout(6000) {
             DeskTestPeer().use { peer ->

@@ -558,6 +558,33 @@ class DesktopLayoutTest {
         fits("Lead: drafted a plan")
     }
 
+    private fun guidedCard(run: DeskLeadRun, events: MutableList<String>) = show {
+        DeskLeadCard(run, "session", true, guide = { task, note, _ -> events.add("guide ${task?.number} $note") },
+            retry = { note, _ -> events.add("retry $note") }, update = { events.add("update") }) { _, _, _ -> }
+    }
+
+    @Test fun leadCardSendsGuidanceToTheChosenWork() {
+        val events = mutableListOf<String>()
+        guidedCard(leadRun { it.replace("plan-review", "running").replace("\"log\":", "\"notes\":[{\"text\":\"Use CSV\",\"task\":2}],\"log\":") }, events)
+        for (text in listOf("Your guidance", "2. Use CSV")) fits(text)
+        press("Guide the work")
+        compose.onNodeWithText("Send guidance").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("What should the workers know?").performScrollTo().performTextInput("Keep it short")
+        press("Send guidance")
+        compose.runOnIdle { assertEquals(listOf("guide null Keep it short"), events) }
+    }
+
+    @Test fun leadCardOffersAnotherTryAndTheFilesInTheWay() {
+        val events = mutableListOf<String>()
+        guidedCard(leadRun { it.replace("plan-review", "ready").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"").replaceFirst("\"state\":\"waiting\"", "\"state\":\"failed\"")
+            .replaceFirst("\"attempt\":0", "\"attempt\":1").replace("\"full\":", "\"canReview\":true,\"canRetry\":true,\"clash\":[\"src/a.md\"],\"full\":") }, events)
+        for (text in listOf("Your branch changed these files too, so this result can’t be applied yet.", "src/a.md",
+            "Finished tasks stay and aren’t paid for again. New attempts count toward the same cap.")) fits(text)
+        press("Redo these on my version")
+        press("Try unfinished work again")
+        compose.runOnIdle { assertEquals(listOf("update", "retry "), events) }
+    }
+
     private fun spending(amounts: String) = leadRun { it.replace("\"spentUsd\":0.01", amounts) }
 
     @Test fun leadCardSaysWhichPartOfTheSpendingIsUnknown() {

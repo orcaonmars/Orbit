@@ -44,6 +44,14 @@ project’s first goal there. If a finished run left copies whose changes never 
 asks you before a new goal deletes them. **Draft a plan** sends the goal once. Making the plan can cost money, within the
 cap. No worker starts until you approve the plan.
 
+#### Fix a bug from a screenshot
+
+Once your phone has connected to a PC that takes screenshots for Fleet, Android’s share sheet shows **Fix on my PC** for a
+picture. It opens the goal page with the screenshot and a goal you can change. The page shows the picture and names the one
+model that reads it. Your PC gets a smaller copy without the original’s hidden details, and only when you press
+**Draft a plan**. Check that it shows nothing private first. The plan then shows what the model saw. Approve it, and review
+and apply the finished changes as below.
+
 If the connection drops while the goal is on its way, Orbit reads the current run after reconnecting and says whether the
 goal arrived. It doesn’t send the goal again by itself. What you wrote stays until you close Orbit or remove the PC.
 
