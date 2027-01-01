@@ -15,13 +15,50 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Read the exact portable file through the same size-limited reader as the picker. */
+/** The exact portable file as text. */
 internal fun ChatBackupCodec.encode(conversations: List<Conversation>, nowEpochMs: Long): String {
     val prepared = prepare(conversations, nowEpochMs) as ChatBackupFile.Ready
-    return (prepared.open().use(::readText) as ChatBackupCodec.ReadResult.Success).text
+    return prepared.open().use { it.readBytes() }.decodeToString(throwOnInvalidSequence = true)
 }
 
+internal fun ChatBackupCodec.decode(text: String): ChatBackupCodec.DecodeResult = decode(text.byteInputStream())
+internal fun ConversationFileCodec.decode(text: String, json: Json): ConversationFileCodec.Decoded = decode(text.byteInputStream(), json)
+
 class ChatBackupCodecTest {
+    private val tooLarge = ChatBackupCodec.DecodeResult.Failure("The file is too large to import.")
+    private val emptyEnvelope get() = listOf(conversation("a", 5L, message("1")))
+
+    private class Spaces(private var left: Long) : java.io.InputStream() {
+        override fun read(): Int = if (left-- > 0) ' '.code else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = minOf(len.toLong(), left).toInt()
+            b.fill(' '.code.toByte(), off, off + n)
+            left -= n
+            return n
+        }
+    }
+
+    @Test
+    fun theFileIsExactlyWhatEveryOlderVersionWrote() {
+        val chats = listOf(conversation("a", 5L, message("1")), conversation("b", 6L, message("2").copy(content = "“中🚀\n\\")))
+        val older = Json { encodeDefaults = true }.encodeToString(ChatBackup.serializer(), ChatBackup(exportedAtEpochMs = 42L, conversations = chats))
+        assertEquals(older, ChatBackupCodec.encode(chats, 42L))
+    }
+
+    @Test
+    fun aFortyMegabyteHistoryBacksUpAndRestores() {
+        val text = "The lake was quiet and the light stayed long after supper. ".repeat(1_700)
+        val chats = (0 until 400).map { i -> conversation("c$i", i + 1L, message("$i").copy(content = "$i $text")) }
+        assertTrue(chats.sumOf { it.messages.single().content.length } > 40_000_000)
+        val file = ChatBackupCodec.prepare(chats, 42L) as ChatBackupFile.Ready
+        val written = java.io.ByteArrayOutputStream()
+        assertTrue(file.writeVerified({ written }, { written.toByteArray().inputStream() }))
+        assertTrue(written.size() > 40_000_000)
+        val restored = ChatBackupCodec.decode(written.toByteArray().inputStream()) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(chats.map { it.id to it.messages.single().content.length }, restored.conversations.map { it.id to it.messages.single().content.length })
+        assertEquals(0, restored.damagedChats)
+    }
 
     private fun message(id: String, status: MessageStatus = MessageStatus.COMPLETED, withAttachment: Boolean = false) =
         ChatMessage(
@@ -270,13 +307,13 @@ class ChatBackupCodecTest {
 
     @Test
     fun largeBackupExportedByThisAppStillImports() {
-        // Data preservation: a backup within MAX_IMPORT_CHARS must not be refused for its conversation/message count.
+        // Data preservation: a backup within MAX_BACKUP_BYTES must not be refused for its conversation/message count.
         // 5,001 chats x 10 messages exceeds the caps a reviewed candidate proposed (5,000 chats / 50,000 messages).
         val chats = (0 until 5_001).map { i ->
             conversation("c$i", i.toLong(), *(0 until 10).map { j -> message("${i}_$j") }.toTypedArray())
         }
         val encoded = ChatBackupCodec.encode(chats, nowEpochMs = 1L)
-        assertTrue(encoded.length <= ChatBackupCodec.MAX_IMPORT_CHARS)
+        assertTrue(encoded.length <= ChatBackupCodec.MAX_BACKUP_BYTES)
         val decoded = ChatBackupCodec.decode(encoded) as ChatBackupCodec.DecodeResult.Success
         assertEquals(5_001, decoded.conversations.size)
         assertEquals(50_010, decoded.conversations.sumOf { it.messages.size })
@@ -284,35 +321,32 @@ class ChatBackupCodecTest {
 
     @Test
     fun oversizedFileIsStillRejectedBeforeParsing() {
-        val raw = " ".repeat(ChatBackupCodec.MAX_IMPORT_CHARS) + "x"
-        assertTrue(ChatBackupCodec.decode(raw) is ChatBackupCodec.DecodeResult.Failure)
+        assertEquals(tooLarge, ChatBackupCodec.decode(Spaces(ChatBackupCodec.MAX_BACKUP_BYTES + 1L)))
     }
 
     @Test
     fun oversizedMultibyteExportReportsTooLargeInsteadOfInvalidJson() {
-        val payload = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
+        val payload = "\u4E2D".repeat(ChatBackupCodec.MAX_CHAT_BYTES / 3 + 10)
         val oversized = conversation("a", 5L, message("1").copy(content = payload))
         val result = ChatBackupCodec.prepare(listOf(oversized), 42L) as ChatBackupFile.Failure
         assertEquals(BackupNotice.TOO_LARGE, result.notice)
         // A file made by an older build still receives the original precise import error.
         val encoded = Json.encodeToString(ChatBackup.serializer(), ChatBackup(conversations = listOf(oversized)))
-        assertTrue(encoded.length < ChatBackupCodec.MAX_IMPORT_CHARS)
-        assertEquals(
-            ChatBackupCodec.ReadResult.Failure("The file is too large to import."),
-            ChatBackupCodec.readText(encoded.byteInputStream())
-        )
+        assertTrue(encoded.length < ChatBackupCodec.MAX_CHAT_BYTES)
+        assertEquals(tooLarge, ChatBackupCodec.decode(encoded))
     }
 
     @Test
     fun exactUtf8BackupFitsAndOneMoreByteFailsBeforeSaving() {
         fun source(text: String) = listOf(conversation("a", 5L, message("1").copy(content = text)))
         val sample = "\u4E2D\uD83D\uDE80\n\""
-        val remaining = ChatBackupCodec.MAX_IMPORT_BYTES - ChatBackupCodec.encode(source(sample), 42L).toByteArray().size
+        val around = ChatBackupCodec.encode(emptyEnvelope, 42L).toByteArray().size - Json { encodeDefaults = true }
+            .encodeToString(Conversation.serializer(), emptyEnvelope.single()).toByteArray().size
+        val remaining = ChatBackupCodec.MAX_CHAT_BYTES + around - ChatBackupCodec.encode(source(sample), 42L).toByteArray().size
         val text = sample + "\u4E2D".repeat(remaining / 3) + "x".repeat(remaining % 3)
         val document = ChatBackupCodec.prepare(source(text), 42L) as ChatBackupFile.Ready
-        val read = document.open().use(ChatBackupCodec::readText) as ChatBackupCodec.ReadResult.Success
-        assertEquals(ChatBackupCodec.MAX_IMPORT_BYTES, read.text.toByteArray().size)
-        val restored = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(ChatBackupCodec.MAX_CHAT_BYTES + around, document.open().use { it.readBytes() }.size)
+        val restored = document.open().use(ChatBackupCodec::decode) as ChatBackupCodec.DecodeResult.Success
         assertTrue(text == restored.conversations.single().messages.single().content)
         assertTrue(ChatBackupCodec.prepare(source(text + "x"), 42L) is ChatBackupFile.Failure)
     }
@@ -328,12 +362,9 @@ class ChatBackupCodecTest {
 
     @Test
     fun byteLimitPlusOneIsRejectedBeforeDecoding() {
-        val limit = ChatBackupCodec.MAX_IMPORT_BYTES
-        val bytes = ByteArray(limit + 1) { ' '.code.toByte() }
-        assertEquals(
-            ChatBackupCodec.ReadResult.Failure("The file is too large to import."),
-            ChatBackupCodec.readText(ByteArrayInputStream(bytes))
-        )
+        val good = ChatBackupCodec.encode(listOf(conversation("a", 5L, message("1"))), nowEpochMs = 42L).toByteArray()
+        val padded = java.io.SequenceInputStream(good.inputStream(), Spaces(ChatBackupCodec.MAX_BACKUP_BYTES + 1L - good.size))
+        assertEquals(tooLarge, ChatBackupCodec.decode(padded))
     }
 
     @Test
@@ -342,10 +373,8 @@ class ChatBackupCodecTest {
         val encoded = ChatBackupCodec.encode(
             listOf(conversation("a", 5L, message("1").copy(content = content))), nowEpochMs = 42L
         ).toByteArray(Charsets.UTF_8)
-        val bytes = ByteArray(ChatBackupCodec.MAX_IMPORT_BYTES) { ' '.code.toByte() }
-        encoded.copyInto(bytes)
-        val read = ChatBackupCodec.readText(ByteArrayInputStream(bytes)) as ChatBackupCodec.ReadResult.Success
-        val decoded = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        val padded = java.io.SequenceInputStream(encoded.inputStream(), Spaces(ChatBackupCodec.MAX_BACKUP_BYTES.toLong() - encoded.size))
+        val decoded = ChatBackupCodec.decode(padded) as ChatBackupCodec.DecodeResult.Success
         assertEquals(content, decoded.conversations.single().messages.single().content)
     }
 
@@ -360,8 +389,8 @@ class ChatBackupCodecTest {
             }
         }
         assertEquals(
-            ChatBackupCodec.ReadResult.Failure("Import failed: could not read the file."),
-            ChatBackupCodec.readText(input)
+            ChatBackupCodec.DecodeResult.Failure("Import failed: could not read the file."),
+            ChatBackupCodec.decode(input)
         )
         assertEquals(1, calls)
     }
@@ -379,10 +408,8 @@ class ChatBackupCodecTest {
 
             override fun close() { closed = true }
         }
-        val read = ChatBackupCodec.readText(input) as ChatBackupCodec.ReadResult.Success
-        assertEquals(encoded, read.text)
+        val decoded = ChatBackupCodec.decode(input) as ChatBackupCodec.DecodeResult.Success
         assertFalse(closed)
-        val decoded = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
         assertEquals(content, decoded.conversations.single().messages.single().content)
     }
 
@@ -398,8 +425,8 @@ class ChatBackupCodecTest {
             }
         }
         assertEquals(
-            ChatBackupCodec.ReadResult.Failure("Import failed: could not read the file."),
-            ChatBackupCodec.readText(input)
+            ChatBackupCodec.DecodeResult.Failure("Import failed: could not read the file."),
+            ChatBackupCodec.decode(input)
         )
     }
 

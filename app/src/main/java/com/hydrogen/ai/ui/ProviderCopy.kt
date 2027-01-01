@@ -369,7 +369,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.queue_full,
             R.string.queue_needs_review,
             R.string.locale_your_saved_chats_came_from_a_newer_version,
-            R.string.locale_your_chats_file_is_too_large_to_read,
+            R.string.locale_orbit_couldn_t_read_all_of_your_saved,
             R.string.locale_orbit_couldn_t_back_up_the_damaged_chats,
             R.string.locale_orbit_couldn_t_read_your_saved_chats_so,
             R.string.locale_orbit_couldn_t_safely_read_your_unsent_drafts,

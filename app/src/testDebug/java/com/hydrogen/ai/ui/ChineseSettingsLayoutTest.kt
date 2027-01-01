@@ -394,7 +394,7 @@ class ChineseSettingsLayoutTest {
             copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
         assertEquals("Unknown text. Orbit also tried your 1 backup key.",
             copy.message("Unknown text. Orbit also tried your 1 backup key."))
-        assertEquals("对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。",
+        assertEquals("Orbit 无法读取全部已保存的对话。旧的对话文件已保留，可以在设置中导出。",
             copy.message(ChatsLoadProblem(recoveryLimited = true).notice))
         assertEquals("有 2 个已保存的对话和 1 条消息无法读取，未予载入。副本保留在此手机上。",
             copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))

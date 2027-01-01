@@ -125,6 +125,8 @@ fun StudioSettingsScreen(
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
+    /** Chats files that couldn't be read whole: when each was kept, and how to save it elsewhere. */
+    oldChats: List<Pair<String, () -> Unit>> = emptyList(),
     /** Off while the page slides away, so a second Back reaches what is under it. */
     backEnabled: Boolean = true,
     onDismiss: () -> Unit
@@ -206,7 +208,10 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_export),
                 stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.EXPORT)
-        ),
+        ) + oldChats.map { (kept, save) ->
+            SettingsDestination(stringResource(R.string.old_chats_file), stringResource(R.string.old_chats_file_hint, kept),
+                OrbitIcons.File, save, actsHere = true, searchKeywords = StudioSettingsSearchKeywords.RESTORE)
+        },
         stringResource(R.string.studio_settings_information) to updateRows + listOf(
             SettingsDestination(stringResource(R.string.studio_settings_about), icon = OrbitIcons.Info, open = onAbout,
                 searchKeywords = StudioSettingsSearchKeywords.ABOUT)

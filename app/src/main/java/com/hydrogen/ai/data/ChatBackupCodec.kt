@@ -7,20 +7,12 @@ import com.hydrogen.ai.model.MessageVersions
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.FileAttachPolicy
 import java.io.InputStream
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Required
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 
 @Serializable
 data class ChatBackup(
@@ -41,35 +33,18 @@ data class ChatBackup(
 object ChatBackupCodec {
     const val FORMAT = "hydrogen-chat-backup"
     const val VERSION = 1
-    const val MAX_IMPORT_CHARS = 20_000_000
-    /** The existing picker byte cap; separate from the String decoder's character cap. */
-    const val MAX_IMPORT_BYTES = MAX_IMPORT_CHARS
+    /** One chat. Chats are written and read one at a time, so this is what bounds memory. */
+    const val MAX_CHAT_BYTES = ConversationFileCodec.MAX_CHAT_BYTES
+    /** The whole file. */
+    const val MAX_BACKUP_BYTES = 200_000_000
     private const val MAX_VERSION_DEPTH = 64
+    private const val TOO_LARGE = "The file is too large to import."
     private const val NOT_READABLE = "This file isn't a readable Orbit chat backup."
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         prettyPrint = false
-    }
-
-    sealed interface ReadResult {
-        data class Success(val text: String) : ReadResult
-        data class Failure(val reason: String) : ReadResult
-    }
-
-    /** Reads the picked backup without closing the caller's stream. JSON decoding stays separate. */
-    fun readText(input: InputStream): ReadResult {
-        return try {
-            val bytes = FileAttachPolicy.readUpTo(input, MAX_IMPORT_BYTES)
-            if (FileAttachPolicy.isTruncatedBySize(bytes.size, MAX_IMPORT_BYTES)) {
-                ReadResult.Failure("The file is too large to import.")
-            } else {
-                ReadResult.Success(bytes.decodeToString(throwOnInvalidSequence = true))
-            }
-        } catch (_: IOException) {
-            ReadResult.Failure("Import failed: could not read the file.")
-        }
     }
 
     sealed interface DecodeResult {
@@ -89,31 +64,30 @@ object ChatBackupCodec {
     data class MergeResult(val conversations: List<Conversation>, val added: Int, val skipped: Int)
 
     /** Run before opening the picker. No document or temporary file exists for a rejected export. */
-    @OptIn(ExperimentalSerializationApi::class)
     internal fun prepare(conversations: List<Conversation>, nowEpochMs: Long): ChatBackupFile {
         val saved = conversations.filter { chat ->
             !chat.temporary && chat.messages.any { it.status != MessageStatus.STAGED }
         }
         if (saved.isEmpty()) return ChatBackupFile.Failure(BackupNotice.NOTHING_TO_SAVE)
-        // Project one chat at a time. A large history can hit the byte limit early.
-        val portable = object : AbstractList<Conversation>() {
-            override val size get() = saved.size
-            override fun get(index: Int) = portableCopy(saved[index])
-        }
         val invalid = ChatBackupFile.Failure(BackupNotice.NOT_PORTABLE)
         return try {
             val target = BackupBuffer()
-            target.buffered(64 * 1024).use {
-                json.encodeToStream(ChatBackup(exportedAtEpochMs = nowEpochMs, conversations = portable), it)
+            target.write("""{"format":"$FORMAT","version":$VERSION,"exportedAtEpochMs":$nowEpochMs,"conversations":[""".toByteArray())
+            val ids = HashSet<String>()
+            saved.forEachIndexed { index, chat ->
+                val portable = portableCopy(chat)
+                val bytes = json.encodeToString(Conversation.serializer(), portable).toByteArray()
+                if (bytes.size > MAX_CHAT_BYTES) throw BackupBuffer.TooLarge()
+                // Check the actual bytes against restore's identity and nested-history rules. A UTF-8 writer can
+                // replace an unmatched surrogate without throwing, so compare every portable field too.
+                val decoded = json.decodeFromString(Conversation.serializer(), bytes.decodeToString())
+                if (decoded != portable || decoded.id.isBlank() || !ids.add(decoded.id)) return invalid
+                if (sanitize(decoded).messages.isEmpty()) return invalid
+                if (index > 0) target.write(','.code)
+                target.write(bytes)
             }
-            val file = target.snapshot()
-            // Check the actual bytes against restore's version, identity and nested-history rules.
-            val decoded = file.open().use { json.decodeFromStream<ChatBackup>(it) }
-            // A UTF-8 writer can replace an unmatched surrogate without throwing. Check every
-            // portable field before restore sanitizes paths, attachments and in-flight status.
-            if (decoded.conversations != portable) return invalid
-            val restored = validate(decoded)
-            if (restored is DecodeResult.Success && restored.conversations.size == saved.size) file else invalid
+            target.write("]}".toByteArray())
+            target.snapshot()
         } catch (_: BackupBuffer.TooLarge) {
             ChatBackupFile.Failure(BackupNotice.TOO_LARGE)
         } catch (_: Exception) {
@@ -137,7 +111,7 @@ object ChatBackupCodec {
         return messages.mapNotNull { message ->
             if (message.status == MessageStatus.STAGED) return@mapNotNull null
             // A single outsized field must not become the serializer's new scratch buffer.
-            if (message.content.length > MAX_IMPORT_BYTES) throw BackupBuffer.TooLarge()
+            if (message.content.length > MAX_CHAT_BYTES) throw BackupBuffer.TooLarge()
             message.copy(
                 spend = emptyList(),
                 photoCoverage = null,
@@ -155,43 +129,59 @@ object ChatBackupCodec {
         localUri = ""
     )
 
-    fun decode(text: String): DecodeResult {
-        if (text.length > MAX_IMPORT_CHARS) return DecodeResult.Failure("The file is too large to import.")
-        val normalized = text.removePrefix("\uFEFF")
-        if (normalized.isBlank()) return DecodeResult.Failure("The file is empty.")
-        val backup = try {
-            json.decodeFromString<ChatBackup>(normalized)
-        } catch (_: Exception) {
-            return salvage(normalized)
-        } catch (_: StackOverflowError) {
-            // Versions nest, so a crafted file could nest them deep enough to overflow the decoder.
-            return DecodeResult.Failure(NOT_READABLE)
+    /**
+     * Reads the picked backup chat by chat, without closing the caller's stream. One damaged chat must not cost the rest,
+     * but a file that breaks off is refused as a whole: nobody could tell what is missing from it.
+     */
+    fun decode(input: InputStream): DecodeResult {
+        var format: String? = null
+        var version: Int? = null
+        var tooLarge = false
+        var notText = false
+        val read = ConversationFileCodec.ChatReader(json)
+        val end = try {
+            ChatListScan(Limited(input), MAX_CHAT_BYTES).run(
+                field = { name, value ->
+                    if (name == "format") format = value else if (name == "version") version = value.toIntOrNull()
+                    if ('\uFFFD' in name + value) notText = true
+                },
+                chat = { bytes ->
+                    if (bytes == null) tooLarge = true
+                    else read.add(try { bytes.decodeToString(throwOnInvalidSequence = true) } catch (_: CharacterCodingException) { null })
+                    if (read.memoryRanOut) throw OutOfMemoryError()
+                }
+            )
+        } catch (_: BackupBuffer.TooLarge) {
+            return DecodeResult.Failure(TOO_LARGE)
+        } catch (_: IOException) {
+            return DecodeResult.Failure("Import failed: could not read the file.")
         }
-        return validate(backup)
-    }
-
-    /** One damaged chat must not cost the rest of a backup, and a newer file must say so whatever its shape. */
-    private fun salvage(text: String): DecodeResult {
-        val root = try {
-            json.parseToJsonElement(text) as? JsonObject
-        } catch (_: Exception) {
-            null
-        } catch (_: StackOverflowError) {
-            null
-        } ?: return DecodeResult.Failure(NOT_READABLE)
-        val format = (root["format"] as? JsonPrimitive)?.contentOrNull
-        val version = (root["version"] as? JsonPrimitive)?.intOrNull
-        if (format == null || version == null) return DecodeResult.Failure(NOT_READABLE)
-        headerProblem(format, version)?.let { return it }
-        val items = root["conversations"] as? JsonArray ?: return DecodeResult.Failure(NOT_READABLE)
-        val read = ConversationFileCodec.readChats(items, null, json)
-        if (read.conversations.isEmpty()) return DecodeResult.Failure(NOT_READABLE)
-        return when (val result = validate(ChatBackup(format, version, conversations = read.conversations))) {
+        if (end == ChatListScan.End.BLANK) return DecodeResult.Failure("The file is empty.")
+        val foundFormat = format
+        val foundVersion = version
+        if (end == ChatListScan.End.BROKEN || notText || foundFormat == null || foundVersion == null) return DecodeResult.Failure(NOT_READABLE)
+        // A newer file must say so whatever its shape.
+        headerProblem(foundFormat, foundVersion)?.let { return it }
+        if (tooLarge) return DecodeResult.Failure(TOO_LARGE)
+        if (end == ChatListScan.End.NO_LIST || (read.kept.isEmpty() && read.skippedChats > 0)) return DecodeResult.Failure(NOT_READABLE)
+        return when (val result = validate(read.kept)) {
             is DecodeResult.Failure -> result
             is DecodeResult.Success -> result.copy(
-                damagedChats = result.damagedChats + (read.problem?.skippedChats ?: 0),
-                damagedMessages = read.problem?.skippedMessages ?: 0
+                damagedChats = result.damagedChats + read.skippedChats,
+                damagedMessages = read.skippedMessages
             )
+        }
+    }
+
+    /** Stops at the size limit, so an endless file ends too. */
+    private class Limited(private val input: InputStream) : InputStream() {
+        private var remaining = MAX_BACKUP_BYTES.toLong()
+        override fun read(): Int = error("Read in blocks")
+        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+            val n = input.read(bytes, offset, length)
+            if (n > 0) remaining -= n
+            if (remaining < 0) throw BackupBuffer.TooLarge()
+            return n
         }
     }
 
@@ -202,11 +192,9 @@ object ChatBackupCodec {
         else -> null
     }
 
-    private fun validate(backup: ChatBackup): DecodeResult {
-        headerProblem(backup.format, backup.version)?.let { return it }
-        // No count caps here: the file is already fully decoded (bounded by MAX_IMPORT_CHARS), so a count cap
-        // would add no parsing safety and could refuse a large backup that this same app exported.
-        val sources = backup.conversations.filter { it.id.isNotBlank() }.distinctBy { it.id }
+    private fun validate(conversations: List<Conversation>): DecodeResult {
+        // No count caps here: a count cap could refuse a large backup that this same app exported.
+        val sources = conversations.filter { it.id.isNotBlank() }.distinctBy { it.id }
         val restored = mutableListOf<Conversation>()
         val files = mutableMapOf<String, Int>()
         var damaged = 0
@@ -229,7 +217,7 @@ object ChatBackupCodec {
             return DecodeResult.Failure("Some message versions in this backup are damaged or nested too deeply to load.")
         }
         return DecodeResult.Success(restored, damagedChats = damaged,
-            emptyChats = backup.conversations.size - restored.size - damaged, files = files)
+            emptyChats = conversations.size - restored.size - damaged, files = files)
     }
 
     fun merge(existing: List<Conversation>, imported: List<Conversation>): MergeResult {

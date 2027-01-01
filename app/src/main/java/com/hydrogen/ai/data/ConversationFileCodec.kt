@@ -2,17 +2,16 @@ package com.hydrogen.ai.data
 
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
+import java.io.InputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /**
  * What a load of the saved chats file could not read. [unreadable] means the file as a whole was not a chats file
  * (not JSON, or no chat list in it); otherwise [skippedChats] chats and [skippedMessages] messages inside chats that
- * were kept had to be left out.
+ * were kept had to be left out. [recoveryLimited] means the file broke off or didn't fit in memory, so more may be missing.
  */
 data class ChatsLoadProblem(
     val unreadable: Boolean = false,
@@ -26,8 +25,8 @@ data class ChatsLoadProblem(
     val notice: String
         get() = when {
             newerSchemaVersion != null -> "Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged."
-            recoveryLimited -> "Your chats file is too large to read. The original is unchanged, but new changes can't be saved for now."
             preservationFailed -> "Orbit couldn't copy the damaged chats file, which is still on this phone. Free up storage to save changes again."
+            recoveryLimited -> "Orbit couldn't read all of your saved chats. Your old chats file was kept. You can export it in Settings."
             unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
                 "${count(skippedChats, "saved chat")} and ${count(skippedMessages, "message")} couldn't be read and were left out. A copy is kept on this phone."
@@ -42,7 +41,7 @@ data class ChatsLoadProblem(
  * Reads conversations.json as forgivingly as it can, so one damaged chat (a half-written file, a value a newer or
  * older Orbit wrote differently) never costs every other chat or stops the app from starting. A chat that can't be
  * read whole is retried message by message, keeping the messages that can be read; a chat that still can't be read
- * is left out. Pure and Android-free so it is unit-tested, including against a file written by Orbit 0.1.
+ * is left out. Chats are read one at a time, whatever the size of the file. Pure and Android-free so it is unit-tested, including against a file written by Orbit 0.1.
  */
 object ConversationFileCodec {
 
@@ -50,30 +49,58 @@ object ConversationFileCodec {
 
     data class Decoded(val conversations: List<Conversation>, val problem: ChatsLoadProblem?)
 
-    fun decode(raw: String, json: Json): Decoded {
-        val normalized = raw.removePrefix("\uFEFF")
-        if (normalized.isBlank()) return Decoded(emptyList(), null)
-        val root = guard { json.parseToJsonElement(normalized) } as? JsonObject
+    /** Above this, one chat is left out rather than read: no chat this app can write comes near it. */
+    const val MAX_CHAT_BYTES = 20_000_000
+
+    /**
+     * Reads [input] chat by chat, so the size of the whole file doesn't matter. When the file breaks off, the chats before
+     * the break are returned with [ChatsLoadProblem.recoveryLimited] set, because nothing can say how many came after it.
+     */
+    fun decode(input: InputStream, json: Json): Decoded {
+        var version: Int? = null
+        val chats = ChatReader(json)
+        val end = ChatListScan(input, MAX_CHAT_BYTES).run(
+            field = { name, value -> if (name == "schemaVersion") version = value.toIntOrNull() },
+            chat = { bytes -> chats.add(bytes?.decodeToString()) }
+        )
+        if (end == ChatListScan.End.BLANK) return Decoded(emptyList(), null)
         // A newer version need not store conversations in an array. Recognize the
         // version before interpreting its contents so an ordinary save cannot replace it.
-        val newerSchema = (root?.get("schemaVersion") as? JsonPrimitive)?.intOrNull?.takeIf { it > SCHEMA_VERSION }
-        val items = root?.get("conversations") as? JsonArray
-            ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true, newerSchemaVersion = newerSchema))
-        return readChats(items, newerSchema, json)
+        val newerSchema = version?.takeIf { it > SCHEMA_VERSION }
+        val broken = end == ChatListScan.End.BROKEN
+        if (end == ChatListScan.End.NO_LIST || (broken && chats.kept.isEmpty())) {
+            return Decoded(emptyList(), ChatsLoadProblem(unreadable = true, newerSchemaVersion = newerSchema,
+                recoveryLimited = chats.memoryRanOut))
+        }
+        val limited = broken || chats.memoryRanOut
+        val problem = if (limited || chats.skippedChats > 0 || chats.skippedMessages > 0 || newerSchema != null) {
+            ChatsLoadProblem(skippedChats = chats.skippedChats, skippedMessages = chats.skippedMessages,
+                newerSchemaVersion = newerSchema, recoveryLimited = limited)
+        } else {
+            null
+        }
+        return Decoded(chats.kept, problem)
     }
 
-    /** Every chat in [items] that can be read, whole or message by message, and a count of what could not. */
-    internal fun readChats(items: JsonArray, newerSchema: Int?, json: Json): Decoded {
+    /** Keeps every chat that can be read, whole or message by message, and counts what could not. */
+    internal class ChatReader(private val json: Json) {
         val kept = mutableListOf<Conversation>()
         var skippedChats = 0
+            private set
         var skippedMessages = 0
-        for (item in items) {
-            val whole = guard { json.decodeFromJsonElement(Conversation.serializer(), item) }
-            if (whole != null) {
-                kept += whole
-                continue
+            private set
+        var memoryRanOut = false
+            private set
+
+        /** Null for a chat that is too large or not text. */
+        fun add(text: String?) {
+            val repaired = if (text == null) null else try {
+                guard { json.decodeFromString(Conversation.serializer(), text) }?.let { it to 0 }
+                    ?: guard { json.parseToJsonElement(text) }?.let { repair(it, json) }
+            } catch (_: OutOfMemoryError) {
+                memoryRanOut = true
+                null
             }
-            val repaired = repair(item, json)
             if (repaired == null) {
                 skippedChats++
             } else {
@@ -81,12 +108,6 @@ object ConversationFileCodec {
                 skippedMessages += repaired.second
             }
         }
-        val problem = if (skippedChats > 0 || skippedMessages > 0 || newerSchema != null) {
-            ChatsLoadProblem(skippedChats = skippedChats, skippedMessages = skippedMessages, newerSchemaVersion = newerSchema)
-        } else {
-            null
-        }
-        return Decoded(kept, problem)
     }
 
     /** The chat with its unreadable messages left out, and how many were left out; null when even that fails. */

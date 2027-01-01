@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.data.maskSecretToken
+import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
@@ -10,6 +11,7 @@ import com.hydrogen.ai.model.MessageVersions
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SystemPromptPolicy
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -391,6 +393,26 @@ fun ChatViewModel.setArchived(conversationId: String, archived: Boolean) {
             startConversation(project)
         }
     }
+}
+
+/** Photos that were left behind when Orbit closed. Only called after chats and drafts were both read without a problem. */
+internal fun ChatViewModel.sweepStrayAttachments() {
+    val store = pictureStore ?: return
+    viewModelScope.launch(Dispatchers.IO) { store.sweepStray { attachmentsInUse() } }
+}
+
+/** Every photo this screen knows of, or null while it can't say. */
+private fun ChatViewModel.attachmentsInUse(): List<AttachmentManifestItem>? {
+    val state = _uiState.value
+    if (state.isLoading || state.isDeletingLocalData || state.importingPhotoChats.isNotEmpty()) return null
+    return state.conversations.flatMap { chat -> MessageVersions.everyMessage(chat.messages).flatMap { it.attachments }.toList() } +
+        state.stagedAttachments +
+        state.draftBeforeEdit?.attachments.orEmpty() +
+        state.parkedDrafts.values.flatMap { it.attachments } +
+        state.unsentEdits.values.flatMap { chat -> chat.edits.values.flatMap { it.attachments } } +
+        lastSavedDrafts.orEmpty().values.flatMap { draft ->
+            draft.attachments + draft.pendingMessages.flatMap { it.attachments } + draft.edits.flatMap { it.attachments }
+        }
 }
 
 /** Serialize snapshot creation through publication, not just the disk writes. */

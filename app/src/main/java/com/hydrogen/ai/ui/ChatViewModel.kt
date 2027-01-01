@@ -178,6 +178,9 @@ class ChatViewModel(
     /** Last persisted stream checkpoint per in-flight assistant message, bounding disk writes during streaming. */
     internal val streamBuffers = java.util.concurrent.ConcurrentHashMap<String, StreamBuffer>()
     internal val streamCheckpoints = java.util.concurrent.ConcurrentHashMap<String, StreamCheckpoint>()
+    /** True while a reply that is being written is saved, and the reply to save after that. Main thread only. */
+    internal var checkpointing = false
+    internal var nextCheckpoint: String? = null
     internal var approvalPollJob: Job? = null
     internal var workTaskPollJob: Job? = null
     internal var companionConnectionJob: Job? = null
@@ -380,6 +383,7 @@ class ChatViewModel(
                     memoryEnabled = panels.memoryEnabled
                 ).withEditReopened(initialActive)
             }
+            if (loaded.isNotEmpty() && loadProblem == null && draftsLoaded && draftStore.lastLoadNotice() == null) sweepStrayAttachments()
         }
     }
 

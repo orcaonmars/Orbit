@@ -4,17 +4,27 @@ import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.R
 
 import android.content.res.Resources
+import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ChatBackupFile
+import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.model.Conversation
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
@@ -108,7 +118,7 @@ internal fun BackupNotice.localizedText(resources: Resources): String = resource
     BackupNotice.REPLY_RUNNING -> R.string.ui_wait_for_the_reply_to_finish_or_tap_stop
     BackupNotice.NOTHING_TO_SAVE -> R.string.ui_no_saved_messages_to_back_up_yet
     BackupNotice.NOT_PORTABLE -> R.string.ui_orbit_couldn_t_verify_this_backup_save_individual_chats
-    BackupNotice.TOO_LARGE -> R.string.ui_backup_exceeds_20_mb_save_chats_as_markdown_for
+    BackupNotice.TOO_LARGE -> R.string.ui_backup_too_large
     BackupNotice.OUT_OF_MEMORY -> R.string.ui_not_enough_memory_for_a_backup_close_other_apps
     BackupNotice.PICKER_UNAVAILABLE -> R.string.ui_couldn_t_open_the_file_picker_try_again
     BackupNotice.LOCATION_REFUSED -> R.string.ui_choose_a_different_backup_location
@@ -144,6 +154,47 @@ internal fun rememberBackupExporter(session: ChatBackupExport): () -> Unit {
     return {
         scope.launch(main) {
             session.begin { picker.launch("orbit-chats-backup.json") }?.let(::notify)
+        }
+    }
+}
+
+/** The chats files Orbit kept because it couldn't read all of them, each with a tap that saves a copy elsewhere. */
+@Composable
+internal fun rememberOldChats(): List<Pair<String, () -> Unit>> {
+    val context = LocalContext.current
+    val resources by rememberUpdatedState(LocalResources.current)
+    val scope = rememberCoroutineScope()
+    val files by produceState(emptyList<File>()) {
+        value = withContext(Dispatchers.IO) { FileConversationStore.keptCopies(File(context.filesDir, FileConversationStore.FOLDER)) }
+    }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val file = files.firstOrNull { it.name == chosen }
+        chosen = null
+        if (uri == null || file == null) return@rememberLauncherForActivityResult
+        if (!isExternalDocument(uri, context.packageName)) {
+            OrbitNotices.show(resources.getString(R.string.ui_choose_a_different_backup_location))
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    ChatBackupFile.Ready { file.inputStream() }.writeVerified(
+                        { context.contentResolver.openOutputStream(uri, "wt") }, { context.contentResolver.openInputStream(uri) })
+                }.getOrDefault(false)
+            }
+            OrbitNotices.show(resources.getString(if (saved) R.string.old_chats_file_saved
+                else R.string.ui_couldn_t_save_and_verify_this_backup_try_another))
+        }
+    }
+    return files.map { file ->
+        DateUtils.formatDateTime(context, file.lastModified(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR) to {
+            chosen = file.name
+            try {
+                picker.launch("orbit-old-chats.json")
+            } catch (_: android.content.ActivityNotFoundException) {
+                OrbitNotices.show(resources.getString(R.string.ui_couldn_t_open_the_file_picker_try_again))
+            }
         }
     }
 }
