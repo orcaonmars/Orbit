@@ -616,8 +616,8 @@ private fun CompanionApprovalCard(
         ) {
             // "Approval " stays at the start: QA scripts match it on screen.
             Text(
-                text = "Approval request: " +
-                    (WorkActionType.values().firstOrNull { it.wireName == approval.actionType }?.displayName ?: approval.actionType),
+                text = LocalResources.current.getString(R.string.companion_approval_request,
+                    WorkActionType.values().firstOrNull { it.wireName == approval.actionType }?.displayName ?: approval.actionType),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -880,14 +880,15 @@ private fun WorkTaskResultPreview(
                 val endOffset = startOffset + bytesRead
                 val encodingLabel = result.encoding?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()
                 Text(
-                    text = "File: ${result.fileName ?: "Shared file"}, $startOffset..$endOffset/$totalBytes B$encodingLabel" +
-                        if (result.truncated) " (truncated)" else "",
+                    text = uiResources.getString(if (result.truncated) R.string.companion_file_part_cut else R.string.companion_file_part,
+                        result.fileName ?: uiResources.getString(R.string.companion_shared_file),
+                        "$startOffset..$endOffset/$totalBytes B$encodingLabel"),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 result.sha256?.takeIf { it.isNotBlank() }?.let { digest ->
                     Text(
-                        text = "SHA-256: ${digest.take(16)}...",
+                        text = uiResources.getString(R.string.companion_sha256, digest.take(16)),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = OrbitFonts.Mono,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -53,13 +53,29 @@ class ShareIntentParserTest {
     }
 
     @Test
-    fun nonImageStreamsAreNotRead() {
-        val shared = ShareIntentParser.parse(send, "application/pdf", null, null, listOf("content://docs/1"))!!
-        assertTrue(shared.isEmpty)
-        assertEquals(1, shared.droppedItems)
+    fun documentsGoTheWayOfTheFilesButton() {
+        val pdf = ShareIntentParser.parse(send, "application/pdf", null, null, listOf("content://docs/1"))!!
+        assertEquals(listOf("content://docs/1"), pdf.fileUris)
+        assertTrue(pdf.imageUris.isEmpty())
+        assertFalse(pdf.isEmpty)
+        assertEquals(0, pdf.droppedItems)
+        // A text file from a file manager has the type of shared words, but its words are in the stream.
+        val note = ShareIntentParser.parse(send, "text/plain", null, null, listOf("content://docs/note.txt"))!!
+        assertEquals(listOf("content://docs/note.txt"), note.fileUris)
         val onlyFile = ShareIntentParser.parse(send, "image/png", null, null, listOf("FILE:///sdcard/x.png"))!!
         assertTrue(onlyFile.imageUris.isEmpty())
         assertEquals(1, onlyFile.droppedItems)
+    }
+
+    @Test
+    fun aMixedShareKeepsPhotosAndDocumentsButNeverOrbitsOwnFiles() {
+        val shared = ShareIntentParser.parse(sendMultiple, "*/*", "Compare these", null, listOf(
+            "content://media/1", "content://docs/2.pdf", "content://docs/2.pdf", "file:///data/secret",
+            "content://com.hydrogen.ai.fileprovider/documents/x.pdf"))!!
+        assertEquals(listOf("content://media/1", "content://docs/2.pdf"), shared.fileUris)
+        assertEquals("Compare these", shared.text)
+        assertEquals(2, shared.droppedItems)
+        assertEquals(0, shared.repeated)
     }
 
     @Test

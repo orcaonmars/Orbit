@@ -876,6 +876,14 @@
     <string name="ui_previous_version">上一个版本</string>
     <string name="ui_progress">进度</string>
     <string name="ui_progress_updates_while_you_re_here_review_file_changes">停留在此页时会更新进度。请在电脑上审核文件更改。</string>
+    <string name="reply_interrupted_partial">Orbit 关闭时回复中断。上方是已收到的文字。</string>
+    <string name="reply_interrupted_nothing">Orbit 关闭时回复中断，尚未收到任何内容。</string>
+    <string name="companion_approval_request">批准请求：%1$s</string>
+    <string name="companion_file_part">文件：%1$s，%2$s</string>
+    <string name="companion_file_part_cut">文件：%1$s，%2$s（已截断）</string>
+    <string name="companion_shared_file">共享文件</string>
+    <string name="companion_sha256">SHA-256：%1$s…</string>
+    <string name="ui_projects_hint">把同一件事的对话放在一起，并配上专属的说明和文件。</string>
     <string name="ui_projects">项目</string>
     <string name="ui_push_to_talk_03fc694">按住说话</string>
     <string name="ui_read_files_in_folders_your_pc_shares_your_pc">读取电脑共享文件夹中的文件。每次读取都要在电脑上批准。</string>

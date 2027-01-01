@@ -897,6 +897,14 @@
     <string name="ui_previous_version">Previous version</string>
     <string name="ui_progress">Progress</string>
     <string name="ui_progress_updates_while_you_re_here_review_file_changes">Progress updates while you’re here. Review file changes on your PC.</string>
+    <string name="reply_interrupted_partial">The reply stopped when Orbit closed. The text above is what arrived.</string>
+    <string name="reply_interrupted_nothing">The reply stopped when Orbit closed. None of it had arrived.</string>
+    <string name="companion_approval_request">Approval request: %1$s</string>
+    <string name="companion_file_part">File: %1$s, %2$s</string>
+    <string name="companion_file_part_cut">File: %1$s, %2$s (truncated)</string>
+    <string name="companion_shared_file">Shared file</string>
+    <string name="companion_sha256">SHA-256: %1$s…</string>
+    <string name="ui_projects_hint">Keep chats about one thing together, with their own instructions and files.</string>
     <string name="ui_projects">Projects</string>
     <string name="ui_push_to_talk_03fc694">Push to talk</string>
     <string name="ui_read_files_in_folders_your_pc_shares_your_pc">Read files in folders your PC shares. Your PC approves each read.</string>

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.profile
 import androidx.compose.ui.test.assertIsEnabled
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.hydrogen.ai.ondevice.PhoneModelOffer
@@ -150,5 +151,22 @@ class PhoneLocalModelOptionsTest {
         }
         compose.onNodeWithText("On this phone").assertDoesNotExist()
         compose.onNodeWithText("Download model").assertDoesNotExist()
+    }
+
+    @Test fun theWelcomeDownloadQueuesTheOfferedFile() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context, androidx.work.Configuration.Builder().build())
+        compose.setContent {
+            HydrogenAITheme {
+                val actions = rememberPhoneModelActions(canSelect = true) {}
+                CompositionLocalProvider(LocalPhoneHardware provides { PhoneHardware(true, 8_000_000_000L) },
+                    LocalPhoneModelActions provides actions) { PhoneModelRecommendation() }
+            }
+        }
+        compose.onNodeWithText("Download model").assertIsEnabled().performClick()
+        compose.onNode(hasText("Download model") and hasAnyAncestor(isDialog())).performClick()
+        val name = phoneDownloadName(context.profile, PhoneOffers.TWO)
+        assertTrue(name.endsWith(PhoneOffers.TWO.sha256))
+        compose.waitUntil(10_000) { androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get().size == 1 }
     }
 }

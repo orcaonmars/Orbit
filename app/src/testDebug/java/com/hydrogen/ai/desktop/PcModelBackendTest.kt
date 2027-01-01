@@ -63,7 +63,7 @@ class PcModelBackendTest {
         says(MessageRole.ASSISTANT, "In autumn."), says(MessageRole.USER, "How deep?"))
 
     /** Pairs once, then runs [use] against a PC that follows [scenario]. */
-    private fun withPc(models: Boolean = true, scenario: DeskEndpoint.() -> Unit, use: suspend (ChatBackend) -> Unit) = runBlocking {
+    private fun withPc(models: Boolean = true, silenceMs: Long = 120_000, firstWordMs: Long = 300_000, scenario: DeskEndpoint.() -> Unit, use: suspend (ChatBackend) -> Unit) = runBlocking {
         withTimeout(30_000) {
             DeskTestPeer().use { peer ->
                 val key = DeskIdentity.create().privateKey
@@ -76,7 +76,7 @@ class PcModelBackendTest {
                         DeskClient().use { client -> client.run(peer.target, me, peer.offer, {}) { throw Paired() } }
                     }
                 } catch (_: Paired) { }
-                val pc = PcModelBackend(PcModelLink(Vault(peer.target, key))) { it.detail ?: it.issue.name }
+                val pc = PcModelBackend(PcModelLink(Vault(peer.target, key)), firstWordMs, silenceMs) { it.detail ?: it.issue.name }
                 use(RoutingChatBackend(Never, Never, Never, pcBackend = pc))
                 host.await()
             }
@@ -274,4 +274,42 @@ class PcModelBackendTest {
     }
 
     private fun <T : Any> assertNotNullValue(value: T?): T { assertNotNull(value); return value!! }
+
+    @Test fun anOlderPictureBecomesANoteForATextModel() = withPc(scenario = {
+        val chat = read("models.chat")
+        assertEquals(listOf("What is this?\n\n[Attached here earlier, and not visible to you: tulip.jpg]", "A tulip.", "How deep?"),
+            chat.getValue("messages").jsonArray.map { it.jsonObject.string("text") })
+        assertFalse(chat.toString().contains("file:///"))
+        reply()
+        event(chat.string("run"), """"delta":"Three times its height."""")
+        event(chat.string("run"), """"done":true""")
+        expectClose()
+    }) { backend ->
+        val photo = AttachmentManifestItem(id = "p", displayName = "tulip.jpg", mimeType = "image/jpeg", sizeBytes = 1L, localUri = "file:///p")
+        val chat = request(says(MessageRole.USER, "What is this?").copy(attachments = listOf(photo)),
+            says(MessageRole.ASSISTANT, "A tulip."), says(MessageRole.USER, "How deep?")).copy(attachments = listOf(photo))
+        assertEquals("Three times its height.", (backend.sendChat(chat, config, null) as ChatDispatchResult.Success).assistantText)
+    }
+
+    @Test fun silenceAfterAWordEndsAsALostLinkAndHangsUp() = withPc(silenceMs = 300, scenario = {
+        val run = read("models.chat").also { reply() }.string("run")
+        event(run, """"delta":"One"""")
+        expectClose()
+    }) { backend ->
+        val seen = StringBuilder()
+        val result = backend.sendChat(question, config, null) { seen.append(it.textDelta) } as ChatDispatchResult.Failure
+        assertEquals("One", seen.toString())
+        assertEquals(ProviderErrorCategory.INTERRUPTED, result.error.category)
+        assertTrue(result.unsafeToRepeat)
+    }
+
+    @Test fun aModelThatIsStillLoadingHasLongerThanOneThatStoppedWriting() = withPc(silenceMs = 100, scenario = {
+        val run = read("models.chat").also { reply() }.string("run")
+        Thread.sleep(600)
+        event(run, """"delta":"Ready"""")
+        event(run, """"done":true""")
+        expectClose()
+    }) { backend ->
+        assertEquals("Ready", (backend.sendChat(question, config, null) as ChatDispatchResult.Success).assistantText)
+    }
 }

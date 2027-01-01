@@ -14,6 +14,8 @@ internal object OlderCopy {
         "Your message was sent, but the connection ended before a reply arrived." to R.string.error_lost_sent,
         "The reply started, but the connection ended before it was complete." to R.string.error_lost_reply_started,
         "Enter the service's address, starting with https://, in Models and providers." to R.string.ui_enter_the_service_s_address_starting_with_https_in,
+        "Previous status was STREAMING; partial response preserved without fabrication." to R.string.reply_interrupted_partial,
+        "Previous status was DISPATCHED; partial response preserved without fabrication." to R.string.reply_interrupted_nothing,
         "Orbit closed before this reply finished. The service may still have finished and counted it. Tap " +
             "Try again to send it again." to R.string.reply_interrupted_outcome_unknown,
         "The service took too long to finish. Tap Try again or try a smaller model." to R.string.ui_the_service_took_too_long_to_finish_tap_try,

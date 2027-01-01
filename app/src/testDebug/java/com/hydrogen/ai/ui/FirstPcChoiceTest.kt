@@ -71,4 +71,17 @@ class FirstPcChoiceTest {
             compose.runOnIdle { assertEquals(0, effects) }
         } finally { LocalServerPresets.pcHost = previous }
     }
+
+    @Test fun theWelcomeScreenHasOneMainButtonAndThreeRows() {
+        compose.setContent {
+            EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        val choices = listOf("OpenRouter free models", "A model on your PC", "More providers")
+        for (row in choices) compose.onNodeWithText(row).assertExists()
+        for (older in listOf("LM Studio", "Ollama", "Orbit Desktop")) compose.onNodeWithText(older).assertDoesNotExist()
+        val ways = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { node ->
+            node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString(" ")
+        }
+        assertEquals(4, ways.count { way -> choices.any(way::contains) || "Gemini" in way })
+    }
 }

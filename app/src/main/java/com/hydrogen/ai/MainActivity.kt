@@ -44,6 +44,8 @@ import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.ChatViewModel
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.io.File
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
             pendingQuickAction = QuickActionIntents.take(intent)
         } else {
             pendingFix = savedInstanceState.getString(FIX_PICTURE)
+            pendingShare = savedInstanceState.getString(SHARE)?.let { runCatching { Json.decodeFromString<SharedContent>(it) }.getOrNull() }
             pendingQuickAction = QuickAction.entries.firstOrNull { it.name == savedInstanceState.getString(QUICK_ACTION) }
         }
 
@@ -234,6 +237,7 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
         pendingFix?.let { outState.putString(FIX_PICTURE, it) }
+        pendingShare?.let { outState.putString(SHARE, Json.encodeToString(it)) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
     }
 
@@ -249,6 +253,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
         const val FIX_PICTURE = "pendingFixPicture"
+        const val SHARE = "pendingShare"
         const val QUICK_ACTION = "pendingLauncherAction"
 
         // The same scrims enableEdgeToEdge() uses by default (only visible with 3-button navigation).

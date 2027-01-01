@@ -208,6 +208,7 @@ private fun DeskGoalProjects(form: DeskGoalForm, offer: DeskGoalOffer, ready: Bo
                 Column(Modifier.weight(1f)) {
                     Text(project.folder.name, style = OrbitTheme.type.bodyLarge, color = if (project.use == null) OrbitTheme.colors.muted else OrbitTheme.colors.text)
                     if (project.use == null) DeskHint(uiResources.getString(R.string.fleet_goal_first_on_pc))
+                    else if (project.use.defaults) DeskHint(uiResources.getString(R.string.fleet_goal_defaults))
                 }
             }
         }
@@ -225,7 +226,7 @@ private fun DeskGoalModels(use: DeskGoalUse) {
         }
         DeskHint(uiResources.getString(R.string.fleet_goal_preset, presets[use.preset]?.let { uiResources.getString(it) } ?: use.preset))
         if (use.localFirst) DeskHint(uiResources.getString(R.string.fleet_goal_local_first))
-        DeskHint(uiResources.getString(R.string.fleet_goal_models_help))
+        DeskHint(uiResources.getString(if (use.defaults) R.string.fleet_goal_defaults_help else R.string.fleet_goal_models_help))
     }
 }
 

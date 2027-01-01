@@ -194,7 +194,19 @@ fun ChatScreen(
     // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.
     LaunchedEffect(sharedContent) {
         val shared = sharedContent ?: return@LaunchedEffect
-        viewModel.receiveShare(shared) { index ->
+        val importFiles: suspend (String, List<String>) -> Unit = { target, uris ->
+            // A mixed share has no single type: its photos go with the photos, without the limit on documents.
+            val (photos, files) = withContext(Dispatchers.IO) {
+                uris.map { it.toUri() }.partition { uri ->
+                    runCatching { app.contentResolver.getType(uri) }.getOrNull()?.startsWith("image/", ignoreCase = true) == true
+                }
+            }
+            if (photos.isNotEmpty()) viewModel.importPhotos(target, photos.size, intoDraft = true) { attachmentStorage.importContentUri(app, photos[it]) }
+            if (files.isNotEmpty()) {
+                importDocuments(app, files, target, viewModel, DocumentImporter(attachmentStorage), attachmentStorage, intoDraft = true)
+            }
+        }
+        viewModel.receiveShare(shared, importFiles) { index ->
             attachmentStorage.importContentUri(app, shared.imageUris[index].toUri(), shared.declaredImageType)
         }
         onSharedContentConsumed()
