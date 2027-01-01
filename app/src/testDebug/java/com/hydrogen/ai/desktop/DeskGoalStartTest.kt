@@ -99,6 +99,82 @@ class DeskGoalStartTest {
         assertEquals(listOf(DeskLeadAction.Approve, DeskLeadAction.Decline), phone.lead!!.actions)
     }
 
+    private val shot = DeskGoalPicture(byteArrayOf(1, 2, 3, 4))
+
+    @Test fun aSharedScreenshotConnectsOpensTheGoalAndGoesOutOnOnePress() = scenario({
+        accept(fleetLead = true, leadStart = true, leadPicture = true) {
+            read("tasks.list"); reply("[]")
+            expectClose()
+        }
+    }, {
+        accept(pairing = false, fleetLead = true, leadStart = true, leadPicture = true) {
+            read("tasks.list"); reply("[]")
+            fleet()
+            offer(GOAL_OFFER_LOOK)
+            val start = read("fleet.lead.start")
+            assertEquals(setOf("type", "id", "folder", "folderName", "goal", "choice", "capUsd", "picture"), start.keys)
+            assertEquals("AQIDBA==", start.string("picture"))
+            assertEquals("Fix it", start.string("goal"))
+            reply("""{"run":"run-2"}""")
+            fleet(started)
+            expectClose()
+        }
+    }) { peer, phone ->
+        phone.load(); phone.idle()
+        phone.connect(peer.offer, peer.target.address)
+        until { !phone.busy && phone.info != null }
+        phone.disconnect()
+        phone.load(); phone.idle()
+        var taken = 0
+        phone.openFix(shot, "Fix it") { taken++ }
+        until { !phone.busy && phone.goalForm?.offer != null }
+        assertEquals(1, taken)
+        val form = phone.goalForm!!
+        assertSame(shot, form.picture)
+        assertEquals("local/reader-7b", form.project!!.look!!.model)
+        assertNull(form.ready())
+        form.cap = "2"
+        phone.startGoal(form, form.ready()!!)
+        until { !phone.busy && phone.lead?.id == "run-2" }
+        assertNull(phone.goalForm)
+    }
+
+    @Test fun aSharedScreenshotKeepsWordsTheOwnerWrote() = scenario({
+        accept(fleetLead = true, leadStart = true, leadPicture = true) {
+            read("tasks.list"); reply("[]")
+            fleet()
+            offer(GOAL_OFFER_LOOK)
+            fleet()
+            offer(GOAL_OFFER_LOOK)
+            expectClose()
+        }
+    }) { peer, phone ->
+        phone.open(peer)
+        val form = phone.write("The total is cut off")
+        phone.closeGoal()
+        phone.openFix(shot, "Fix it") {}
+        until { !phone.busy && phone.goalForm != null }
+        assertSame(form, phone.goalForm)
+        assertEquals("The total is cut off", form.goal)
+        assertSame(shot, form.picture)
+    }
+
+    @Test fun aPcThatTakesNoScreenshotsIsNotAsked() = scenario({
+        accept(fleetLead = true, leadStart = true) {
+            read("tasks.list"); reply("[]")
+            expectClose()
+        }
+    }) { peer, phone ->
+        phone.load(); phone.idle()
+        phone.connect(peer.offer, peer.target.address)
+        until { !phone.busy && phone.info != null }
+        var taken = 0
+        phone.openFix(shot, "Fix it") { taken++ }
+        until { !phone.busy && taken == 1 }
+        assertEquals(FIX_UNSUPPORTED, phone.problem)
+        assertNull(phone.goalForm)
+    }
+
     @Test fun aPcWithoutTheFlagIsNeverAsked() = scenario({
         accept(fleetLead = true) {
             read("tasks.list"); reply("[]")
