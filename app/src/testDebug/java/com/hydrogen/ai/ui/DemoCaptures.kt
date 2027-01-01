@@ -361,7 +361,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
         val folder = File(app.filesDir, "hydrogen_attachments")
         val photos = DemoFares.photos(app.filesDir)
         photos.forEachIndexed { index, photo ->
-            File(folder, photo.fileName).copyTo(File(OUT, "fares/fare-%03d.png".format(java.util.Locale.ROOT, index + 1)))
+            File(folder, photo.displayName).copyTo(File(OUT, "fares/fare-%03d.png".format(java.util.Locale.ROOT, index + 1)))
         }
     }
 
