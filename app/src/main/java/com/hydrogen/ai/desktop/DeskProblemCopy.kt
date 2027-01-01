@@ -22,6 +22,7 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         LEAD_GONE -> R.string.fleet_lead_problem_gone
         SETTINGS_GONE -> R.string.pc_settings_gone
         SETTINGS_UNCONFIRMED -> R.string.pc_settings_unconfirmed
+        FIX_UNSUPPORTED -> R.string.fleet_fix_unsupported
         GOAL_UNSURE -> R.string.fleet_goal_problem_unsure
         GOAL_UNREAD -> R.string.fleet_goal_problem_unread
         GOAL_REFUSED -> R.string.fleet_goal_problem_refused

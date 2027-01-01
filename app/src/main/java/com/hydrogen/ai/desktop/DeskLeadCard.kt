@@ -128,6 +128,10 @@ internal fun DeskLeadCard(
         Text(if (run.canReview) uiResources.getString(R.string.fleet_lead_phase_ready_here) else uiResources.word(phaseText, run.phase),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
         if (run.shownProblem.isNotBlank()) OrbitProblem(run.shownProblem)
+        if (reviewing && run.shot.isNotBlank()) {
+            Text(uiResources.getString(R.string.fleet_lead_shot), style = type.titleSmall, color = colors.text)
+            DeskHint(run.shot)
+        }
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
         val spent = run.spentUsd ?: 0.0

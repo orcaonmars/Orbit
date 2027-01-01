@@ -1,6 +1,8 @@
 package com.hydrogen.ai.desktop
 
 import android.content.res.Resources
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,11 +23,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -43,10 +49,13 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.HoldToDictate
 import com.hydrogen.ai.ui.voice.rememberInAppSpeech
 
+private val SHOT_HEIGHT = 240.dp
+
 /** The refusals the owner can act on, in the phone's language. Any other sentence is shown as the PC wrote it. */
 private val refusals = mapOf(
     "This goal looks like it holds a key or password. Take it out first." to R.string.fleet_goal_refused_key,
     "The models for this project changed. Look at them again." to R.string.fleet_goal_refused_models,
+    "None of this project’s models can read a screenshot. Send the goal without it, or choose other models on the PC." to R.string.fleet_goal_shot_blind,
     "The last run changed. Look at it again." to R.string.fleet_goal_refused_last,
     "Clear the last run on the PC first." to R.string.fleet_goal_last_on_pc,
     "Finish or stop the current run first." to R.string.fleet_goal_refused_busy,
@@ -132,6 +141,10 @@ private fun DeskGoalFields(form: DeskGoalForm, offer: DeskGoalOffer, session: An
         if (form.over > 0) OrbitProblem(uiResources.getQuantityString(R.plurals.fleet_goal_over, form.over, form.over), warning = true)
         HoldToDictate(speech, session to form, form.goal, ready) { form.goal = it }
     }
+    form.picture?.let {
+        OrbitDivider()
+        DeskGoalShot(it, form.project, ready) { form.picture = null }
+    }
     OrbitDivider()
     DeskGoalProjects(form, offer, ready)
     val use = form.project?.use
@@ -156,6 +169,25 @@ private fun DeskGoalFields(form: DeskGoalForm, offer: DeskGoalOffer, session: An
     val start = form.ready()
     OrbitButton(uiResources.getString(R.string.fleet_goal_draft), { start?.let(draft) }, Modifier.fillMaxWidth(),
         enabled = ready && start != null && !speech.active)
+}
+
+/** The picture as it goes out, and the one model that gets it. */
+@Composable
+private fun DeskGoalShot(picture: DeskGoalPicture, project: DeskGoalProject?, ready: Boolean, remove: () -> Unit) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val bitmap = remember(picture) { BitmapFactory.decodeByteArray(picture.jpeg, 0, picture.jpeg.size)?.asImageBitmap() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s)) {
+        DeskHeading(uiResources.getString(R.string.fleet_goal_shot))
+        bitmap?.let {
+            Image(it, uiResources.getString(R.string.fleet_goal_shot_shown), Modifier.heightIn(max = SHOT_HEIGHT).clip(OrbitTheme.shapes.m))
+        }
+        val look = project?.look
+        if (look != null) DeskHint(uiResources.getString(R.string.fleet_goal_shot_look, uiResources.goalModel(look)))
+        else if (project != null) OrbitProblem(uiResources.getString(R.string.fleet_goal_shot_blind), warning = true)
+        DeskHint(uiResources.getString(R.string.fleet_goal_shot_help))
+        OrbitButton(uiResources.getString(R.string.fleet_goal_shot_remove), remove, enabled = ready, style = OrbitButtonStyle.Secondary)
+    }
 }
 
 @Composable

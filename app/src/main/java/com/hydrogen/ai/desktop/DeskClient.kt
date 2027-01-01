@@ -4,6 +4,7 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +78,8 @@ internal data class DeskReview(val task: String, val step: DeskStep) {
  */
 internal class DeskClient(
     private val timeoutMs: Long = 15_000,
+    /** A picture has to be uploaded within this too. Giving up early could leave a paid run the phone knows nothing about. */
+    private val pictureMs: Long = 60_000,
     private val pingMs: Long = 30_000
 ) : AutoCloseable, SyncPc {
     private val socket = Socket(Proxy.NO_PROXY)
@@ -136,7 +139,7 @@ internal class DeskClient(
                 }
             } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.", network = true)
             pageSupported = info.fleetReadPage
-            if (info.fileReview) fileReads = DeskFileReads(::request)
+            if (info.fileReview) fileReads = DeskFileReads { type, fields -> request(type, fields = fields) }
             val connected = checkNotNull(wire)
             coroutineScope {
                 launch {
@@ -165,7 +168,7 @@ internal class DeskClient(
         }
     }
 
-    private suspend fun request(type: String, fields: JsonObjectBuilder.() -> Unit = {}): JsonElement =
+    private suspend fun request(type: String, allowMs: Long = timeoutMs, fields: JsonObjectBuilder.() -> Unit = {}): JsonElement =
         gate.withLock {
             val id = nextId++
             val body = buildJsonObject {
@@ -178,7 +181,7 @@ internal class DeskClient(
             try {
                 // A close may race registration or a queued request. Never send on a stale session.
                 val connected = wire?.takeUnless { socket.isClosed } ?: throw disconnected()
-                val response = withTimeoutOrNull(timeoutMs) {
+                val response = withTimeoutOrNull(allowMs) {
                     io { connected.send(body) }
                     reply.await()
                 } ?: throw DeskFailure("Your PC took too long to answer. Reconnect and check the task there.", network = true)
@@ -377,13 +380,14 @@ internal class DeskClient(
     suspend fun newGoal(start: DeskGoalStart): String {
         val use = requireNotNull(start.project.use)
         require(start.goal.isNotBlank() && start.goal.length <= GOAL_DRAFT_LIMIT)
-        val receipt = request("fleet.lead.start") {
+        val receipt = request("fleet.lead.start", if (start.picture == null) timeoutMs else pictureMs) {
             put("folder", start.project.folder.id.checkedId())
             put("folderName", start.project.folder.name)
             put("goal", start.goal)
             put("choice", use.choice)
             put("capUsd", start.capUsd)
             start.clear?.let { put("clear", it) }
+            start.picture?.let { put("picture", Base64.getEncoder().encodeToString(it.jpeg)) }
         }
         return runCatching { receipt.jsonObject.string("run").checkedId() }.getOrNull()
             ?: throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")

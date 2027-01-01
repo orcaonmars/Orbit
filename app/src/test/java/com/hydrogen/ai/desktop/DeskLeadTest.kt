@@ -11,6 +11,17 @@ import org.junit.Test
 class DeskLeadTest {
     private fun read(change: (String) -> String = { it }) = Json.parseToJsonElement(change(LEAD_REPLY)).leadRun()
 
+    @Test fun whatTheModelSawInAScreenshotIsPartOfThePlan() {
+        fun shot(text: String) = read { it.replace("\"commit\"", "\"shot\":\"$text\",\"commit\"") }!!
+        val run = shot("The total is cut off")
+        assertEquals("The total is cut off", run.shot)
+        assertEquals("plan-1", run.revision)
+        assertTrue(run.plan != read()!!.plan)
+        assertEquals("", read()!!.shot)
+        // An approval covers these words too, so a part that can't be shown leaves the decision to the PC.
+        assertNull(shot("a".repeat(1501)).revision)
+    }
+
     @Test fun readsThePlanAndOffersOnlyADecisionWhileItWaits() {
         val run = checkNotNull(read())
         assertEquals("Add a receipt column", run.goal)

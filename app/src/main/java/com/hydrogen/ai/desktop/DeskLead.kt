@@ -72,7 +72,7 @@ internal data class DeskLeadNote(val text: String, val task: Int?)
 internal data class DeskLeadPlan(
     val revision: String?, val goal: String, val folder: String, val commit: String, val provider: String, val model: String,
     val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any?>>, val models: List<DeskLeadModel>,
-    val notes: List<DeskLeadNote>
+    val notes: List<DeskLeadNote>, val shot: String
 )
 
 /** The PC’s own words, always last in its problem text. */
@@ -101,7 +101,9 @@ internal data class DeskLeadRun(
     /** The run ended with unfinished tasks and can go on with them. */
     val canRetry: Boolean = false,
     /** Files the owner's branch changed too. The result can’t be applied before a worker redid them. */
-    val clash: List<String> = emptyList()
+    val clash: List<String> = emptyList(),
+    /** What a model saw in the screenshot the goal came with. The plan was made from it. */
+    val shot: String = ""
 ) {
     /** Tasks that still take guidance. */
     val guidable get() = if (phase == "running" || phase == "interrupted")
@@ -119,7 +121,7 @@ internal data class DeskLeadRun(
     val programs get() = tasks.any { it.program != null }
 
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
-        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why, it.program, it.done) }, models, notes)
+        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why, it.program, it.done) }, models, notes, shot)
 
     val stage get() = when (phase) {
         "planning", "running" -> RunStage.RUNNING
@@ -193,6 +195,7 @@ internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
 
     val goal = shown(view.string("goal"), 1000)
     val folder = shown(view.string("folder"), 256)
+    val shot = shown(view.optionalText("shot"), 1500)
     val commit = shown(view.string("commit"), 40)
     val provider = shown(view.string("provider"), 80)
     val model = shown(view.string("model"), 256)
@@ -244,6 +247,6 @@ internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
         tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
         phase == "ready" && tasks.none { it.program != null } && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd"),
         notes, view["canRetry"] == JsonPrimitive(true),
-        (view["clash"] as? JsonArray).orEmpty().also { require(it.size <= 50) }.map { note(it.jsonPrimitive.also { path -> require(path.isString) }.content, 300) }
+        (view["clash"] as? JsonArray).orEmpty().also { require(it.size <= 50) }.map { note(it.jsonPrimitive.also { path -> require(path.isString) }.content, 300) }, shot
     )
 }

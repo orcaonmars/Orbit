@@ -146,6 +146,9 @@ internal class DeskController(
     /** Keeps what was written while the page is closed or the connection is lost. */
     private var goalKept: DeskGoalForm? = null
     private var resumeGoal = false
+    private class Fix(val picture: DeskGoalPicture, val words: String, val taken: () -> Unit)
+    /** A shared screenshot that waits for a connection. */
+    private var fix: Fix? = null
     private var pairingVersion = 0L
     private var job: Job? = null
     private var operations: Channel<Operation>? = null
@@ -354,6 +357,7 @@ internal class DeskController(
                             refreshFleet()
                             goalKept?.takeIf { resumeGoal }?.let { showGoal(it) }
                         }
+                        takeFix()
                     }
                 }
                 serve(client, channel)
@@ -829,6 +833,47 @@ internal class DeskController(
             if (kept?.problem != GOAL_UNSURE) kept?.problem = null
             showGoal(kept ?: DeskGoalForm(pairingVersion))
         }
+    }
+
+    /** Opens the goal page with a shared screenshot, connecting first when needed. This only reads. */
+    fun openFix(picture: DeskGoalPicture, words: String, taken: () -> Unit) {
+        if (busy || saved == null) return
+        fix = Fix(picture, words, taken)
+        if (info == null) connect() else submit(forFiles = true) { takeFix() }
+    }
+
+    /** A lost connection keeps the screenshot for the next one. An answer from the PC settles it. */
+    private suspend fun DeskClient.takeFix() {
+        val next = fix ?: return
+        if (info?.fleetLeadPicture != true) {
+            settleFix(next)
+            problem = FIX_UNSUPPORTED
+            return
+        }
+        leaveTask()
+        filePage = null
+        alertFocus = null
+        resumeFleet = true
+        showingFleet = true
+        try {
+            refreshFleet()
+        } catch (refusal: DeskRefusal) {
+            settleFix(next)
+            throw refusal
+        }
+        val form = goalKept?.takeIf { it.pairing == pairingVersion } ?: DeskGoalForm(pairingVersion)
+        if (form.problem != GOAL_UNSURE) form.problem = null
+        form.picture = next.picture
+        // Words the owner already wrote stay.
+        if (form.goal.isBlank()) form.goal = next.words
+        goalKept = form
+        settleFix(next)
+        showGoal(form)
+    }
+
+    private fun settleFix(done: Fix) {
+        if (fix === done) fix = null
+        done.taken()
     }
 
     /** Reads the projects again after a failed read. */
