@@ -22,6 +22,8 @@ internal enum class DeskDraft(val label: String, val spokenLabel: String, val li
     Answer("Your answer", "answer", FLEET_ANSWER_LIMIT),
     Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT),
     LeadNote("What should change? (optional)", "plan changes", LEAD_NOTE_LIMIT, R.string.fleet_lead_note_label),
+    LeadGuide("What should the workers know?", "guidance", LEAD_NOTE_LIMIT, R.string.fleet_lead_guide_note),
+    LeadRetry("What should be different? (optional)", "change for the next try", LEAD_NOTE_LIMIT, R.string.fleet_lead_retry_note),
     LeadBack("What should change?", "change request", LEAD_NOTE_LIMIT, R.string.fleet_lead_back_note),
     LeadComment("What should change here?", "comment", LEAD_NOTE_LIMIT, R.string.fleet_lead_comment_note)
 }
