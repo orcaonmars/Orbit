@@ -7,6 +7,7 @@ import com.hydrogen.ai.desktop.PcModelEvent
 import com.hydrogen.ai.desktop.PcModelFailure
 import com.hydrogen.ai.desktop.PcModelIssue
 import com.hydrogen.ai.desktop.PcModelLink
+import com.hydrogen.ai.desktop.PcModelReason
 import com.hydrogen.ai.desktop.PcModelShowProblem
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.desktop.pcModelEvent
@@ -122,7 +123,7 @@ internal class PcModelBackend(
                         if (thoughts.length > MAX_REPLY) throw PcModelFailure(PcModelIssue.TOO_LONG)
                         show(StreamDelta(thinkingDelta = event.text))
                     }
-                    is PcModelEvent.Failed -> throw PcModelFailure(PcModelIssue.EMPTY, event.text)
+                    is PcModelEvent.Failed -> throw PcModelFailure(PcModelIssue.EMPTY, event.text, event.reason)
                     is PcModelEvent.Done -> return event
                 }
                 return null
@@ -181,7 +182,17 @@ internal class PcModelBackend(
 }
 
 internal fun pcModelProblem(resources: android.content.res.Resources, failure: PcModelFailure): String =
-    failure.detail?.let { deskProblemCopy(resources, it) } ?: resources.getString(when (failure.issue) {
+    failure.reason?.let { reason ->
+        resources.getString(when (reason) {
+            PcModelReason.NOT_RUNNING -> R.string.pc_models_gone
+            PcModelReason.NOT_LOADED -> R.string.pc_models_not_loaded
+            PcModelReason.SLOW -> R.string.pc_models_slow
+            PcModelReason.CUT_OFF -> R.string.pc_models_cut_off
+            PcModelReason.REJECTED -> R.string.pc_models_rejected
+            PcModelReason.TURNED_OFF -> R.string.pc_models_turned_off
+            PcModelReason.FAILED -> R.string.pc_models_stopped
+        })
+    } ?: failure.detail?.let { deskProblemCopy(resources, it) } ?: resources.getString(when (failure.issue) {
         PcModelIssue.NOT_PAIRED -> R.string.pc_models_not_paired
         PcModelIssue.UNREACHABLE -> R.string.pc_models_unreachable
         PcModelIssue.TURNED_OFF -> R.string.pc_models_turned_off
