@@ -201,7 +201,7 @@ internal fun RelaySettingsSheet(
     // Explicit saves below own subsequent recompositions; a server suggestion is not a verified model.
     val seed = initialPcServer.takeIf { savedWith == null }
     var preset by remember(relayConfig) { mutableStateOf(seed?.preset ?: savedPreset) }
-    var baseUrl by remember(relayConfig) { mutableStateOf(seed?.baseUrl ?: relayConfig.baseUrl) }
+    var baseUrl by remember(relayConfig) { mutableStateOf(seed?.baseUrl ?: relayConfig.baseUrl.takeUnless { relayConfig.route == ProviderRoute.PC_MODEL }.orEmpty()) }
     // A blank model is stored as the relay placeholder; don't show that for LM Studio/Ollama/Custom.
     var modelId by remember(relayConfig) {
         mutableStateOf(
@@ -460,6 +460,12 @@ internal fun RelaySettingsSheet(
                 label = uiResources.getString(R.string.ui_find_a_provider),
                 clearDescription = uiResources.getString(R.string.ui_clear_provider_search)
             )
+            PcModelChoices(rememberPcModels(), providerSearch, relayConfig, enabled = !isCheckingHealth && !phoneReplyBusy) { target ->
+                onSave(ProviderRoute.PC_MODEL, target.server.url, target.model, null, relayConfig.maxContextTokensBudget,
+                    relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                    false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+                onDismiss()
+            }
             if (providerSearch.isBlank()) PhoneModelSettingsGroup(chooseRegistered.takeUnless { isCheckingHealth })
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {

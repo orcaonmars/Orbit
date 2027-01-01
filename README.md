@@ -36,7 +36,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Turns receipts into a table.** Check it against your photos, then save it as CSV.
 - **Runs Fleet on your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start tasks, approve plans and review finished work.
 - **Draws formulas and diagrams** on the phone, without internet.
-- **Brings your chats along** from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
+- **Brings your chats along** from ChatGPT, Claude, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
 

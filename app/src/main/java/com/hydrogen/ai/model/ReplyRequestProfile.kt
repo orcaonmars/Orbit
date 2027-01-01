@@ -47,7 +47,7 @@ data class ReplyRequestProfile(
                 ?: when {
                     config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
                     // Matches the spend receipt and the model picker, which call this a local server.
-                    LocalServerPresets.isPrivateServer(endpoint) -> "Local server"
+                    config.route == ProviderRoute.PC_MODEL || LocalServerPresets.isPrivateServer(endpoint) -> "Local server"
                     else -> "Custom provider"
                 }
             return ReplyRequestProfile(config.route, fingerprint, config.modelId, provider,
