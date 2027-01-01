@@ -3,6 +3,8 @@ package com.hydrogen.ai.ui
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import com.hydrogen.ai.MainActivity
+import com.hydrogen.ai.desktop.DeskFix
 import com.hydrogen.ai.model.download.ModelDownload
 import com.hydrogen.ai.model.download.PhoneDownloadWorker
 import com.hydrogen.ai.model.offline.FitVerdict
@@ -47,6 +49,21 @@ class PhoneHubCatalogTest {
 
     private fun share(raw: String) = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, "Model page").putExtra(Intent.EXTRA_TEXT, raw)
+
+    @Test fun linksAndScreenshotsStayWithTheirOwnShareTargets() {
+        val link = "https://hf.co/$repo"
+        val normal = share(link).setClass(ctx, MainActivity::class.java)
+        assertEquals(link, sharedModelLink(normal))
+        assertNull(DeskFix.shared(normal, ctx.packageName))
+
+        val fix = share(link).setClassName(ctx, DeskFix.ENTRY)
+        assertNull(sharedModelLink(fix))
+        assertNull(DeskFix.shared(fix, ctx.packageName))
+        val image = Uri.parse("content://screens.example/captures/42")
+        fix.setType("image/png").putExtra(Intent.EXTRA_STREAM, image)
+        assertEquals(image.toString(), DeskFix.shared(fix, ctx.packageName))
+        assertNull(sharedModelLink(fix))
+    }
 
     @Test fun sharesAcceptOnlyAnExactModelLinkWithoutAttachments() {
         val short = "https://hf.co/$repo"

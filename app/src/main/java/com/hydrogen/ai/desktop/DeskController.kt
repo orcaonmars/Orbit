@@ -146,6 +146,9 @@ internal class DeskController(
     /** Keeps what was written while the page is closed or the connection is lost. */
     private var goalKept: DeskGoalForm? = null
     private var resumeGoal = false
+    private class Fix(val picture: DeskGoalPicture, val words: String, val taken: () -> Unit)
+    /** A shared screenshot that waits for a connection. */
+    private var fix: Fix? = null
     private var pairingVersion = 0L
     private var job: Job? = null
     private var operations: Channel<Operation>? = null
@@ -354,6 +357,7 @@ internal class DeskController(
                             refreshFleet()
                             goalKept?.takeIf { resumeGoal }?.let { showGoal(it) }
                         }
+                        takeFix()
                     }
                 }
                 serve(client, channel)
@@ -831,6 +835,47 @@ internal class DeskController(
         }
     }
 
+    /** Opens the goal page with a shared screenshot, connecting first when needed. This only reads. */
+    fun openFix(picture: DeskGoalPicture, words: String, taken: () -> Unit) {
+        if (busy || saved == null) return
+        fix = Fix(picture, words, taken)
+        if (info == null) connect() else submit(forFiles = true) { takeFix() }
+    }
+
+    /** A lost connection keeps the screenshot for the next one. An answer from the PC settles it. */
+    private suspend fun DeskClient.takeFix() {
+        val next = fix ?: return
+        if (info?.fleetLeadPicture != true) {
+            settleFix(next)
+            problem = FIX_UNSUPPORTED
+            return
+        }
+        leaveTask()
+        filePage = null
+        alertFocus = null
+        resumeFleet = true
+        showingFleet = true
+        try {
+            refreshFleet()
+        } catch (refusal: DeskRefusal) {
+            settleFix(next)
+            throw refusal
+        }
+        val form = goalKept?.takeIf { it.pairing == pairingVersion } ?: DeskGoalForm(pairingVersion)
+        if (form.problem != GOAL_UNSURE) form.problem = null
+        form.picture = next.picture
+        // Words the owner already wrote stay.
+        if (form.goal.isBlank()) form.goal = next.words
+        goalKept = form
+        settleFix(next)
+        showGoal(form)
+    }
+
+    private fun settleFix(done: Fix) {
+        if (fix === done) fix = null
+        done.taken()
+    }
+
     /** Reads the projects again after a failed read. */
     fun rereadGoal(form: DeskGoalForm) {
         if (goalForm === form) submit {
@@ -935,6 +980,28 @@ internal class DeskController(
         leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { raiseLeadCap(reviewed, task, raise) }
     }
 
+    /** Guide work that is under way. The task must still take it, so a note never reaches other work instead. */
+    fun guideLead(reviewed: DeskLeadRun, task: DeskLeadTask?, note: String, sent: () -> Unit) {
+        if (!showingFleet || info?.fleetLeadSteer != true || note.isBlank() || note.length > LEAD_NOTE_LIMIT) return
+        val still = { run: DeskLeadRun -> if (task == null) run.guidable.isNotEmpty() else run.guidable.any { it.number == task.number } }
+        if (!still(reviewed)) return
+        leadStep(reviewed, sent, still) {
+            val run = checkNotNull(lead)
+            guideLead(run, task?.let { chosen -> run.guidable.first { it.number == chosen.number } }, note)
+        }
+    }
+
+    fun retryLead(reviewed: DeskLeadRun, note: String, sent: () -> Unit) {
+        if (!showingFleet || info?.fleetLeadSteer != true || !reviewed.canRetry || note.length > LEAD_NOTE_LIMIT) return
+        leadStep(reviewed, sent, { it.canRetry && it.phase == reviewed.phase }) { retryLead(reviewed, note) }
+    }
+
+    /** Have workers redo exactly the files that were on screen. */
+    fun updateLead(reviewed: DeskLeadRun) {
+        if (!showingFleet || info?.fleetLeadUpdate != true || !reviewed.canReview || reviewed.clash.isEmpty()) return
+        leadStep(reviewed, {}, { it.canReview && it.clash == reviewed.clash }) { updateLead(reviewed) }
+    }
+
     /** Read every change of the finished run. This decides nothing. */
     fun openLeadReview(reviewed: DeskLeadRun) {
         if (!showingFleet || !reviewed.canReview) return
@@ -949,6 +1016,8 @@ internal class DeskController(
                 reviewLead(current)
             } catch (refusal: DeskRefusal) {
                 if (refusal.code != "fleet-disabled") refreshFleet()
+                // The run now names the files that stand in the way, which says more than the refusal.
+                if (info?.fleetLeadUpdate == true && lead?.id == current.id && lead?.clash?.isNotEmpty() == true) return@submit
                 throw refusal
             }
             if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)

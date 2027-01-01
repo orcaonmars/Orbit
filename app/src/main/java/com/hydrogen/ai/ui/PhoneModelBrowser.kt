@@ -27,6 +27,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.profile
+import com.hydrogen.ai.desktop.DeskFix
 import com.hydrogen.ai.model.download.ModelDownload
 import com.hydrogen.ai.model.download.PhoneDownloadReason
 import com.hydrogen.ai.model.download.PhoneDownloadWorker
@@ -48,7 +49,7 @@ import kotlinx.coroutines.withContext
 /** A sender can include the page title as the subject. Only the unmodified text extra is a candidate. */
 internal fun sharedModelLink(intent: Intent?): String? = runCatching {
     if (intent?.action != Intent.ACTION_SEND || intent.type?.substringBefore(';') != "text/plain" ||
-        intent.hasExtra(Intent.EXTRA_STREAM)) return null
+        DeskFix.isEntry(intent) || intent.hasExtra(Intent.EXTRA_STREAM)) return null
     val clip = intent.clipData
     if (clip != null && (clip.itemCount != 1 || clip.getItemAt(0).uri != null || clip.getItemAt(0).intent != null)) return null
     val raw = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null

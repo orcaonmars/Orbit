@@ -372,7 +372,13 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
             if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
         }, review = {
             if (session === controller.draftSession) controller.openLeadReview(run)
-        }) { action, note, sent ->
+        }, guide = if (controller.info?.fleetLeadSteer != true) null else ({ task, note, sent ->
+            if (session === controller.draftSession) controller.guideLead(run, task, note, sent)
+        }), retry = if (controller.info?.fleetLeadSteer != true) null else ({ note, sent ->
+            if (session === controller.draftSession) controller.retryLead(run, note, sent)
+        }), update = if (controller.info?.fleetLeadUpdate != true) null else ({
+            if (session === controller.draftSession) controller.updateLead(run)
+        })) { action, note, sent ->
             if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
         }
     }
