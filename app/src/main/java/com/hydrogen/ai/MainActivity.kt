@@ -77,13 +77,30 @@ class MainActivity : ComponentActivity() {
         var firstFrameReady = false
         val deadline = android.os.SystemClock.uptimeMillis() + 1_600L
         splash.setKeepOnScreenCondition { !firstFrameReady && android.os.SystemClock.uptimeMillis() < deadline }
+        // The splash library puts back the launch theme's white icons before the exit and again in remove(). They
+        // vanish on the light theme, so colour them after both.
+        val colorBars = {
+            val night = android.content.res.Configuration.UI_MODE_NIGHT_MASK and resources.configuration.uiMode
+            colorBarIcons(appearance.isDark(night == android.content.res.Configuration.UI_MODE_NIGHT_YES))
+        }
         configureSplashExit<androidx.core.splashscreen.SplashScreenViewProvider>(
             motionEnabled = android.animation.ValueAnimator::areAnimatorsEnabled,
-            onExit = { listener -> splash.setOnExitAnimationListener { listener(it) } },
-            remove = { it.remove() },
+            onExit = { listener ->
+                splash.setOnExitAnimationListener { screen ->
+                    colorBars()
+                    listener(screen)
+                }
+            },
+            remove = { screen ->
+                screen.remove()
+                colorBars()
+            },
             fade = { screen ->
                 screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
-                    .withEndAction { screen.remove() }.start()
+                    .withEndAction {
+                        screen.remove()
+                        colorBars()
+                    }.start()
             },
         )
         enableEdgeToEdge()
@@ -160,12 +177,7 @@ class MainActivity : ComponentActivity() {
             }
             // Re-applied after every composition, so the icons stay readable on the paper background (light theme)
             // and on the night background (dark theme) even after a drawer or sheet has been open.
-            SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
-                }
-            }
+            SideEffect { colorBarIcons(dark) }
             val appearanceController = remember(appearance) {
                 AppearanceController(appearance) { updated ->
                     appearance = updated
@@ -248,6 +260,14 @@ class MainActivity : ComponentActivity() {
         pendingModelLink?.let { outState.putString(MODEL_LINK, it) }
         pendingShare?.let { outState.putString(SHARE, Json.encodeToString(it)) }
         pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
+    }
+
+    /** Dark icons in the status and navigation bars on the light theme, light ones on the dark theme. */
+    private fun colorBarIcons(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
