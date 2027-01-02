@@ -5,6 +5,9 @@ import com.hydrogen.ai.desktop.DESK_TURNED_AWAY
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.PhotoReadingPlan
+import com.hydrogen.ai.model.PromptPackCodec
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SharedPersona
 import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
 import com.hydrogen.ai.network.SseStreamReader
@@ -54,6 +57,23 @@ class KnownMessagesTest {
             good.copy(instructions = long), good.copy(greeting = long)
         ).forEach { assertChinese(PersonaShareCodec.validate(it).exceptionOrNull()!!.message!!) }
         assertChinese(PersonaShareCodec.decode("hello").exceptionOrNull()!!.message!!)
+    }
+
+    @Test fun aPromptPackThatCantBeReadSaysWhyInChinese() {
+        fun pack(prompts: String) = PromptPackCodec.PREFIX +
+            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"prompts":[$prompts]}""".toByteArray())
+        fun prompt(title: String, text: String) = """{"title":"$title","text":"$text"}"""
+        listOf(
+            "hello", "orbit-prompts:v9:abc", PromptPackCodec.PREFIX, PromptPackCodec.PREFIX + "!!", pack(""),
+            pack(List(PromptPackCodec.MAX_PROMPTS + 1) { prompt("a", "b") }.joinToString(",")),
+            pack(prompt("x".repeat(PromptPackCodec.MAX_TITLE + 1), "b")), pack(prompt("a", "")),
+            pack(prompt("a", "x".repeat(PromptPackCodec.MAX_TEXT + 1)))
+        ).forEach { assertChinese(PromptPackCodec.decode(it).exceptionOrNull()!!.message!!) }
+    }
+
+    @Test fun whyVoiceChatEndedOrAPhoneModelIsMissingIsInChinese() {
+        assertChinese("This send needs your OK first, so voice chat ended.")
+        assertChinese(buildBaselineReadiness(RelayConfig(route = ProviderRoute.LOCAL_OFFLINE), hasToken = false).statusDetail)
     }
 
     @Test fun photosOverTheLimitAreExplainedInChinese() {

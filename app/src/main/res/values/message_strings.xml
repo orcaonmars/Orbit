@@ -126,5 +126,14 @@
     <string name="say_photos_grids">%1$s photos. Each request fits up to %2$s, so photos %3$s to %4$s will go in %5$s numbered grids.</string>
     <string name="say_photos_one_grid_dropped">%1$s photos. Each request fits up to %2$s, so photos %3$s to %4$s will go in 1 numbered grid. %5$s more won\'t fit. Remove some, or send them in another message.</string>
     <string name="say_photos_grids_dropped">%1$s photos. Each request fits up to %2$s, so photos %3$s to %4$s will go in %5$s numbered grids. %6$s more won\'t fit. Remove some, or send them in another message.</string>
+    <string name="say_pack_none">No Orbit prompt pack found.</string>
+    <string name="say_pack_newer">This prompt pack is from a newer Orbit version.</string>
+    <string name="say_pack_needs_text">Every prompt in the pack needs text.</string>
+    <string name="say_voice_needs_ok">This send needs your OK first, so voice chat ended.</string>
+    <string name="say_phone_model_missing">The on-device model isn\'t installed yet. Pick another way to run your AI.</string>
+    <string name="say_pack_limit">A prompt pack can hold at most %1$s prompts.</string>
+    <string name="say_pack_title_long">Prompt titles must be %1$s characters or fewer.</string>
+    <string name="say_pack_text_long">Prompt texts must be %1$s characters or fewer.</string>
+    <string name="drawer_chats_found">Chats (%1$d)</string>
     <string name="model_not_remembered">Couldn’t remember this model. Check your phone’s storage.</string>
 </resources>

@@ -126,5 +126,14 @@
     <string name="say_photos_grids">共 %1$s 张照片。每次请求最多 %2$s 张，因此第 %3$s 至 %4$s 张会拼成 %5$s 张带编号的网格图。</string>
     <string name="say_photos_one_grid_dropped">共 %1$s 张照片。每次请求最多 %2$s 张，因此第 %3$s 至 %4$s 张会拼成 1 张带编号的网格图，还有 %5$s 张放不下。请移除一些，或放到下一条消息发送。</string>
     <string name="say_photos_grids_dropped">共 %1$s 张照片。每次请求最多 %2$s 张，因此第 %3$s 至 %4$s 张会拼成 %5$s 张带编号的网格图，还有 %6$s 张放不下。请移除一些，或放到下一条消息发送。</string>
+    <string name="say_pack_none">没有找到 Orbit 提示词包。</string>
+    <string name="say_pack_newer">这个提示词包来自更新版本的 Orbit。</string>
+    <string name="say_pack_needs_text">提示词包里的每条提示词都需要有内容。</string>
+    <string name="say_voice_needs_ok">这条消息需要你先确认才能发送，语音对话已结束。</string>
+    <string name="say_phone_model_missing">手机上还没有安装这个模型。请选择其他方式。</string>
+    <string name="say_pack_limit">一个提示词包最多包含 %1$s 条提示词。</string>
+    <string name="say_pack_title_long">提示词标题不能超过 %1$s 个字符。</string>
+    <string name="say_pack_text_long">提示词内容不能超过 %1$s 个字符。</string>
+    <string name="drawer_chats_found">对话（%1$d）</string>
     <string name="model_not_remembered">没能记住此模型。请检查手机的存储空间。</string>
 </resources>
