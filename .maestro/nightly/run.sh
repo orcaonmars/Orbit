@@ -12,7 +12,17 @@ cd "$here/nightly"
 
 flow() {
   echo "== $1"
-  maestro --device "$device" test --debug-output "$results/$1" "$1.yaml" || failed+=("$1")
+  if maestro --device "$device" test --debug-output "$results/$1" "$1.yaml" | tee "$results/$1.txt"; then return; fi
+  # The page's own error is above. Maestro's own, such as a lost connection, is only in its log.
+  find "$results/$1" -name maestro.log -exec grep -hE "ERROR|WARN|Exception" {} + | cut -c1-300 | tail -20 || true
+  # A step that fails says FAILED. Without it Maestro itself broke off. This flow starts from a cleared app, so it can
+  # start again, once.
+  if [ "$1" = 06-before-random ] && [ -z "${2:-}" ] && ! grep -q "FAILED" "$results/$1.txt"; then
+    echo "Maestro broke off. Starting $1 once more."
+    flow "$1" again
+  else
+    failed+=("$1")
+  fi
 }
 
 # While a reply is on its way a service keeps the app alive, and "am kill" spares it. Then end it the hard way.
@@ -44,8 +54,10 @@ orbit_healthy "$results/process-death.log" || failed+=(process-death-log)
 echo "== Random taps, seed $seed"
 flow 06-before-random
 adb logcat -c || true
+# Four a second. The emulator draws about ten frames a second without a graphics card. Taps every 50 ms pile up faster
+# than that, and Android 11 calls the queue a freeze, in the system's own apps too.
 # Without the ignore options the run ends when any app crashes, such as the keyboard of Android 8.
-adb shell monkey -p "$app" -s "$seed" --throttle 50 --pct-syskeys 0 \
+adb shell monkey -p "$app" -s "$seed" --throttle 250 --pct-syskeys 0 \
   --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/monkey.txt" 2>&1 || failed+=(random-taps)
 grep -E "Events injected|CRASH|NOT RESPONDING|aborted" "$results/monkey.txt" || true
 if grep -E "(CRASH|NOT RESPONDING): $app" "$results/monkey.txt"; then failed+=(random-taps-crash); fi

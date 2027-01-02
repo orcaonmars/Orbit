@@ -36,5 +36,12 @@ fi
 # Prints a crash or freeze of Orbit from the device log and fails if there was one. Crashes of other apps don't count.
 orbit_healthy() {
   adb logcat -d > "$1" 2>&1 || true
-  ! grep -E -A 12 "Process: $app|ANR in $app|>>> $app <<<" "$1"
+  if ! grep -E -A 12 "Process: $app|ANR in $app|>>> $app <<<" "$1"; then return 0; fi
+  if grep -q "ANR in $app" "$1"; then
+    # What the app was doing when Android called it frozen, and how long it had the processor or waited for it.
+    echo "-- Main thread at the last freeze"
+    adb shell dumpsys dropbox --print data_app_anr 2> /dev/null | tr -d '\r' |
+      awk -v app="$app" '/^Process: /{ours=($2==app)} /^"main"/&&ours{p=1; t=""} p{t=t $0 "\n"} p&&/^$/{p=0} END{printf "%s", t}' | cut -c1-200 | head -60
+  fi
+  return 1
 }
