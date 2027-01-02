@@ -44,7 +44,7 @@ else
     maestro --device "$device" test 06-before-random.yaml 2>&1 | grep -v COMPLETED
     target="$app"; [ "$mode" = control ] && target=com.android.settings
     adb shell nproc; adb logcat -c
-    adb shell monkey -p "$target" -s "$seed" --throttle 50 --pct-syskeys 0 --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/m$i.txt" 2>&1
+    adb shell monkey -p "$target" -s "$seed" --throttle "${4:-50}" --pct-syskeys 0 --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/m$i.txt" 2>&1
     echo "######## seed $seed"; grep -E "NOT RESP|CRASH|Events inj" "$results/m$i.txt" | sort | uniq -c
     adb logcat -d | grep -E "Skipped [0-9]{2,} frames|ANR in|Davey|Slow (Looper|dispatch)|Process: $app" | cut -c1-260 | tail -45
     pid=$(adb shell pidof "$target" | tr -d '\r'); echo "pid $pid $(adb shell cat /proc/${pid%% *}/schedstat)"
