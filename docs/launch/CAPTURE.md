@@ -12,7 +12,7 @@ Use [FFmpeg](https://ffmpeg.org/download.html) for the desktop window and
 Record the PC at 1920 × 1080 and 100% scaling. Stop FFmpeg with `q` and the phone with `Ctrl+C`.
 
 ```powershell
-ffmpeg -n -f gdigrab -framerate 30 -i title="Orbit" -an -map_metadata -1 -c:v libx264 -pix_fmt yuv420p desktop.mp4
+ffmpeg -n -f gdigrab -framerate 30 -i title="Pagoda" -an -map_metadata -1 -c:v libx264 -pix_fmt yuv420p desktop.mp4
 adb shell screenrecord --bit-rate 12000000 /sdcard/orbit-demo.mp4
 adb pull /sdcard/orbit-demo.mp4 phone-raw.mp4
 ```
@@ -43,18 +43,18 @@ from start to finish for private details, including transitions. Keep raw clips 
 | 15 to 23 | Workers show **Working**, then **Being reviewed by the lead**. Speed this part up. | Workers use separate copies. Waits are shortened. | 各任务在独立副本中进行。等待时间已缩短。 |
 | 23 to 31 | **Review changes**. Scroll slowly through one changed file. | Your branch is still untouched | 你的分支还没有任何改动 |
 | 31 to 37 | **Apply to my branch…**, confirm in the Windows prompt, then **Applied to your branch.** | Apply it when you are ready | 确认后再应用 |
-| 37 to 40 | Hold on the finished run with its cost. | Orbit Desktop. Free and open source. | Orbit Desktop：免费开源 |
+| 37 to 40 | Hold on the finished run with its cost. | Pagoda Desktop. Free and open source. | Pagoda Desktop：免费开源 |
 
 ## Android, 25 seconds
 
 | Seconds | Shot | English | 简体中文 |
 | --- | --- | --- | --- |
 | 0 to 4 | An empty chat. **+ → Photos**, select 200 screenshots, back to the chat with the stack of photos. | 200 fare screenshots, one message | 200 张票价截图，一条消息 |
-| 4 to 9 | Send “Which three fares are the cheapest?”. Hold on the question that says how many parts it will read. | Orbit asks before a big job | 任务较大时，Orbit 会先询问 |
+| 4 to 9 | Send “Which three fares are the cheapest?”. Hold on the question that says how many parts it will read. | Pagoda asks before a big job | 任务较大时，Pagoda 会先询问 |
 | 9 to 14 | The reading progress, part by part. Speed this part up. | It reads them in parts. Waits are shortened. | 分批读取。等待时间已缩短。 |
 | 14 to 19 | The reply and its photo numbers. | The answer names the photos | 回答会指出是哪几张照片 |
 | 19 to 23 | Tap one of the cited photo numbers. The full photo opens. | Tap one to check it | 点一下就能核对 |
-| 23 to 25 | Hold on the photo. | Orbit for Android. Free and open source. | Orbit 安卓版：免费开源 |
+| 23 to 25 | Hold on the photo. | Pagoda for Android. Free and open source. | Pagoda 安卓版：免费开源 |
 
 ## Walkthrough, 75 seconds
 
@@ -62,10 +62,10 @@ from start to finish for private details, including transitions. Keep raw clips 
 | --- | --- | --- | --- |
 | 0 to 7 | PC: the first setup screen. Choose **LM Studio** or **Ollama**, test, **Start chatting**. | Start with a free model on your PC, or your own key | 使用电脑上的免费模型，或你自己的密钥 |
 | 7 to 15 | PC: a short question and its answer with a table. | Chat with the model you choose | 和你选择的模型聊天 |
-| 15 to 23 | PC: the **Phone** page. Phone: **Orbit Desktop** after pairing. Cut out the code and the fingerprint. | Pair your phone over your own network. No Orbit account. | 通过自己的网络配对手机，不需要 Orbit 账号 |
+| 15 to 23 | PC: the **Phone** page. Phone: **Pagoda Desktop** after pairing. Cut out the code and the fingerprint. | Pair your phone over your own network. No Pagoda account. | 通过自己的网络配对手机，不需要 Pagoda 账号 |
 | 23 to 32 | PC: **Lead**, type the goal, **Draft a plan**. | Give one goal to a team of models | 把一个目标交给一组模型 |
 | 32 to 41 | Phone: **Fleet** shows the plan. Read it, then **Approve and start**. | Approve the plan from your phone | 在手机上批准计划 |
 | 41 to 51 | PC: workers side by side. Phone: the same run. Speed this part up. | Follow the work anywhere. Waits are shortened. | 随时查看进度。等待时间已缩短。 |
 | 51 to 62 | Phone: **Review changes**, scroll one file, **Approve and apply**. This needs the setting on the PC to be on. | Read every change before it reaches your branch | 每处改动进入分支之前，都可以先查看 |
 | 62 to 71 | PC: **Applied to your branch.** Then show **Undo** and its list of files, without confirming. | Changed your mind? Undo it. | 改主意了？可以撤销。 |
-| 71 to 75 | PC and phone side by side. | Orbit. Free and open source. | Orbit：免费开源 |
+| 71 to 75 | PC and phone side by side. | Pagoda. Free and open source. | Pagoda：免费开源 |

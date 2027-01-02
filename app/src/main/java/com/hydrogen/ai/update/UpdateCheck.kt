@@ -49,13 +49,13 @@ class UpdateCheck(
     )
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
-    /** Counts how often Orbit was opened, and only as far as the question needs. */
+    /** Counts how often Pagoda was opened, and only as far as the question needs. */
     fun opened() {
         val opens = prefs.getInt(OPENS, 0)
         if (opens < OPENS_BEFORE_ASKING) prefs.edit { putInt(OPENS, opens + 1) }
     }
 
-    /** Nobody is asked while they are still finding out what Orbit is. */
+    /** Nobody is asked while they are still finding out what Pagoda is. */
     fun mayAsk(repliesDone: Int): Boolean =
         _state.value.allowed == null && repliesDone >= REPLIES_BEFORE_ASKING && prefs.getInt(OPENS, 0) >= OPENS_BEFORE_ASKING
 
@@ -72,7 +72,7 @@ class UpdateCheck(
         _state.update { it.copy(allowed = allowed) }
     }
 
-    /** Safe to call whenever Orbit opens. A failed request also uses up the day. */
+    /** Safe to call whenever Pagoda opens. A failed request also uses up the day. */
     suspend fun checkIfDue() {
         if (_state.value.allowed != true) return
         val now = clock()
@@ -146,7 +146,7 @@ internal suspend fun newestReleaseTag(address: String = NEWEST_RELEASE): String?
             connection.readTimeout = 10_000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "Orbit")
+            connection.setRequestProperty("User-Agent", "Pagoda")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withCancellableConnection null
             val reply = connection.inputStream.use { input ->
                 val bytes = java.io.ByteArrayOutputStream()

@@ -32,7 +32,7 @@ class DeskFleetTest {
 
     @Test fun cleansTitlesAndNotes() {
         val parsed = items("[${row(title = "  ", note = " Slow \\u0007key ")}]").single()
-        assertEquals("Orbit Desktop", parsed.title)
+        assertEquals("Pagoda Desktop", parsed.title)
         assertEquals("Slow key", parsed.note)
         assertEquals("", items("[${row(note = "   ")}]").single().note)
     }

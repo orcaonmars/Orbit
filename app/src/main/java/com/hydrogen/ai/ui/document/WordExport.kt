@@ -25,7 +25,7 @@ import org.json.JSONObject
 
 /**
  * Turns an AI-made document into a Word file that says what its PDF says. A hidden [WordPage] puts the file together
- * from the blocks Orbit read. Formulas become Word's own equations, and drawings go in as pictures.
+ * from the blocks Pagoda read. Formulas become Word's own equations, and drawings go in as pictures.
  */
 internal object WordExport {
     const val MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

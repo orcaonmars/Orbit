@@ -64,7 +64,7 @@ class ClaudeExportTest {
         assertEquals(1_740_823_200_123, chat.messages.first().createdAtEpochMs)
         assertFalse(Json.encodeToString(chat).contains("private"))
         assertEquals(1, read(export, listOf(chat.copy(title = "Mine"))).duplicates)
-        // The PC gives the same chat the same key, see test/history-import.test.ts in Orbit Desktop.
+        // The PC gives the same chat the same key, see test/history-import.test.ts in Pagoda Desktop.
         assertEquals("7ec9f266", chat.id.take(8))
     }
 

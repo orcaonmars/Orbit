@@ -9,12 +9,12 @@ import androidx.core.net.toUri
 import com.hydrogen.ai.model.ProviderPresets
 
 /**
- * Opens [url] in a Custom Tab, so closing the page comes straight back to Orbit. A browser without Custom Tabs ignores
+ * Opens [url] in a Custom Tab, so closing the page comes straight back to Pagoda. A browser without Custom Tabs ignores
  * the extra and opens the page as usual. False when nothing on the phone can open it.
  */
 internal fun openWebPage(context: Context, url: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        // This one extra, even empty, is what asks for a Custom Tab, so Orbit needs no library for it.
+        // This one extra, even empty, is what asks for a Custom Tab, so Pagoda needs no library for it.
         .putExtras(Bundle().apply { putBinder(CUSTOM_TAB_SESSION, null) })
     if (generateSequence(context) { (it as? ContextWrapper)?.baseContext }.none { it is Activity }) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

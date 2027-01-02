@@ -9,7 +9,7 @@ object CompanionDefaults {
 
     /** Emulator: the host PC alias. Real phone: loopback through `adb reverse tcp:18812 tcp:18812`. */
     fun defaultUrl(): String = LocalServerPresets.pcUrl(PORT)
-    const val DEFAULT_DEVICE_NAME = "Android Orbit"
+    const val DEFAULT_DEVICE_NAME = "Android Pagoda"
     const val ENCRYPTED_TRANSPORT_ID = "x25519-hkdf-aes256gcm"
 }
 

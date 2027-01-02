@@ -8,11 +8,11 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
- * Orbit's accent choices (docs/ORBIT_DESIGN.md, section 3). Each one is contrast-tested in Night, Paper and
+ * Pagoda's accent choices (docs/ORBIT_DESIGN.md, section 3). Each one is contrast-tested in Night, Paper and
  * Midnight (see ThemeContrastTest); order is the picker order.
  */
 enum class AccentId(val label: String) {
-    /** Android 12+ only: the system's wallpaper colour, or Sun when it cannot be read as text on Orbit's backgrounds. */
+    /** Android 12+ only: the system's wallpaper colour, or Sun when it cannot be read as text on Pagoda's backgrounds. */
     WALLPAPER("Wallpaper"),
     SIGNAL("Signal"),
     TIDE("Tide"),
@@ -25,10 +25,10 @@ enum class AccentId(val label: String) {
         /** The accent of a new install. A saved choice always wins, and an updated phone keeps [BEFORE] (AppearanceStore). */
         val DEFAULT = SIGNAL
 
-        /** What Orbit 1.1 and older showed someone who never chose an accent. */
+        /** What Pagoda 1.1 and older showed someone who never chose an accent. */
         val BEFORE = SUN
 
-        /** Accents saved by builds before the Orbit redesign, mapped to the closest new one. */
+        /** Accents saved by builds before the Pagoda redesign, mapped to the closest new one. */
         internal val LEGACY: Map<String, AccentId> = mapOf(
             "HYDROGEN" to SUN,
             "OCEAN" to TIDE,
@@ -44,11 +44,11 @@ enum class AccentId(val label: String) {
 }
 
 /**
- * How Orbit looks. Stored by name so reordering or adding values never shifts saved choices,
+ * How Pagoda looks. Stored by name so reordering or adding values never shifts saved choices,
  * and an unknown or corrupted value falls back to the default instead of crashing.
  */
 data class AppearancePrefs(
-    /** Night on a new install. A phone that already had Orbit keeps following the system (AppearanceStore). */
+    /** Night on a new install. A phone that already had Pagoda keeps following the system (AppearanceStore). */
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accent: AccentId = AccentId.DEFAULT,
     /** Pure black backgrounds for OLED screens; only affects the dark theme. */

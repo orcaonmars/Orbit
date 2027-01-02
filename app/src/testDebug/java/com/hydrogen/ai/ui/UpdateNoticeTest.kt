@@ -71,7 +71,7 @@ class UpdateNoticeTest {
     private var calls = 0
     private val shown = mutableListOf<String>()
     private lateinit var updates: UpdateCheck
-    private val question = "Check GitHub once a day for a new Orbit?"
+    private val question = "Check GitHub once a day for a new Pagoda?"
     private val yes = "Check daily"
     private val no = "Not now"
     private val switch = "Check for new versions"
@@ -231,13 +231,13 @@ class UpdateNoticeTest {
         val row = isToggleable() and hasText(switch)
         compose.onNode(row).performScrollTo().assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
         until { shown.isNotEmpty() }
-        compose.onNodeWithText("Orbit 1.3.0 is available").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pagoda 1.3.0 is available").performScrollTo().assertIsDisplayed()
         compose.onNode(row).performScrollTo()
         keep("settings-night")
-        compose.onNodeWithText("Orbit 1.3.0 is available").performClick()
+        compose.onNodeWithText("Pagoda 1.3.0 is available").performClick()
         assertEquals("https://github.com/orcaonmars/Orbit/releases/latest", shadowOf(app).nextStartedActivity.dataString)
         compose.onNode(row).performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithText("Orbit 1.3.0 is available").assertDoesNotExist()
+        compose.onNodeWithText("Pagoda 1.3.0 is available").assertDoesNotExist()
         assertEquals(false, updates.state.value.allowed)
         assertEquals(1, calls)
     }

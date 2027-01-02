@@ -8,7 +8,7 @@ import org.junit.Test
 class OpenRouterAppHeadersTest {
     @Test fun onlyOpenRouterGetsOrbitsAttribution() {
         assertEquals(
-            mapOf("HTTP-Referer" to "https://github.com/orcaonmars/Orbit", "X-Title" to "Orbit"),
+            mapOf("HTTP-Referer" to "https://github.com/orcaonmars/Orbit", "X-Title" to "Pagoda"),
             openRouterAppHeaders(URL("https://openrouter.ai/api/v1/chat/completions"))
         )
         for (other in listOf("https://api.openai.com/v1/models", "https://openrouter.ai.evil.example/api/v1",

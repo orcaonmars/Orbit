@@ -85,7 +85,7 @@ class AnswerPictureTest {
         assertNull("Opening the preview shares nothing", taken.get())
         if (markdown == ANSWER) {
             compose.onNodeWithText("print(total)", substring = true).assertExists()
-            compose.onNodeWithText("Orbit").assertExists()
+            compose.onNodeWithText("Pagoda").assertExists()
         }
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
         val end = System.nanoTime() + 60_000_000_000L

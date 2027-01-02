@@ -64,7 +64,7 @@ internal fun sharePersona(context: Context, persona: Persona) {
     runCatching { context.startActivity(Intent.createChooser(send, resources.getString(R.string.ui_share, persona.name))) }
 }
 
-/** Opens the share sheet with a one-line prompt-pack code (up to 20 saved prompts) anyone can import into Orbit. */
+/** Opens the share sheet with a one-line prompt-pack code (up to 20 saved prompts) anyone can import into Pagoda. */
 internal fun sharePromptPack(context: Context, prompts: List<SavedPrompt>) {
     val shared = PromptPackCodec.fromSaved(prompts).take(PromptPackCodec.MAX_PROMPTS)
     if (shared.isEmpty()) return

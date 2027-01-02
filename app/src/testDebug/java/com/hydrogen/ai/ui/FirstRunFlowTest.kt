@@ -129,7 +129,7 @@ class FirstRunFlowTest {
         model = ChatViewModel(FileConversationStore(folder.root), configs, keys, service, draftStore = FileChatDraftStore(folder.root))
         show()
         until("Chats loaded") { !model.uiState.value.isLoading }
-        shown("Welcome to Orbit")
+        shown("Welcome to Pagoda")
     }
 
     private fun until(what: String, condition: () -> Boolean) = compose.waitUntil(what, 15_000) {
@@ -339,7 +339,7 @@ class FirstRunFlowTest {
         until("Setup closed") { count("Choose a provider") == 0 }
         compose.waitForIdle()
         assertNull(started())
-        shown("Welcome to Orbit")
+        shown("Welcome to Pagoda")
     }
 
     /** The app's own network code, on a phone where every connection is noted and refused before it opens. */
@@ -384,7 +384,7 @@ class FirstRunFlowTest {
         compose.runOnIdle { model.updateDraft("What is in my notes?") }
         compose.onNodeWithContentDescription("Send message").assertIsEnabled().performClick()
         fun last() = model.uiState.value.activeConversation?.messages?.lastOrNull()
-        until("Orbit says it is not set up") { last()?.error?.category == ProviderErrorCategory.UNCONFIGURED }
+        until("Pagoda says it is not set up") { last()?.error?.category == ProviderErrorCategory.UNCONFIGURED }
         compose.runOnIdle { model.createNewConversation() }
         until("A new chat opened") { model.uiState.value.activeConversation?.messages.orEmpty().isEmpty() }
     }

@@ -75,7 +75,7 @@ class ConversationMarkdownExporterTest {
 
         val md = ConversationMarkdownExporter.export(conversation)
 
-        assertTrue(md.startsWith("# Orbit chat\n"))
+        assertTrue(md.startsWith("# Pagoda chat\n"))
         assertFalse(md.contains("draft"))
         assertEquals(2, Regex("^## ", RegexOption.MULTILINE).findAll(md).count())
         assertTrue(md.contains("partial\n\n_(cancelled; partial output)_"))

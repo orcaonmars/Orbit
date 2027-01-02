@@ -30,7 +30,7 @@ internal object AppBackups {
 
     /** The other app encrypted this backup, and only it can open it. */
     class Encrypted(val app: String) : IOException()
-    /** The right app, but a kind of backup with no chats Orbit can read. */
+    /** The right app, but a kind of backup with no chats Pagoda can read. */
     class Unsupported(val app: String) : IOException()
     class NoRoom : IOException()
 

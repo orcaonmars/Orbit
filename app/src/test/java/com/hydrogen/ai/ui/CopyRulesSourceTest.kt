@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Orbit's copy rules (docs/ORBIT_DESIGN.md): visible text joins details with plain commas, never with a middle dot
+ * Pagoda's copy rules (docs/ORBIT_DESIGN.md): visible text joins details with plain commas, never with a middle dot
  * except in the telemetry line under the newest reply, and never ends a link or button with an arrow. Comments are skipped; only string literals are checked.
  */
 class CopyRulesSourceTest {

@@ -4,6 +4,6 @@ appId: io.github.orcaonmars.orbit.debug
 - clearState
 - launchApp
 - extendedWaitUntil:
-    visible: "Welcome to Orbit"
+    visible: "Welcome to Pagoda"
     timeout: 60000
 - runFlow: provider.yaml

@@ -122,9 +122,9 @@ class EmptyChatBrandTest {
             }
         }
         checkMark()
-        verifyTitle("Welcome to Orbit")
+        verifyTitle("Welcome to Pagoda")
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        compose.onNodeWithText("Welcome to Orbit").assert(heading)
+        compose.onNodeWithText("Welcome to Pagoda").assert(heading)
         compose.runOnIdle { dark.value = false }
         checkMark()
         compose.runOnIdle { configured.value = true; temporary.value = true }

@@ -159,7 +159,7 @@ class SmallScreenReadingRoomTest {
         compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
         // The standing hint waits behind the newer message. A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
         compose.onNodeWithText("1 more").performScrollTo().performClick()
-        compose.onNodeWithText("Orbit isn't connected to a model yet. Choose a model to start chatting.", useUnmergedTree = true)
+        compose.onNodeWithText("Pagoda isn't connected to a model yet. Choose a model to start chatting.", useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
     }

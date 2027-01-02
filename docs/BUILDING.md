@@ -1,4 +1,4 @@
-# Building and testing Orbit
+# Building and testing Pagoda
 
 Run the commands below from the repository root.
 
@@ -69,7 +69,7 @@ A full clean verification, matching CI, is:
 The release build without signing variables produces `app/build/outputs/apk/release/app-release-unsigned.apk`, with
 the application ID `io.github.orcaonmars.orbit`.
 
-Two companion tests skip unless you point them at the external Orbit PC Companion sources. See
+Two companion tests skip unless you point them at the external Pagoda PC Companion sources. See
 [Companion interop tests](#companion-interop-tests).
 
 ## Screen tests
@@ -118,7 +118,7 @@ To compare a published APK with your own build, make a fresh clone, check out th
 it without signing variables. Then leave the signature out of the comparison:
 
 ```sh
-python scripts/reproducible_build.py compare --ignore-signature Orbit-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
+python scripts/reproducible_build.py compare --ignore-signature Pagoda-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
 This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases before 1.2.0 came
@@ -182,7 +182,7 @@ behavior. Never record pairing codes or task contents in a test log.
 
 ## Companion interop tests
 
-`CompanionInteropTest` runs the real Orbit PC Companion in a throwaway local process. It needs three environment
+`CompanionInteropTest` runs the real Pagoda PC Companion in a throwaway local process. It needs three environment
 variables: `ORBIT_INTEROP_PYTHON` (the interpreter), `ORBIT_INTEROP_HARNESS` (the harness script), and
 `ORBIT_INTEROP_AGENT_DIR` (the companion source folder). Without them, the two tests skip. CI reports those skips
 explicitly. Use a disposable state folder, and never point these tests at a personal companion installation.
@@ -264,7 +264,7 @@ Enter the `versionName` from `app/build.gradle.kts` (for example `1.2.0`). The r
 missing, the version differs or tag `vX.Y.Z` exists. It also stops if `verify`, `reproducible-release` or `emulator` has not passed on
 that commit (**Run CI on this commit first**), so it doesn't run the tests again. It builds the release APK with the key, which exists only for that job. The run stops if the APK isn't signed with the same certificate as earlier releases. A
 separate job attests the APK and `SHA256SUMS.txt` and checks both with `gh attestation verify`. The run then creates release
-**Orbit for Android X.Y.Z** with tag `vX.Y.Z` on the selected commit, with notes from `.github/release-notes-template.md`.
+**Pagoda for Android X.Y.Z** with tag `vX.Y.Z` on the selected commit, with notes from `.github/release-notes-template.md`.
 
 Check **Build and attest a test APK** for a dry run. It uses a throwaway key, never gets the signing secrets, and makes no tag or
 release. Its attestations are public and permanent, like those of a release.

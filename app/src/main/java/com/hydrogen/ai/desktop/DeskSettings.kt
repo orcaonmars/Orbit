@@ -18,15 +18,15 @@ private const val SETTINGS_TEXT_LIMIT = 1_500
 /** Six settings in a request, and the five that a relay can bring along. */
 private const val SETTINGS_ROW_LIMIT = 11
 
-/** The reading fonts of Orbit Desktop. Their names are its values. This phone only names them. */
+/** The reading fonts of Pagoda Desktop. Their names are its values. This phone only names them. */
 private enum class DeskReadingFont(val label: Int) { Sans(R.string.pc_setting_sans), Serif(R.string.pc_setting_serif) }
 
 internal enum class DeskSettingKind { Switch, Choice, Zoom, Seconds, Dollars, Words, Names, Count, Pixels, Model, Models }
 
 /**
- * The settings of Orbit Desktop this phone can show in full. Anything else is decided on the PC.
+ * The settings of Pagoda Desktop this phone can show in full. Anything else is decided on the PC.
  * What only the PC may allow, such as phone access, isn't listed here either.
- * [allows] says in Orbit's own words what turning a switch on allows, never in the model's.
+ * [allows] says in Pagoda's own words what turning a switch on allows, never in the model's.
  */
 internal enum class DeskSetting(
     val id: String, val label: Int, val kind: DeskSettingKind, val choices: Map<String, Int> = emptyMap(), val allows: Int? = null,

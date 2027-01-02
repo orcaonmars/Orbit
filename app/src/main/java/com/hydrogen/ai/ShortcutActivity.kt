@@ -11,7 +11,7 @@ import java.util.UUID
 
 /**
  * Launchers apply CLEAR_TASK to static shortcuts. Keep that in an empty-affinity activity so
- * sending, editing and the back stack in Orbit's own task are untouched.
+ * sending, editing and the back stack in Pagoda's own task are untouched.
  */
 class ShortcutActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

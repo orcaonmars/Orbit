@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 internal object DesktopEntry {
     const val enabled = true
 
-    /** What was open when the screen turned. The next screen takes it, and leaving Orbit never sets it. */
+    /** What was open when the screen turned. The next screen takes it, and leaving Pagoda never sets it. */
     internal var turned: DeskResume? = null
     fun forget(context: Context) {
         DesktopAlertService.stop(context, clearNotices = true)
@@ -86,7 +86,7 @@ internal object DesktopEntry {
         DeskFix.offer(context, false)
     }
 
-    /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
+    /** Whether a Pagoda Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
     /** Names the saved pairing without keeping its keys. Null when no PC is paired. */
@@ -94,7 +94,7 @@ internal object DesktopEntry {
         DeskVault(context).load()?.use { it.alertPairingId() }
     }
 
-    /** Runs while Orbit is on screen. Nothing connects until the owner turned sync on. */
+    /** Runs while Pagoda is on screen. Nothing connects until the owner turned sync on. */
     suspend fun syncChats(context: Context, sync: ChatSync) {
         val vault = DeskVault(context)
         sync.run({ pairingId(context) }) { events, use -> ChatSync.connect(vault, events, use) }

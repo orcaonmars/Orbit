@@ -42,7 +42,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal enum class RunNote { ANSWERED, FAILED, MISSED, NO_KEY, NO_CONNECTION }
 
-/** A message that Orbit sends by itself on chosen days. [days] are ISO weekdays, Monday is 1. */
+/** A message that Pagoda sends by itself on chosen days. [days] are ISO weekdays, Monday is 1. */
 @Serializable
 internal data class ScheduledPrompt(
     val id: String,
@@ -58,7 +58,7 @@ internal data class ScheduledPrompt(
     val dueAt: Long? = null,
     val tryAt: Long? = null,
     val tries: Int = 0,
-    /** Saved before the request goes out. If Orbit ends meanwhile, the request is never sent a second time. */
+    /** Saved before the request goes out. If Pagoda ends meanwhile, the request is never sent a second time. */
     val sentAt: Long? = null,
     val last: RunNote? = null,
     val lastAt: Long? = null
@@ -82,7 +82,7 @@ internal fun nextTime(minute: Int, days: Set<Int>, afterMs: Long, zone: ZoneId):
         .firstOrNull { it > afterMs }
 }
 
-/** Asks Android to wake Orbit. [fromRun] is true when the background run itself asks, just before it ends. */
+/** Asks Android to wake Pagoda. [fromRun] is true when the background run itself asks, just before it ends. */
 internal fun interface WakeUp { fun at(epochMs: Long?, fromRun: Boolean) }
 
 /** Where a run finds its service and key, read fresh each time. Both come from the profile that is open. */
@@ -246,7 +246,7 @@ internal class ScheduledPrompts(
     private fun interrupted(prompt: ScheduledPrompt, partial: String = ""): ChatMessage {
         val config = connection.config(prompt.connection)
         return message(prompt, MessageRole.ASSISTANT, partial, prompt.sentAt!! + 1, config).copy(status = MessageStatus.FAILED,
-            error = ProviderError(ProviderErrorCategory.INTERRUPTED, userMessage = "Android stopped Orbit before the reply was complete. It wasn't sent again."),
+            error = ProviderError(ProviderErrorCategory.INTERRUPTED, userMessage = "Android stopped Pagoda before the reply was complete. It wasn't sent again."),
             spend = listOfNotNull(config?.let { ReplyPricing.unfinished(it, false) }))
     }
 
@@ -289,7 +289,7 @@ internal class ScheduledPrompts(
         true
     }
 
-    /** What already happened counts for this run of Orbit even when storage is full, so nothing is sent twice. */
+    /** What already happened counts for this run of Pagoda even when storage is full, so nothing is sent twice. */
     private suspend fun keep(change: (SavedSchedule) -> SavedSchedule) {
         if (!edit { if (runWipes == wipes) change(it) else null }) lock.withLock { if (runWipes == wipes) { saved = change(current()); show() } }
     }

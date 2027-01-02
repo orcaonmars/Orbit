@@ -45,7 +45,7 @@ class CrashReportSettingTest(private val dark: Boolean, private val scale: Float
     @get:Rule(order = 1) val compose = createNamedComposeRule()
 
     private val app get() = RuntimeEnvironment.getApplication()
-    private fun reports() = CrashReports(app, "Orbit 1.0 (1), Android API 35")
+    private fun reports() = CrashReports(app, "Pagoda 1.0 (1), Android API 35")
 
     @Test fun savingCrashReportsIsAChoiceInDataControls() {
         val reports = reports()
@@ -78,7 +78,7 @@ class CrashReportSettingTest(private val dark: Boolean, private val scale: Float
         reports().apply { allow(true) }.record(error)
         val reports = reports()
         compose.setContent { HydrogenAITheme(darkTheme = dark) { CrashReportDialog(reports) } }
-        compose.onNodeWithText("Orbit closed unexpectedly").assertIsDisplayed()
+        compose.onNodeWithText("Pagoda closed unexpectedly").assertIsDisplayed()
         compose.onNodeWithText(checkNotNull(reports.pending)).assertExists()
         capture("report")
         assertNull(shadowOf(app).nextStartedActivity)

@@ -181,7 +181,7 @@ internal fun MessageItem(
         val context = LocalContext.current
         val haptics = LocalHapticFeedback.current
         val choices = { opened: Boolean ->
-            copyChoices(message.content, message.content.trim()) { copyOrbitText(context, "Orbit message", it, haptics) } + listOfNotNull(
+            copyChoices(message.content, message.content.trim()) { copyOrbitText(context, "Pagoda message", it, haptics) } + listOfNotNull(
                 MessageChoice(R.string.reply_select_text, OrbitIcons.SelectText) { selecting = true },
                 if (canEdit(opened)) MessageChoice(R.string.ui_edit_and_resend, OrbitIcons.Edit, onPick = onEdit) else null,
                 if (removedWith().isEmpty()) null else delete()
@@ -254,9 +254,9 @@ internal fun MessageItem(
             }
         }
     } else {
-        // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago: …". Buttons inside (copy, speak) stay
+        // A finished reply is one TalkBack stop: "Pagoda, 2 minutes ago: …". Buttons inside (copy, speak) stay
         // separate stops. A reply with links, code or tables keeps its text as a stop of its own, so those can be
-        // reached, and the label only names it: "Orbit, 2 minutes ago, 1 code block". Either way each word is said
+        // reached, and the label only names it: "Pagoda, 2 minutes ago, 1 code block". Either way each word is said
         // once. Failed and streaming messages keep their own readable error / progress text instead.
         val announceAsOne = !screenshotResult && message.photoCoverage == null && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
@@ -273,7 +273,7 @@ internal fun MessageItem(
         val plain = remember(actions.text) { lazy(LazyThreadSafetyMode.NONE) { PlainReply.of(actions.text) } }
         val choices = {
             actions.choices(plain.value, if (screenshotResult || message.content.isBlank()) null else ({ selecting = true })) {
-                copyOrbitText(context, "Orbit message", it, haptics)
+                copyOrbitText(context, "Pagoda message", it, haptics)
             } + listOfNotNull(if (removedWith().isEmpty()) null else delete())
         }
         val options = uiResources.getString(R.string.ui_message_options)
@@ -391,7 +391,7 @@ private fun SelectingDone(onDone: () -> Unit) {
 }
 
 /**
- * Above each reply: the Orbit mark and, in small quiet type, the model that wrote it. The mark gives way to a dot on
+ * Above each reply: the Pagoda mark and, in small quiet type, the model that wrote it. The mark gives way to a dot on
  * an orbit while the reply is on its way (docs/ORBIT_DESIGN.md, "Messages"). Screen readers skip it unless [spokenState] is set,
  * since a finished reply already announces its model as part of the message.
  */
@@ -409,7 +409,7 @@ private fun ReplyHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.then(menu ?: Modifier).clearAndSetSemantics {
             if (spokenState != null) contentDescription = spokenState
-            else if (menu != null) contentDescription = name.ifBlank { "Orbit" }
+            else if (menu != null) contentDescription = name.ifBlank { "Pagoda" }
         }
     ) {
         OrbitIndicator(spinning = working, size = 22.dp)
@@ -661,7 +661,7 @@ private fun MessageStatusContent(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
     // Only a reply that ends on screen is felt: a failure, a batch of photos or a long wait. Streamed words must not
-    // double the send tick, and a reply that ended while Orbit was in the background stays quiet.
+    // double the send tick, and a reply that ended while Pagoda was in the background stays quiet.
     val wasLive = remember(message.id) { booleanArrayOf(false) }
     val readInParts = remember(message.id) { booleanArrayOf(false) }
     if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) {
@@ -862,7 +862,7 @@ private fun MessageStatusContent(
                                     ),
                                     com.hydrogen.ai.BuildConfig.VERSION_NAME
                                 )
-                                copyMark.after(copyOrbitText(cardContext, "Orbit error", report, haptics))
+                                copyMark.after(copyOrbitText(cardContext, "Pagoda error", report, haptics))
                             }, colors = errorActionColors, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                                 if (copyMark.on) {
                                     Icon(OrbitIcons.Check, contentDescription = null, tint = onError, modifier = Modifier.size(OrbitTheme.icon.s))

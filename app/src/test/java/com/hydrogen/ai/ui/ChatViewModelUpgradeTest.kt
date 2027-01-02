@@ -31,7 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Updating from Orbit 0.1: every chat comes across, "What's new" shows once, and a damaged file never stops the app. */
+/** Updating from Pagoda 0.1: every chat comes across, "What's new" shows once, and a damaged file never stops the app. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelUpgradeTest {
 

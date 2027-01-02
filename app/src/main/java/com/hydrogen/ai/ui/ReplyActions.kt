@@ -121,7 +121,7 @@ internal fun rememberReplyActions(
 
     return ReplyActions(available, isSpeaking, copyMark.on, copyText, isSending) { action ->
         when (action) {
-            ReplyAction.COPY -> copyMark.after(copyOrbitText(context, "Orbit message", copyText, haptics))
+            ReplyAction.COPY -> copyMark.after(copyOrbitText(context, "Pagoda message", copyText, haptics))
             ReplyAction.READ -> onToggleSpeak()
             ReplyAction.RETRY -> onRetry()
             ReplyAction.SHARE -> {

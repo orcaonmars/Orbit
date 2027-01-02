@@ -1113,7 +1113,7 @@ internal fun modelDiscoveryGuidance(
     return null
 }
 
-/** Orbit stores at least [HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS], so a smaller entry is refused, not raised. */
+/** Pagoda stores at least [HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS], so a smaller entry is refused, not raised. */
 internal fun contextTokensAllowed(value: Int?): Boolean = value != null && value >= HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS
 
 internal enum class ConnectionMatch { DIFFERENT, SAME_ENDPOINT, CURRENT }

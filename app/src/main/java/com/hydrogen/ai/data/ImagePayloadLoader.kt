@@ -70,7 +70,7 @@ internal fun prepareImagePayload(
     if (width <= 0 || height <= 0) {
         return ImageLoadResult.MissingOrUnreadable("Attachment image is corrupt or unreadable.")
     }
-    // A photo that goes as it is keeps its pixels but not its metadata. One Orbit can't clean is re-encoded instead.
+    // A photo that goes as it is keeps its pixels but not its metadata. One Pagoda can't clean is re-encoded instead.
     val asIs = if (needsReencode()) null else ImageMetadata.strip(rawData)
     val (data, mime) = if (asIs == null) {
         val shrunk = reencodeToJpeg()

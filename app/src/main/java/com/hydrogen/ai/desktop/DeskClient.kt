@@ -29,9 +29,9 @@ import kotlinx.serialization.json.put
 /** Protocol v1 uses the same text limit for a new plan and a follow-up. */
 internal const val DESK_PROMPT_LIMIT = 64_000
 internal const val FLEET_ASK_CHANGED = "This request changed or was already answered. Check the task again."
-internal const val FLEET_ASK_OLD = "Answer on your PC, or update Orbit Desktop to answer from your phone."
+internal const val FLEET_ASK_OLD = "Answer on your PC, or update Pagoda Desktop to answer from your phone."
 internal const val FLEET_ASK_UNCONFIRMED = "Your answer couldn’t be confirmed. Check the task on your PC."
-internal const val UPDATE_FLEET_SPEND = "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty."
+internal const val UPDATE_FLEET_SPEND = "Update Pagoda Desktop to set a spending cap from your phone, or leave the cap empty."
 
 /** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code; [said] is the PC's sentence, for screens that show it. */
 internal class DeskRefusal(val reason: String, val code: String = "", val said: String = "") : IOException(reason)
@@ -48,7 +48,7 @@ private fun JsonObject.result(expected: Long): JsonElement {
             "denied" -> "The PC refused this request. Check the folder or review the latest step."
             "busy" -> "Your PC is still on the current step. Wait for it to finish."
             "rate-limited" -> "Too many requests. Wait a minute before trying again."
-            "unsupported" -> "Update Orbit on both devices before continuing."
+            "unsupported" -> "Update Pagoda on both devices before continuing."
             else -> "Your PC couldn't finish this request. Check the task there."
         })
     }
@@ -131,7 +131,7 @@ internal class DeskClient(
                         put("type", "hello")
                         put("id", 1)
                         put("protocol", 1)
-                        put("app", "Orbit Android ${com.hydrogen.ai.BuildConfig.VERSION_NAME}")
+                        put("app", "Pagoda Android ${com.hydrogen.ai.BuildConfig.VERSION_NAME}")
                     })
                     val details = connected.receive().result(1).jsonObject.info(identity.id)
                     socket.soTimeout = 90_000
@@ -148,7 +148,7 @@ internal class DeskClient(
                         when (message.string("type")) {
                             "event" -> onEvent(message)
                             "reply" -> require(pending.get()?.complete(message) == true)
-                            else -> throw DeskFailure("Update Orbit on both devices so they can connect.")
+                            else -> throw DeskFailure("Update Pagoda on both devices so they can connect.")
                         }
                     }
                 }
@@ -236,7 +236,7 @@ internal class DeskClient(
             throw when (refusal.code) {
                 "denied" -> DeskRefusal("Check that web pages are turned on in Settings on your PC.", refusal.code)
                 "bad-request" -> DeskRefusal("Check the public page address and choose a built-in provider.", refusal.code)
-                "unsupported" -> DeskRefusal("Update Orbit Desktop to request a page from your phone.", refusal.code)
+                "unsupported" -> DeskRefusal("Update Pagoda Desktop to request a page from your phone.", refusal.code)
                 else -> refusal
             }
         }
@@ -263,14 +263,14 @@ internal class DeskClient(
             }
         } catch (refusal: DeskRefusal) {
             throw when {
-                // Orbit Desktop before the spending cap refuses the unknown field.
+                // Pagoda Desktop before the spending cap refuses the unknown field.
                 spendCapUsd != null && refusal.code == "bad-request" -> DeskRefusal(
                     UPDATE_FLEET_SPEND, refusal.code)
                 else -> when (refusal.code) {
                     "denied", "not-found" -> DeskRefusal(
                         "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
                     "unsupported" -> DeskRefusal(
-                        "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
+                        "Start on your PC, or update Pagoda Desktop to start in a shared folder.", refusal.code)
                     else -> refusal
                 }
             }
@@ -289,7 +289,7 @@ internal class DeskClient(
         }
     }
 
-    /** Adds guidance the task reads on its next turn. Needs Orbit Desktop with `fleet.steer`. */
+    /** Adds guidance the task reads on its next turn. Needs Pagoda Desktop with `fleet.steer`. */
     suspend fun steerFleet(item: FleetItem, text: String) {
         val note = text.trim()
         require(item.steerable && note.isNotEmpty() && note.length <= FLEET_GUIDANCE_LIMIT)
@@ -301,7 +301,7 @@ internal class DeskClient(
         } catch (refused: DeskRefusal) {
             throw when (refused.code) {
                 "denied" -> DeskRefusal("Your PC can't take guidance for this task right now. It may have ended, be waiting for your answer, or still have unread notes.", refused.code)
-                "unsupported" -> DeskRefusal("Update Orbit Desktop on your PC to send guidance from your phone.", refused.code)
+                "unsupported" -> DeskRefusal("Update Pagoda Desktop on your PC to send guidance from your phone.", refused.code)
                 else -> refused
             }
         }
@@ -369,7 +369,7 @@ internal class DeskClient(
         }
     }
 
-    /** Answers the question the task waits on. Needs Orbit Desktop with `fleet.answer`. */
+    /** Answers the question the task waits on. Needs Pagoda Desktop with `fleet.answer`. */
     suspend fun answerFleet(item: FleetItem, text: String) {
         val answer = text.trim()
         val prompt = requireNotNull(item.prompt)
@@ -386,7 +386,7 @@ internal class DeskClient(
         } catch (refused: DeskRefusal) {
             throw when (refused.code) {
                 "denied" -> DeskRefusal("The PC didn’t accept this answer. Refresh the task or answer on your PC.", refused.code)
-                "unsupported" -> DeskRefusal("Answer on your PC, or update Orbit Desktop to answer from your phone.", refused.code)
+                "unsupported" -> DeskRefusal("Answer on your PC, or update Pagoda Desktop to answer from your phone.", refused.code)
                 else -> refused
             }
         }

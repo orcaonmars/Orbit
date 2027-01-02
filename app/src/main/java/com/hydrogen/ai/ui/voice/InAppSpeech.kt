@@ -27,14 +27,14 @@ import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceInputPolicy
 
 /**
- * The phone's own speech recognizer, run inside Orbit instead of the system's speech popup.
+ * The phone's own speech recognizer, run inside Pagoda instead of the system's speech popup.
  *
  * - On-device recognition when the phone offers it (Android 12+), otherwise the phone's speech service.
  * - [Mode.DICTATION] keeps listening across pauses until you tap the check, leave the app, stay quiet for two minutes
  *   or reach the 45-minute cap. It never drops what it heard: if it stops early, the words go to the draft first.
  * - [Mode.TURN] hears one thing you say (voice chat) and ends when you stop talking.
  *
- * Orbit never stores the audio; the recognizer only hands back text. Everything runs on the main thread.
+ * Pagoda never stores the audio; the recognizer only hands back text. Everything runs on the main thread.
  */
 class InAppSpeech(context: Context) {
     enum class Mode { DICTATION, TURN }
@@ -85,11 +85,11 @@ class InAppSpeech(context: Context) {
         private set
     var elapsedMs by mutableLongStateOf(0L)
         private set
-    /** The check was tapped and Orbit is waiting for the last words. */
+    /** The check was tapped and Pagoda is waiting for the last words. */
     var finishing by mutableStateOf(false)
         private set
 
-    /** False when the phone has no speech recognizer Orbit can use; the mic buttons are hidden then. */
+    /** False when the phone has no speech recognizer Pagoda can use; the mic buttons are hidden then. */
     val available: Boolean by lazy {
         serviceAvailable() || onDeviceAvailable()
     }

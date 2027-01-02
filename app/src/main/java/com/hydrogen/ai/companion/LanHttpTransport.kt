@@ -190,7 +190,7 @@ internal object LanHttpTransport {
         }
         val chunked = allowChunked && transferEncoding.equals("chunked", ignoreCase = true)
         if (!chunked && transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true)) {
-            throw IOException("The PC sent a chunked reply, which Orbit doesn't accept.")
+            throw IOException("The PC sent a chunked reply, which Pagoda doesn't accept.")
         }
         val contentLength = head.contentLength
         val bodyBytes = if (contentLength != null) {
@@ -213,7 +213,7 @@ internal object LanHttpTransport {
             // Model-server streaming retains RFC 9112 precedence: chunked framing ignores Content-Length.
             transferEncoding.equals("chunked", ignoreCase = true) -> ChunkedBody(input, maxBodyBytes)
             transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true) ->
-                throw IOException("The server sent a reply encoding Orbit doesn't support ($transferEncoding).")
+                throw IOException("The server sent a reply encoding Pagoda doesn't support ($transferEncoding).")
             contentLength != null -> {
                 if (contentLength > maxBodyBytes) throw IOException("The server's reply is too large.")
                 LimitedBody(input, contentLength, mustReachLimit = true)
@@ -229,10 +229,10 @@ internal object LanHttpTransport {
         val headerLines = String(headBytes, Charsets.ISO_8859_1).split("\r\n")
         val statusLine = headerLines.first()
         if (hasDisallowedControl(statusLine)) {
-            throw IOException("The PC sent a reply Orbit doesn't understand.")
+            throw IOException("The PC sent a reply Pagoda doesn't understand.")
         }
         val status = STATUS_LINE.matchEntire(statusLine)?.groupValues?.get(1)?.toInt()
-            ?: throw IOException("The PC sent a reply Orbit doesn't understand.")
+            ?: throw IOException("The PC sent a reply Pagoda doesn't understand.")
         val headers = LinkedHashMap<String, String>()
         var contentLength: Long? = null
         for (line in headerLines.drop(1)) {

@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.ContrastPolicy
 
 /*
- * Orbit has one accent at a time and no gradients (docs/ORBIT_DESIGN.md, section 1). The choices live in
+ * Pagoda has one accent at a time and no gradients (docs/ORBIT_DESIGN.md, section 1). The choices live in
  * [OrbitAccents]; these helpers give an accent's colors for the theme in effect, e.g. for the picker swatches,
  * which show every accent at once.
  */

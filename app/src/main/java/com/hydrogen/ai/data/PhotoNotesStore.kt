@@ -14,7 +14,7 @@ import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 
 /**
- * Notes from parts of a large photo set that were read (and paid for) before the answer arrived, so closing Orbit
+ * Notes from parts of a large photo set that were read (and paid for) before the answer arrived, so closing Pagoda
  * midway doesn't mean paying for them again. Kept on this phone only until the question is answered or its chat is
  * deleted. A failure here never stops a send: the part is simply read again.
  */
@@ -102,7 +102,7 @@ class FilePhotoNotesStore(
     }
 
     private companion object {
-        /** The same number of parts the reader remembers while Orbit is open. */
+        /** The same number of parts the reader remembers while Pagoda is open. */
         const val MAX_NOTES = 128
         const val MAX_FILE_BYTES = 8L * 1024 * 1024
     }

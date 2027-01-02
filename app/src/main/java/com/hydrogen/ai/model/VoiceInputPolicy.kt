@@ -1,7 +1,7 @@
 package com.hydrogen.ai.model
 
 /**
- * Pure rules for voice input. Orbit listens through the phone's speech recognizer (on-device when the phone
+ * Pure rules for voice input. Pagoda listens through the phone's speech recognizer (on-device when the phone
  * has one) and gets text back; audio is never saved. Dictated text only lands in the composer for the user
  * to review.
  */

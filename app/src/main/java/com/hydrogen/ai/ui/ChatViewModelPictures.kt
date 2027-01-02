@@ -122,7 +122,7 @@ fun ChatViewModel.makePicture(quote: PictureQuote) {
                         is com.hydrogen.ai.data.AttachmentImportResult.Success -> settlePicture(target, config, saved.item, null)
                         is com.hydrogen.ai.data.AttachmentImportResult.Failure -> settlePicture(target, config, null, ProviderError(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL, sourceLayer = "client",
-                            userMessage = "The picture was made, but Orbit couldn’t save it on this phone. Free up some space first."))
+                            userMessage = "The picture was made, but Pagoda couldn’t save it on this phone. Free up some space first."))
                     }
                 }
             }

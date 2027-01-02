@@ -91,7 +91,7 @@ fun ConnectionSwitcherSheet(
     onSwitch: (SavedConnection) -> Unit,
     /** The model already in use was tapped. That settles a chat still waiting for a choice and changes nothing else. */
     onKeepCurrent: () -> Unit,
-    /** Confirmed: drop one saved model. [replacement] is set when it was in use and Orbit must switch first. */
+    /** Confirmed: drop one saved model. [replacement] is set when it was in use and Pagoda must switch first. */
     onRemove: (connection: SavedConnection, replacement: SavedConnection?) -> Unit,
     /** Confirmed: drop every saved model on one provider and the key saved for it. */
     onRemoveProvider: (models: List<SavedConnection>, replacement: SavedConnection?) -> Unit,

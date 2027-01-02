@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import java.security.MessageDigest
 
-/** Where this copy of Orbit came from and who signed it, as Android tells it. Nothing is sent anywhere. */
+/** Where this copy of Pagoda came from and who signed it, as Android tells it. Nothing is sent anywhere. */
 internal data class InstallOrigin(
     /** The store's name, or null for an APK file that was opened or sent over by a computer. */
     val store: String?,

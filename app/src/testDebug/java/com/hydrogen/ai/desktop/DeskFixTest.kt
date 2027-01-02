@@ -50,7 +50,7 @@ class DeskFixTest {
         assertEquals(picture, DeskFix.shared(share(picture), app.packageName))
         assertNull(DeskFix.shared(share(picture, "com.hydrogen.ai.MainActivity"), app.packageName))
         assertNull(DeskFix.shared(share(picture, action = Intent.ACTION_SEND_MULTIPLE), app.packageName))
-        // Another app must not make Orbit read its own files.
+        // Another app must not make Pagoda read its own files.
         assertNull(DeskFix.shared(share("file:///data/data/${app.packageName}/files/key"), app.packageName))
         assertNull(DeskFix.shared(share("content://${app.packageName}.files/key"), app.packageName))
         assertNull(DeskFix.shared(share(null), app.packageName))

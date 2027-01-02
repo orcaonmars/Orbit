@@ -50,9 +50,9 @@ class DeskPairingParsingTest {
         assertEquals("evil.exe", "‮evil.exe".deviceLabel())
         assertEquals("ab", "a\u0000b".deviceLabel())
         assertEquals(80, "x".repeat(100).deviceLabel().length)
-        assertEquals("Orbit Desktop", "".deviceLabel())
-        assertEquals("Orbit Desktop", "\t\n".deviceLabel())
-        assertEquals("Orbit Desktop", "   ".deviceLabel())
+        assertEquals("Pagoda Desktop", "".deviceLabel())
+        assertEquals("Pagoda Desktop", "\t\n".deviceLabel())
+        assertEquals("Pagoda Desktop", "   ".deviceLabel())
     }
 
     @Test fun typedJsonReadersRejectTheWrongKind() {
@@ -184,7 +184,7 @@ class DeskPairingParsingTest {
     }
 
     @Test fun malformedCodesGetOneGenericMessage() {
-        val generic = "That code could not be read. Use the full pairing code from Orbit Desktop."
+        val generic = "That code could not be read. Use the full pairing code from Pagoda Desktop."
         assertEquals(generic, failure(""))
         assertEquals(generic, failure("hello"))
         assertEquals(generic, failure(code().removePrefix("orbit-desk:1:")))

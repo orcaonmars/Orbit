@@ -25,7 +25,7 @@ class NetworkErrorClassifierEdgeTest {
         assertEquals(ProviderErrorCategory.NETWORK_TIMEOUT, error.category)
         assertEquals(NetworkErrorClassifier.DNS, error.sourceLayer)
         assertEquals(
-            "Orbit couldn't look up OpenAI. Check that this phone is online, then try again.",
+            "Pagoda couldn't look up OpenAI. Check that this phone is online, then try again.",
             error.userMessage
         )
         assertEquals("UnknownHostException: api.example.com", error.technicalDetail)
@@ -37,7 +37,7 @@ class NetworkErrorClassifierEdgeTest {
             UnknownHostException("my-box.example"), "https://my-box.example:8443/v1", null
         )
         assertEquals(
-            "Orbit couldn't find my-box.example. Check that this phone is online and the address is spelled right.",
+            "Pagoda couldn't find my-box.example. Check that this phone is online and the address is spelled right.",
             error.userMessage
         )
     }
@@ -70,10 +70,10 @@ class NetworkErrorClassifierEdgeTest {
     fun theServerStaysLowercaseInTheMiddleOfASentence() {
         val other = NetworkErrorClassifier.classify(IOException("reset"), "", null)
         assertEquals(NetworkErrorClassifier.OTHER, other.sourceLayer)
-        assertEquals("Orbit couldn't reach the server. Check your network, then try again.", other.userMessage)
+        assertEquals("Pagoda couldn't reach the server. Check your network, then try again.", other.userMessage)
 
         val tls = NetworkErrorClassifier.classify(SSLException("bad cert"), "", null)
-        assertEquals("Orbit couldn't reach the server securely. Check the phone's date and time, and try another network.", tls.userMessage)
+        assertEquals("Pagoda couldn't reach the server securely. Check the phone's date and time, and try another network.", tls.userMessage)
     }
 
     @Test

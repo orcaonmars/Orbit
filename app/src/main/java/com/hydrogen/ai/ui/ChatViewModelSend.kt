@@ -613,7 +613,7 @@ private suspend fun ChatViewModel.sendWithKeyRotation(
         var streamed = false
         val received = try {
             backend.sendChat(request, config, keys[index]) { delta ->
-                // "The service is busy. Trying again" is Orbit's own line, not part of a reply.
+                // "The service is busy. Trying again" is Pagoda's own line, not part of a reply.
                 if (delta != StreamDelta(notice = delta.notice)) streamed = true
                 onStreamDelta(delta)
             }
@@ -659,7 +659,7 @@ private suspend fun ChatViewModel.sendWithKeyRotation(
                     backupKeyLabels = backupLabels(config),
             backupKeysEnabled = credentialStore.backupKeysEnabled(config),
                     notice = "Your main key for ${currentServiceName(config) ?: "this provider"} hit a limit or " +
-                        "stopped working, so Orbit used backup key $index. It is now your main key."
+                        "stopped working, so Pagoda used backup key $index. It is now your main key."
                 )
             }
             return result
@@ -670,7 +670,7 @@ private suspend fun ChatViewModel.sendWithKeyRotation(
             return result.copy(
                 error = result.error.copy(
                     userMessage = result.error.userMessage +
-                        " Orbit also tried your ${keys.size - 1} backup ${if (keys.size == 2) "key" else "keys"}."
+                        " Pagoda also tried your ${keys.size - 1} backup ${if (keys.size == 2) "key" else "keys"}."
                 )
             )
         }

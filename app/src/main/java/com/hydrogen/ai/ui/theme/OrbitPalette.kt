@@ -15,7 +15,7 @@ import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ContrastPolicy
 
 /**
- * Graphite surfaces, cool neutral text and one accent, shared with Orbit Desktop. UI code reads them through
+ * Graphite surfaces, cool neutral text and one accent, shared with Pagoda Desktop. UI code reads them through
  * [OrbitTheme.colors]; the Material color scheme is derived from the same tokens so stock components match.
  */
 @Immutable

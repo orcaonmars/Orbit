@@ -79,7 +79,7 @@ class ReplyWaitTest {
     }
 
     private fun thinking(yes: Boolean) =
-        compose.onAllNodesWithContentDescription("Orbit is thinking", useUnmergedTree = true).assertCountEquals(if (yes) 1 else 0)
+        compose.onAllNodesWithContentDescription("Pagoda is thinking", useUnmergedTree = true).assertCountEquals(if (yes) 1 else 0)
 
     @Test fun theSecondsStartAtThree() {
         val words = RuntimeEnvironment.getApplication().resources

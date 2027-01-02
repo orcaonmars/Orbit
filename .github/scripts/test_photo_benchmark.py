@@ -33,7 +33,7 @@ class PhotoBenchmarkTest(unittest.TestCase):
 
     def test_right_answer_from_the_wrong_photo_is_not_trusted(self):
         result = score(("photos: 3", "photos: 4"))
-        self.assertEqual((3, 2, 2), (result["right_answers"], result["exact_evidence"], result["trusted"]))
+        self.assertEqual((3, 2, 2), (result["right_answers"], result["exact_evidence"], result["both_right"]))
         self.assertFalse(benchmark.complete(result))
 
     def test_extra_photos_are_not_exact_evidence(self):

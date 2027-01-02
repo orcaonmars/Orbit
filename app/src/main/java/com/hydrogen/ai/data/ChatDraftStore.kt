@@ -32,9 +32,9 @@ data class StoredChatDraft(
     val attachments: List<AttachmentManifestItem> = emptyList(),
     /** A send isn't handed off until history is durable. IDs prevent duplicate recovery after a completed save. */
     val pendingMessages: List<PendingDraftMessage> = emptyList(),
-    /** Changes to sent messages that were not sent. An older Orbit ignores them. */
+    /** Changes to sent messages that were not sent. An older Pagoda ignores them. */
     val edits: List<StoredEdit> = emptyList(),
-    /** Messages waiting for a reply to finish. An older Orbit ignores them. */
+    /** Messages waiting for a reply to finish. An older Pagoda ignores them. */
     val queued: List<String> = emptyList()
 )
 
@@ -99,20 +99,20 @@ class FileChatDraftStore(
         // Only a positively classified file, or a verified durable recovery copy, permits a save.
         // Even an Error that escapes below must leave subsequent replacements/deletions protected.
         protected = true
-        notice = "Orbit couldn't safely read your unsent drafts. The original is unchanged."
+        notice = "Pagoda couldn't safely read your unsent drafts. The original is unchanged."
         try {
             when (probePresence(file.toPath())) {
                 false -> { protected = false; notice = null; return emptyMap() }
-                null -> return protect("Orbit couldn't check your unsent draft file. The original is unchanged and new drafts can't be saved.")
+                null -> return protect("Pagoda couldn't check your unsent draft file. The original is unchanged and new drafts can't be saved.")
                 true -> Unit
             }
             if (Files.size(file.toPath()) > MAX_FILE_BYTES) return protect("Your unsent draft file is too large to read. The original is unchanged, but new drafts can't be saved for now.")
             beforeRead?.invoke()
             val schema = openDraftInput(file).buffered().use { json.decodeFromStream<ChatDraftSchema>(it) }
-            if (schema.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")
+            if (schema.schemaVersion > 1) return protect("Your unsent drafts came from a newer Pagoda. Update Pagoda before saving them. The original is unchanged.")
             val envelope = openDraftInput(file).buffered().use { json.decodeFromStream<ChatDraftEnvelope>(it) }
             // Protect a newer file even if another writer changed it between the two bounded reads.
-            if (envelope.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")
+            if (envelope.schemaVersion > 1) return protect("Your unsent drafts came from a newer Pagoda. Update Pagoda before saving them. The original is unchanged.")
             protected = false
             notice = null
             return envelope.drafts
@@ -121,14 +121,14 @@ class FileChatDraftStore(
         } catch (_: SerializationException) {
             return preserveDamagedDrafts()
         } catch (_: IOException) {
-            return protect("Orbit couldn't read your unsent drafts. The original is unchanged and new drafts can't be saved.")
+            return protect("Pagoda couldn't read your unsent drafts. The original is unchanged and new drafts can't be saved.")
         } catch (_: StackOverflowError) {
-            return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
+            return protect("Pagoda couldn't safely read your unsent drafts. The original is unchanged.")
         } catch (_: OutOfMemoryError) {
-            return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
+            return protect("Pagoda couldn't safely read your unsent drafts. The original is unchanged.")
         } catch (_: Exception) {
             // An unexpected reader failure is not proof of damage. Do not quarantine and overwrite valid data.
-            return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
+            return protect("Pagoda couldn't safely read your unsent drafts. The original is unchanged.")
         }
     }
 
@@ -163,11 +163,11 @@ class FileChatDraftStore(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            return protect("Orbit couldn't preserve the damaged unsent draft file. New drafts can't be saved. Free up storage and restart Orbit.")
+            return protect("Pagoda couldn't preserve the damaged unsent draft file. New drafts can't be saved. Free up storage and restart Pagoda.")
         } catch (_: OutOfMemoryError) {
-            return protect("Orbit couldn't safely preserve your unsent drafts. The original is unchanged.")
+            return protect("Pagoda couldn't safely preserve your unsent drafts. The original is unchanged.")
         } catch (_: StackOverflowError) {
-            return protect("Orbit couldn't safely preserve your unsent drafts. The original is unchanged.")
+            return protect("Pagoda couldn't safely preserve your unsent drafts. The original is unchanged.")
         }
     }
 

@@ -39,7 +39,7 @@ object ChatBackupCodec {
     const val MAX_BACKUP_BYTES = 200_000_000
     private const val MAX_VERSION_DEPTH = 64
     private const val TOO_LARGE = "The file is too large to import."
-    private const val NOT_READABLE = "This file isn't a readable Orbit chat backup."
+    private const val NOT_READABLE = "This file isn't a readable Pagoda chat backup."
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -186,9 +186,9 @@ object ChatBackupCodec {
     }
 
     private fun headerProblem(format: String, version: Int): DecodeResult.Failure? = when {
-        format != FORMAT -> DecodeResult.Failure("This file isn't an Orbit chat backup.")
-        version > VERSION -> DecodeResult.Failure("This backup is from a newer version of Orbit. Update Orbit to restore it.")
-        version != VERSION -> DecodeResult.Failure("Orbit can't read this backup version.")
+        format != FORMAT -> DecodeResult.Failure("This file isn't a Pagoda chat backup.")
+        version > VERSION -> DecodeResult.Failure("This backup is from a newer version of Pagoda. Update Pagoda to restore it.")
+        version != VERSION -> DecodeResult.Failure("Pagoda can't read this backup version.")
         else -> null
     }
 

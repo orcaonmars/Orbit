@@ -138,7 +138,7 @@ class ChatViewModelTemporaryChatTest {
     fun temporaryChatIsNeverSavedAndSkipsMemoryAndPersonalByDefault() = runTest(testDispatcher) {
         val s = setup(
             memory = InMemoryUserMemoryStore(UserMemoryState(items = listOf(MemoryItem("m", "I live in Toronto", 1L)))),
-            personal = InMemoryPersonalStore(PersonalProfile(name = "Orbit"))
+            personal = InMemoryPersonalStore(PersonalProfile(name = "Pagoda"))
         )
         advanceUntilIdle()
 
@@ -149,7 +149,7 @@ class ChatViewModelTemporaryChatTest {
 
         val system = systemOf(s.backend.requests.single())!!.content
         assertTrue(system.startsWith(OrbitInstructions.DEFAULT_STYLE))
-        assertFalse(system.contains("Their name is Orbit."))
+        assertFalse(system.contains("Their name is Pagoda."))
         assertFalse(system.contains("Toronto"))
 
         val state = s.vm.uiState.value
@@ -162,7 +162,7 @@ class ChatViewModelTemporaryChatTest {
 
     @Test
     fun consentIsLocalToOneChatAndChangesTheActualContextPreview() = runTest(testDispatcher) {
-        val profile = PersonalProfile(name = "Orbit", about = "Profile marker", replyStyle = "Use meters.")
+        val profile = PersonalProfile(name = "Pagoda", about = "Profile marker", replyStyle = "Use meters.")
         val s = setup(personal = InMemoryPersonalStore(profile),
             memory = InMemoryUserMemoryStore(UserMemoryState(listOf(MemoryItem("m", "Memory marker", 1L)))))
         advanceUntilIdle()
@@ -481,17 +481,17 @@ class ChatViewModelTemporaryChatTest {
         val s = setup()
         advanceUntilIdle()
 
-        s.vm.savePersonal(PersonalProfile(name = "  Orbit   Fixture ", about = "I teach math.", replyStyle = ""))
+        s.vm.savePersonal(PersonalProfile(name = "  Pagoda   Fixture ", about = "I teach math.", replyStyle = ""))
         advanceUntilIdle()
-        assertEquals(PersonalProfile(name = "Orbit Fixture", about = "I teach math."), s.personal.load())
-        assertEquals("Orbit Fixture", s.vm.uiState.value.personal.name)
+        assertEquals(PersonalProfile(name = "Pagoda Fixture", about = "I teach math."), s.personal.load())
+        assertEquals("Pagoda Fixture", s.vm.uiState.value.personal.name)
 
         s.vm.send("Hello")
         advanceUntilIdle()
 
         val system = systemOf(s.backend.requests.single())!!.content
         assertTrue(system.indexOf(OrbitInstructions.DEFAULT_STYLE) == 0)
-        assertTrue(system.contains("Their name is Orbit Fixture."))
+        assertTrue(system.contains("Their name is Pagoda Fixture."))
         assertTrue(system.contains("I teach math."))
         assertFalse(system.contains("How the user wants you to reply"))
         // Personal rides in the system message only; it is never written into the chat.
@@ -500,9 +500,9 @@ class ChatViewModelTemporaryChatTest {
 
     @Test
     fun personalLoadsOnStartAndDeleteAllWipesIt() = runTest(testDispatcher) {
-        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(name = "Orbit", replyStyle = "Keep it short.")))
+        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(name = "Pagoda", replyStyle = "Keep it short.")))
         advanceUntilIdle()
-        assertEquals("Orbit", s.vm.uiState.value.personal.name)
+        assertEquals("Pagoda", s.vm.uiState.value.personal.name)
 
         s.vm.deleteAllLocalData()
         advanceUntilIdle()

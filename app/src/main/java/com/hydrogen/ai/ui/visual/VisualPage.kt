@@ -25,7 +25,7 @@ import java.io.ByteArrayInputStream
 import org.json.JSONException
 import org.json.JSONObject
 
-/** What a visual's page told Orbit. */
+/** What a visual's page told Pagoda. */
 internal sealed interface VisualReport {
     data object Ready : VisualReport
     data class Height(val dp: Int) : VisualReport
@@ -80,7 +80,7 @@ internal object VisualFiles {
     private val scriptTag = Regex("<script(?=[\\s>/])", RegexOption.IGNORE_CASE)
 
     /**
-     * No policy covers WebRTC, which could reach a server without a request that Android shows to Orbit. So it is taken out
+     * No policy covers WebRTC, which could reach a server without a request that Android shows to Pagoda. So it is taken out
      * of every frame, before any other script of that frame runs. [ClosedNetwork] stops the rest.
      */
     const val NO_CALLS = "for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) delete globalThis[name];"
@@ -101,7 +101,7 @@ internal object VisualFiles {
 }
 
 /**
- * Sends everything a WebView in Orbit would connect to, to a closed port. Both kinds of page are made from files in the app
+ * Sends everything a WebView in Pagoda would connect to, to a closed port. Both kinds of page are made from files in the app
  * and need no network, but a page can open a connection early (preconnect) without a request that could be refused.
  */
 private object ClosedNetwork {
@@ -123,7 +123,7 @@ private object ClosedNetwork {
 
 /**
  * A page a model wrote, running on screen. It has an opaque origin and no network, files, storage, navigation, pop-ups or
- * way into Orbit: it only sends the short messages in [VisualReport] through a port.
+ * way into Pagoda: it only sends the short messages in [VisualReport] through a port.
  */
 @SuppressLint("SetJavaScriptEnabled")
 internal class VisualPage(context: Context, visual: Visual, colors: VisualColors, private val onReport: (VisualReport?) -> Unit) {
@@ -186,7 +186,7 @@ internal class VisualPage(context: Context, visual: Visual, colors: VisualColors
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 gone = true
                 if (!closed) onReport(null)
-                // True keeps Orbit running: only the visual is lost.
+                // True keeps Pagoda running: only the visual is lost.
                 return true
             }
         }

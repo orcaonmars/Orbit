@@ -395,7 +395,7 @@ fun ChatViewModel.setArchived(conversationId: String, archived: Boolean) {
     }
 }
 
-/** Photos that were left behind when Orbit closed. Only called after chats and drafts were both read without a problem. */
+/** Photos that were left behind when Pagoda closed. Only called after chats and drafts were both read without a problem. */
 internal fun ChatViewModel.sweepStrayAttachments() {
     val store = pictureStore ?: return
     viewModelScope.launch(Dispatchers.IO) { store.sweepStray { attachmentsInUse() } }

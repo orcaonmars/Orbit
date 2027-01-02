@@ -33,7 +33,7 @@ data class PreflightAssessment(
     val groupedAttachmentIds: Set<String> = emptySet(),
     /**
      * True when the current message's photos are read in parts first, every part fits the budget, and the send is not
-     * blocked. Then the "too large" warning would describe a request that Orbit never makes as one piece.
+     * blocked. Then the "too large" warning would describe a request that Pagoda never makes as one piece.
      */
     val photoReadingCoversSend: Boolean = false
 ) {
@@ -112,7 +112,7 @@ object PreflightValidator {
         if (sendingThoseNow && current.size > maxImages) {
             val plan = ImageSheetPlanner.plan(current, maxImages)
             currentPhotosNote = if (PhotoReadingPlan.needsReading(current.size, maxImages)) {
-                // Too many for readable grids: Orbit reads them in parts first, so none are left out.
+                // Too many for readable grids: Pagoda reads them in parts first, so none are left out.
                 PhotoReadingPlan.sendNote(current.size, PhotoReadingPlan.rounds(current.size, maxImages).size)
             } else if (plan.dropped.isEmpty()) {
                 "This message has ${current.size} photos and a request fits $maxImages, so " +

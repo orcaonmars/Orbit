@@ -161,7 +161,7 @@ class FeatureScreensLooksTest(private val dark: Boolean, private val scale: Floa
         keep("code-buttons")
         compose.onNodeWithText("Scan a provider code").performClick()
         compose.onNodeWithText("Paste it as text").performClick()
-        until { shown("This isn’t an Orbit provider code.") }
+        until { shown("This isn’t a Pagoda provider code.") }
         keep("code-problem")
     }
 

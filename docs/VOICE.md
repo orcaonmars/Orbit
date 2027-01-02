@@ -1,10 +1,10 @@
-# Orbit voice
+# Pagoda voice
 
-Orbit sounds clear, calm and professional, like a well-made product. Plain words, short sentences, no hype. It says what a thing does, in everyday terms.
+Pagoda sounds clear, calm and professional, like a well-made product. Plain words, short sentences, no hype. It says what a thing does, in everyday terms.
 
 ## Rules
 
-- **Say what it does.** "Orbit sends your photos to the model you picked." Not "Orbit facilitates multimodal ingestion."
+- **Say what it does.** "Pagoda sends your photos to the model you picked." Not "Pagoda facilitates multimodal ingestion."
 - **Short.** One idea per sentence. Button labels are one or two words. Notices fit in two lines on a 320 dp phone.
 - **Plain words.** "Key" not "credential". "Models" not "inference endpoints". "Reply length" not "completion token budget". If a term is needed, explain it once in the same line.
 - **Calm, not hyped.** State the fact. Skip "powerful", "seamless", "effortless", "unlock", "empower", "elevate", "delve", "journey".
@@ -33,9 +33,9 @@ Orbit sounds clear, calm and professional, like a well-made product. Plain words
 
 | Before | After |
 | --- | --- |
-| Welcome to Orbit | Welcome to Orbit |
+| Welcome to Pagoda | Welcome to Pagoda |
 | Send hundreds of photos in one message. | Send hundreds of photos in one message. |
-| Choose a provider, enter its key if required, and select a model. Orbit does not require its own account. | Pick a provider, paste its key, and choose a model. No Orbit account needed. |
+| Choose a provider, enter its key if required, and select a model. Pagoda does not require its own account. | Pick a provider, paste its key, and choose a model. No Pagoda account needed. |
 | Could not read saved prompts. Your existing file has not been overwritten. | Couldn't open your saved prompts. Nothing was changed. |
 | Could not save changes. Your previous prompts are still shown. | Couldn't save that. Your last version is still here. |
 | Local profile and preferences | Stays on this phone |

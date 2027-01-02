@@ -4,7 +4,7 @@ name: After the kill the question is still there and was sent once
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "Orbit closed before this reply finished.*"
+    visible: "Pagoda closed before this reply finished.*"
     timeout: 60000
 - assertNotVisible: "Stop reply"
 - scrollUntilVisible:

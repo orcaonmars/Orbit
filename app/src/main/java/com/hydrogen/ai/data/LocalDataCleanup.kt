@@ -37,7 +37,7 @@ internal class DeletionAttempts {
     }
 }
 
-/** Only Orbit's known private folders and snapshots, never user-selected external documents. */
+/** Only Pagoda's known private folders and snapshots, never user-selected external documents. */
 internal object LocalDataCleanup {
     fun deleteScreenFiles(
         filesDir: File,

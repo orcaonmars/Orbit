@@ -63,7 +63,7 @@ internal object OfflinePrompt {
             return best
         }
         fitting(system.turns())?.let { return it }
-        // Only if even the latest turn did not fit: shorten Orbit's own format examples.
+        // Only if even the latest turn did not fit: shorten Pagoda's own format examples.
         // Never trim the person's instructions, notes, PC-permission hint or latest question.
         val compact = system.map { m ->
             val builtIn = OrbitInstructions.DEFAULT_STYLE

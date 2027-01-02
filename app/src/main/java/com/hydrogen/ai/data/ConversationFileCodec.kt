@@ -24,10 +24,10 @@ data class ChatsLoadProblem(
     /** The one-off notice shown after starting. Plain words; the kept copy is why nothing is lost. */
     val notice: String
         get() = when {
-            newerSchemaVersion != null -> "Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged."
-            preservationFailed -> "Orbit couldn't copy the damaged chats file, which is still on this phone. Free up storage to save changes again."
-            recoveryLimited -> "Orbit couldn't read all of your saved chats. Your old chats file was kept. You can export it in Settings."
-            unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
+            newerSchemaVersion != null -> "Your saved chats came from a newer version of Pagoda. Update before saving changes. The original file is unchanged."
+            preservationFailed -> "Pagoda couldn't copy the damaged chats file, which is still on this phone. Free up storage to save changes again."
+            recoveryLimited -> "Pagoda couldn't read all of your saved chats. Your old chats file was kept. You can export it in Settings."
+            unreadable -> "Pagoda couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
                 "${count(skippedChats, "saved chat")} and ${count(skippedMessages, "message")} couldn't be read and were left out. A copy is kept on this phone."
             skippedChats > 0 -> "${count(skippedChats, "saved chat")} couldn't be read and ${if (skippedChats == 1) "was" else "were"} left out. A copy is kept on this phone."
@@ -39,9 +39,9 @@ data class ChatsLoadProblem(
 
 /**
  * Reads conversations.json as forgivingly as it can, so one damaged chat (a half-written file, a value a newer or
- * older Orbit wrote differently) never costs every other chat or stops the app from starting. A chat that can't be
+ * older Pagoda wrote differently) never costs every other chat or stops the app from starting. A chat that can't be
  * read whole is retried message by message, keeping the messages that can be read; a chat that still can't be read
- * is left out. Chats are read one at a time, whatever the size of the file. Pure and Android-free so it is unit-tested, including against a file written by Orbit 0.1.
+ * is left out. Chats are read one at a time, whatever the size of the file. Pure and Android-free so it is unit-tested, including against a file written by Pagoda 0.1.
  */
 object ConversationFileCodec {
 

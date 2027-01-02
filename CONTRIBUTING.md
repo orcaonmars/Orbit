@@ -1,4 +1,4 @@
-# Contributing to Orbit for Android
+# Contributing to Pagoda for Android
 
 Start with a [good first issue](docs/GOOD-FIRST-ISSUES.md). Check the existing
 conversation before you begin, and follow the [code of conduct](CODE_OF_CONDUCT.md). For a bigger change, open a
@@ -7,7 +7,7 @@ and describe the problem in a sentence or two.
 
 ## Run it locally
 
-1. Fork Orbit and create a branch from the latest `main`.
+1. Fork Pagoda and create a branch from the latest `main`.
 2. Set up [JDK 21 and the Android SDK](docs/BUILDING.md#toolchain). From the
    repository root, run:
 
@@ -24,7 +24,7 @@ and describe the problem in a sentence or two.
 ## Make one focused change
 
 - Match the surrounding Kotlin and Compose code. Reuse theme tokens, existing
-  dependencies and [Orbit’s writing style](docs/VOICE.md).
+  dependencies and [Pagoda’s writing style](docs/VOICE.md).
 - Show the problem in a test before fixing it. For layout, exercise a 320 dp
   window with 200% text, keyboard focus, high contrast and reduced motion.
   Distinguish simulated checks from device checks.
@@ -43,7 +43,7 @@ request small and let Android verification finish. No signing or release step
 is needed.
 
 Contributions are accepted under [AGPL-3.0](LICENSE) with the additional permission at
-the top of that file, the same license as Orbit.
+the top of that file, the same license as Pagoda.
 
 A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
 The forms already label their reports. Unmarked titles are left for a maintainer.

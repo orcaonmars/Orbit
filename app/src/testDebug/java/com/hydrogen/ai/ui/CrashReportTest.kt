@@ -39,7 +39,7 @@ class CrashReportTest {
 
     private val app get() = RuntimeEnvironment.getApplication()
     private val file get() = File(folder.root, CrashReports.FILE_NAME)
-    private val versions = "Orbit 1.2.0 (14), Android 15, Demo Phone"
+    private val versions = "Pagoda 1.2.0 (14), Android 15, Demo Phone"
     private fun reports(target: File = file) = CrashReports(app, versions, target).apply { allow(true) }
 
     @Test fun aFreshInstallAndAnUpgradeBothWaitForConsent() {
@@ -155,7 +155,7 @@ class CrashReportTest {
         assertEquals("github.com", opened.data?.host)
         assertEquals("/orcaonmars/Orbit/issues/new", opened.data?.path)
         assertTrue(opened.data?.getQueryParameter("body").orEmpty().contains(report))
-        compose.onNodeWithText("Orbit closed unexpectedly").assertDoesNotExist()
+        compose.onNodeWithText("Pagoda closed unexpectedly").assertDoesNotExist()
         assertFalse(file.exists())
     }
 
@@ -192,7 +192,7 @@ class CrashReportTest {
         val reports = afterACrash()
         val report = checkNotNull(reports.pending)
         compose.atLargeType { CrashReportDialog(reports) }
-        compose.onNodeWithText("Orbit closed unexpectedly").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pagoda closed unexpectedly").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(report).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Report on GitHub").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Send by email").performScrollTo().assertIsDisplayed()

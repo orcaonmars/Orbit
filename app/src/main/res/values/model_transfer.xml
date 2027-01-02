@@ -15,7 +15,7 @@
     <string name="model_transfer_foreground">Download stopped because Android could not start the background download.</string>
     <string name="model_transfer_access">Download stopped because Android could not access the file or network.</string>
     <string name="model_transfer_user_cancelled">You cancelled the download.</string>
-    <string name="model_transfer_app_cancelled">Orbit cancelled the download.</string>
+    <string name="model_transfer_app_cancelled">Pagoda cancelled the download.</string>
     <string name="model_transfer_system_network">Android stopped the download when the network requirements were no longer met.</string>
     <string name="model_transfer_system_storage">Android stopped the download because storage requirements were no longer met.</string>
     <string name="model_transfer_system_limit">Android stopped the download because a background time or usage limit was reached.</string>

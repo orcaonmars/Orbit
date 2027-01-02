@@ -84,8 +84,8 @@ class PromptLibraryBoundaryTest {
         val second = PromptPackCodec.encode(listOf(SharedPrompt("Two", "Second pack")))
         assertEquals(listOf(one), PromptPackCodec.decode("see\n$first\tand $second").getOrThrow())
         assertEquals(listOf(one), PromptPackCodec.decode("$first==").getOrThrow())
-        assertEquals("No Orbit prompt pack found.", error(""))
-        assertEquals("No Orbit prompt pack found.", error("ORBIT-PROMPTS:V1:abc"))
+        assertEquals("No Pagoda prompt pack found.", error(""))
+        assertEquals("No Pagoda prompt pack found.", error("ORBIT-PROMPTS:V1:abc"))
     }
 
     @Test

@@ -9,7 +9,7 @@ import com.hydrogen.ai.network.NetworkErrorClassifier
 import com.hydrogen.ai.network.PhotoBatchReader
 import java.util.Locale
 
-/** Render only known Orbit messages. Raw provider responses and diagnostic payloads remain opaque. */
+/** Render only known Pagoda messages. Raw provider responses and diagnostic payloads remain opaque. */
 internal class ProviderCopy(context: Context, private val resources: Resources) {
     private val simplifiedChinese by lazy {
         val locales = resources.configuration.locales
@@ -208,7 +208,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         val savedReply = english.getString(R.string.ui_partial_reply_saved)
         val tail = listOf(saved, savedReply).firstOrNull { original.endsWith(" " + it) }
         val body = if (tail == null) original else original.removeSuffix(" " + tail)
-        val text = photoReadingFailure(body, temporary) ?: explainKnown(body)
+        val text = listOf(body, body.replace(oldName, "Pagoda")).distinct()
+            .firstNotNullOfOrNull { photoReadingFailure(it, temporary) ?: explainKnown(it) }
             ?: return temporaryFailureWording(original, temporary)
         return when (tail) {
             saved -> text + resources.getString(if (temporary) R.string.ui_your_message_stays_in_this_chat_until_you_leave else R.string.ui_your_message_is_saved)
@@ -262,10 +263,12 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         fun String.straight() = replace('’', '\'')
         val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?(?: Added (\d+) cop(?:y|ies) from the backup\.)?""")
         val copiesSummary = Regex("""Added (\d+) cop(?:y|ies) from the backup\.""")
+        /** What the app was called before. */
+        private val oldName = Regex("""\bOrbit\b""")
         private const val waitMinute = " Wait a minute, then try again."
         private val slotPattern = Regex("""%(\d+)[$]s""")
         private val retrySentence = Regex(""" Try again in (\d+) seconds?\.$""")
-        private val addedWait = Regex(""" The server asked Orbit to wait about (\d+) (seconds?|minutes?|hours?) before trying again\.$""")
+        private val addedWait = Regex(""" The server asked Pagoda to wait about (\d+) (seconds?|minutes?|hours?) before trying again\.$""")
         private val sentenceEnd = Regex("""\. """)
         private val reportedQuote = Regex(""" ([^\r\n]{1,256}?) says: "([\s\S]{1,200})""" + '"')
         /** What a connection test found on a server that lists its models, as the relay backend words it. */
@@ -278,7 +281,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "Your key is confirmed by your first chat." to listOf(R.string.connection_first_chat)
         )
         private val readingPhotos =
-            Regex(" This happened while Orbit was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
+            Regex(" This happened while Pagoda was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
         private val serviceCopy = intArrayOf(
             R.string.error_reply_cut_off,
             R.string.error_reply_no_answer,
@@ -317,13 +320,13 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_is_limiting_requests_right_now_it_has_not,
         )
         private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
-        private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
+        private val triedBackup = Regex(""" Pagoda also tried your (\d+) backup keys?\.$""")
         private val busyWait = Regex("""The provider is busy\. Trying again in (\d+) seconds?\.""")
         private val longChat = Regex("""Long chat: the oldest (?:(\d+) messages aren't|message isn't) sent to this model\. (?:They stay|It stays) in the chat\.""")
         private val backupCount = Regex("""The first key is your main key\. The others \((\d+)\) are backup keys\. Turn on Use backup keys to try them\.""")
         private val backupChange = listOf(
-            Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
-            Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Orbit used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
+            Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Pagoda used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
+            Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Pagoda used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
         )
         private const val deletionPrefix = "Some local data couldn't be deleted: "
         private const val deletionSuffix = ". Retry in Privacy and data."

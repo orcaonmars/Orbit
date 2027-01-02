@@ -14,7 +14,7 @@ private val OLDER = mapOf("low" to (196 to 158), "medium" to (439 to 343), "high
 private val SIZES = mapOf("1K" to (1120 to 1120), "2K" to (1680 to 1680))
 
 /**
- * The image models Orbit can price, with the rates and token counts their makers publish (read on 2026-12-23).
+ * The image models Pagoda can price, with the rates and token counts their makers publish (read on 2026-12-23).
  * Rates are billionths of a USD per token. [details] maps a detail setting to the picture's tokens, square first
  * and then wide or tall. [textRate] is for words and thinking the model writes beside the picture.
  */
@@ -60,7 +60,7 @@ enum class PictureModel(
 
 /** Chat models read words. Each made picture is replaced by a note, and is never sent to one. */
 object PictureHistory {
-    const val NOTE = "[Orbit note: an image model made a picture for the request above. You can't see it.]"
+    const val NOTE = "[Pagoda note: an image model made a picture for the request above. You can't see it.]"
 
     fun asText(messages: List<ChatMessage>): List<ChatMessage> =
         if (messages.none { it.picture != null }) messages else messages.map {

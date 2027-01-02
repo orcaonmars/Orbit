@@ -1233,7 +1233,7 @@ class DeskControllerTest {
                     until { !controller.busy && controller.showingFleet }
                     val message = requireNotNull(controller.problem)
                     when (code) {
-                        "unsupported" -> assertTrue(message.contains("update Orbit Desktop"))
+                        "unsupported" -> assertTrue(message.contains("update Pagoda Desktop"))
                         "denied" -> assertTrue(message.contains("share it again"))
                         else -> {
                             assertTrue(message.contains("Check"))

@@ -20,9 +20,9 @@
     <string name="fleet_goal_local_first">优先使用电脑上的模型。</string>
     <string name="fleet_fix_entry">在电脑上修复</string>
     <string name="fleet_fix_goal">修复此截图中的问题。</string>
-    <string name="fleet_fix_unread">Orbit 无法读取这张图片。请分享另一张。</string>
+    <string name="fleet_fix_unread">Pagoda 无法读取这张图片。请分享另一张。</string>
     <string name="fleet_fix_pair">请先配对电脑，再在电脑上修复此截图中的问题。</string>
-    <string name="fleet_fix_unsupported">你的电脑还不能为 Fleet 接收截图。请更新 Orbit 桌面版，并与此手机共享一个 Fleet 文件夹。</string>
+    <string name="fleet_fix_unsupported">你的电脑还不能为 Fleet 接收截图。请更新 Pagoda 桌面版，并与此手机共享一个 Fleet 文件夹。</string>
     <string name="fleet_goal_shot">截图</string>
     <string name="fleet_goal_shot_shown">随此目标发送的截图</string>
     <string name="fleet_goal_shot_look">%1$s 会读取截图并写下所见内容。</string>
@@ -56,7 +56,7 @@
     <string name="fleet_goal_refused_last">上次运行已发生变化。请重新查看。</string>
     <string name="fleet_goal_refused_busy">请先完成或停止当前运行。</string>
     <string name="fleet_goal_refused_folder">此文件夹已不再为 Fleet 共享。</string>
-    <string name="fleet_goal_refused_read_only">此文件夹在 Orbit 中为只读。请先在电脑上更改。</string>
+    <string name="fleet_goal_refused_read_only">此文件夹在 Pagoda 中为只读。请先在电脑上更改。</string>
     <plurals name="fleet_goal_over">
         <item quantity="other">请将此目标缩短 %1$d 个字符。</item>
     </plurals>

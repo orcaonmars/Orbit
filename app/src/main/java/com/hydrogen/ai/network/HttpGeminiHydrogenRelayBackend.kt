@@ -50,12 +50,12 @@ internal fun providerConnection(endpoint: URL): HttpURLConnection {
 }
 
 /**
- * OpenRouter's app attribution: requests to openrouter.ai name Orbit and its public repository, so usage shows
- * under Orbit in OpenRouter's app rankings. Nothing about the person or the chat is sent. Other hosts get none.
+ * OpenRouter's app attribution: requests to openrouter.ai name Pagoda and its public repository, so usage shows
+ * under Pagoda in OpenRouter's app rankings. Nothing about the person or the chat is sent. Other hosts get none.
  */
 internal fun openRouterAppHeaders(endpoint: URL): Map<String, String> =
     if (endpoint.protocol == "https" && endpoint.host.lowercase() == "openrouter.ai") {
-        mapOf("HTTP-Referer" to "https://github.com/orcaonmars/Orbit", "X-Title" to "Orbit")
+        mapOf("HTTP-Referer" to "https://github.com/orcaonmars/Orbit", "X-Title" to "Pagoda")
     } else emptyMap()
 
 class HttpGeminiHydrogenRelayBackend(
@@ -126,7 +126,7 @@ class HttpGeminiHydrogenRelayBackend(
                         ProviderError(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                             httpStatus = code,
-                            userMessage = "${service ?: "The server at ${hostAndPort(baseUrl)}"} answered, but not in a way Orbit understands, so the " +
+                            userMessage = "${service ?: "The server at ${hostAndPort(baseUrl)}"} answered, but not in a way Pagoda understands, so the " +
                                 "address and key weren't checked. Check the address. For a server on another PC, use " +
                                 "https and add its key.",
                             technicalDetail = SecretRedactor.redact(
@@ -732,7 +732,7 @@ class HttpGeminiHydrogenRelayBackend(
                 val who = service ?: "The server at ${hostAndPort(baseUrl)}"
                 val ids = parseOpenAiModelIds(body)
                     ?: return@withContext ModelListResult.Failure(
-                        "$who answered, but not with a model list Orbit can read. Type the model name instead."
+                        "$who answered, but not with a model list Pagoda can read. Type the model name instead."
                     )
                 val normalized = normalizeModelIds(ids)
                 if (normalized.isEmpty()) {
@@ -925,7 +925,7 @@ class HttpGeminiHydrogenRelayBackend(
             return ChatDispatchResult.Failure(
                 ProviderError(
                     category = ProviderErrorCategory.BAD_REQUEST_400,
-                    userMessage = "Orbit couldn't build a request for this server address. Check it in Set up.",
+                    userMessage = "Pagoda couldn't build a request for this server address. Check it in Set up.",
                     technicalDetail = e.message.orEmpty(),
                     sourceLayer = "client"
                 )
@@ -1023,15 +1023,15 @@ class HttpGeminiHydrogenRelayBackend(
 
         /** Shown on the failed message when no server address is saved yet. */
         const val NOT_CONNECTED_MESSAGE =
-            "Orbit isn't connected to an AI yet. Your message is saved: tap Set up, then Retry."
+            "Pagoda isn't connected to an AI yet. Your message is saved: tap Set up, then Retry."
 
         /** Shown when an internet server is saved without its access token (servers on this PC or Wi-Fi skip it). */
         const val NEEDS_TOKEN_MESSAGE =
             "This server needs an access token. Add it in Set up, then tap Try again. Your message is saved."
 
-        /** A model server on the home Wi-Fi asked for a key (401/403); Orbit never sends one over plain http. */
+        /** A model server on the home Wi-Fi asked for a key (401/403); Pagoda never sends one over plain http. */
         const val WIFI_KEY_REFUSED_MESSAGE =
-            "This server wants an access key. Orbit doesn't send keys over plain Wi-Fi, where others on the network " +
+            "This server wants an access key. Pagoda doesn't send keys over plain Wi-Fi, where others on the network " +
                 "could read them. Turn off the server's key requirement, or connect over USB instead."
 
         fun wifiUnreachableMessage(baseUrl: String): String =

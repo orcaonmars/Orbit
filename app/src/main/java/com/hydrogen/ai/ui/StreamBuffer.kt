@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** About one frame of a 60 Hz screen. A timer rather than the frame clock, which stops while Orbit is in the background. */
+/** About one frame of a 60 Hz screen. A timer rather than the frame clock, which stops while Pagoda is in the background. */
 internal const val STREAM_FRAME_MS = 16L
 
 /**

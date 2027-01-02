@@ -25,7 +25,7 @@
     <string name="hub_browser_licence">查看 %1$s 许可协议</string>
     <string name="hub_browser_licence_check">在 Hugging Face 上查看许可协议</string>
     <string name="hub_browser_download">下载 %1$s</string>
-    <string name="privacy_card_model_browser">在 Orbit 内浏览 Hugging Face 模型时，应用只会连接 huggingface.co。</string>
+    <string name="privacy_card_model_browser">在 Pagoda 内浏览 Hugging Face 模型时，应用只会连接 huggingface.co。</string>
     <string name="hub_browser_browse">浏览 Hugging Face</string>
     <string name="hub_browser_browse_hint">查找能在这部手机上运行的 GGUF 模型。</string>
     <string name="hub_browser_search">搜索或粘贴模型链接</string>

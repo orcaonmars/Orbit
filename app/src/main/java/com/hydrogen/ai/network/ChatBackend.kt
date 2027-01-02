@@ -19,14 +19,14 @@ data class ChatDispatchRequest(
     val stream: Boolean = true,
     internal val reasoningEffort: String? = null,
     internal val openRouterReasoningEffort: String? = null,
-    /** The most tokens the reply may use. Null leaves it to the service, or to Orbit's own limit for it. */
+    /** The most tokens the reply may use. Null leaves it to the service, or to Pagoda's own limit for it. */
     internal val completionTokenBudget: Int? = null,
     internal val hostedSearch: WebSearch? = null,
     /** Attachment ID to the photo numbers it shows, when they differ from its place in its message. */
     internal val photoLabels: Map<String, String> = emptyMap(),
     /** False when the caller sends a refused request again itself, so two layers never both do. */
     internal val resendWhenBusy: Boolean = true,
-    /** Tools offered with this request. Orbit runs none of them here; a reply only says which it wants. */
+    /** Tools offered with this request. Pagoda runs none of them here; a reply only says which it wants. */
     internal val tools: List<ModelTool> = emptyList(),
     /** Steps of this same reply that already used tools. They follow the last message. */
     internal val toolRounds: List<ToolRound> = emptyList(),

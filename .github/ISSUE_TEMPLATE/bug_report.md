@@ -15,7 +15,7 @@ QR images, private messages, file paths, server addresses or raw logs.
 3.
 
 **Setup**
-- Orbit version (Settings → About Orbit):
+- Pagoda version (Settings → About Pagoda):
 - Installed from a release APK or built from source? If source, which commit?
 - Android version and phone model:
 - Service and model, if relevant (names only):

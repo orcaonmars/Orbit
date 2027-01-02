@@ -1,17 +1,17 @@
-Orbit is an open-source chat app for the models you choose. There is no Orbit account, no ads and no tracking.
+Pagoda is an open-source chat app for the models you choose. There is no Pagoda account, no ads and no tracking.
 
 Choose where your model runs:
 - At a provider such as Google Gemini, OpenAI, Anthropic or OpenRouter, with your own key. Hosted providers can charge for use.
 - On your PC, with LM Studio or Ollama.
 - On your own server, if it works like one of these.
 
-Ask about your photos. Put up to 200 in one message. Orbit asks before a big job, reads them in parts and links the answer to the numbered photos, so you can open one and check.
+Ask about your photos. Put up to 200 in one message. Pagoda asks before a big job, reads them in parts and links the answer to the numbered photos, so you can open one and check.
 
 Compare answers. Ask up to four models the same question in one chat.
 
 Turn receipts into a table. Check it against the photos, then save it as CSV.
 
-Pair Orbit Desktop, if you use it. From your phone you can start Fleet tasks on your PC, approve a plan and review the finished work.
+Pair Pagoda Desktop, if you use it. From your phone you can start Fleet tasks on your PC, approve a plan and review the finished work.
 
 Formulas and diagrams are drawn on the phone. You can bring your chats along from ChatGPT or Claude, use a temporary chat, and export or delete everything.
 

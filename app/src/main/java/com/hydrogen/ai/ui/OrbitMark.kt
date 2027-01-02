@@ -20,7 +20,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /*
- * Orbit's one mark: a tilted orbit with a flat dot in its gap. The drawings are the files in docs/brand/source. The
+ * Pagoda's one mark: a tilted orbit with a flat dot in its gap. The drawings are the files in docs/brand/source. The
  * system surfaces use vector copies of them (res/drawable/ic_launcher_*, ic_splash_mark_art, ic_orbit_glyph) and the
  * web page has docs/site/mark.svg. BrandMarkTest checks that they all share these shapes.
  */
@@ -58,7 +58,7 @@ internal const val ORBIT_TILT = -30f
 /** The orbit's height for its width. */
 internal const val ORBIT_FLATNESS = 12.5f / 30f
 
-/** Orbit thinking: a flat dot at [degrees] of a tilted hairline ellipse. */
+/** Pagoda thinking: a flat dot at [degrees] of a tilted hairline ellipse. */
 internal fun DrawScope.drawThinkingOrbit(ringColor: Color, dotColor: Color, degrees: Float) {
     val dot = size.minDimension * 0.1f
     val a = size.minDimension / 2f - dot

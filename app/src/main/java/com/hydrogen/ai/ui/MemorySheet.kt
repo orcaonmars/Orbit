@@ -54,7 +54,7 @@ import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.UserMemory
 
 /**
- * "Memory you control": notes Orbit adds to every chat. Everything here stays on the phone; the notes travel
+ * "Memory you control": notes Pagoda adds to every chat. Everything here stays on the phone; the notes travel
  * only inside the system message sent to the model the user is chatting with.
  */
 @OptIn(ExperimentalMaterial3Api::class)

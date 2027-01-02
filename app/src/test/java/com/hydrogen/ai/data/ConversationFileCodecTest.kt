@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The saved chats file must survive the update from Orbit 0.1 untouched, and a damaged file must cost as little as
+ * The saved chats file must survive the update from Pagoda 0.1 untouched, and a damaged file must cost as little as
  * possible. The fixture is a real conversations.json written by the frozen 0.1 build on the emulator.
  */
 class ConversationFileCodecTest {

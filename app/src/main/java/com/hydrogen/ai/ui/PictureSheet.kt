@@ -153,7 +153,7 @@ private fun detailName(detail: String) = when (detail) {
     else -> detail
 }
 
-/** A picture an image model made, large enough to look at, with a way to keep it outside Orbit. */
+/** A picture an image model made, large enough to look at, with a way to keep it outside Pagoda. */
 @Composable
 internal fun MadePicture(photos: List<AttachmentManifestItem>) {
     val photo = photos.firstOrNull() ?: return

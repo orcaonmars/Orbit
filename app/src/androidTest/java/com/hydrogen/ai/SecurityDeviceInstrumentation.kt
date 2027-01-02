@@ -66,10 +66,10 @@ import kotlinx.serialization.json.put
  * Device checks for three security fixes, on a disposable debug emulator, with fake keys and a fake server on this
  * device's loopback only. No real service, key or file of the user's is involved.
  *
- * 1. FileProvider: another app can't make Orbit read its own camera or document cache. The real provider is checked
- *    (not exported, refuses paths outside its two folders), the share guard refuses Orbit's own authority in every
+ * 1. FileProvider: another app can't make Pagoda read its own camera or document cache. The real provider is checked
+ *    (not exported, refuses paths outside its two folders), the share guard refuses Pagoda's own authority in every
  *    spelling for both shipped app IDs, and a real share into the running app attaches another app's photo but not
- *    Orbit's own cached files.
+ *    Pagoda's own cached files.
  * 2. Keys: when a server rejects a key and echoes it back, no failure leaving the real router carries it, for the
  *    OpenAI-compatible and Anthropic connections (chat with and without streaming, health check, model list) and for
  *    Google's model list. Google chat and health always go to Google's own address, so they stay covered by the JVM
@@ -152,19 +152,19 @@ class SecurityDeviceInstrumentation : Instrumentation() {
         return outcome
     }
 
-    // ---- 1. Orbit's own FileProvider files can't be shared back into Orbit ----
+    // ---- 1. Pagoda's own FileProvider files can't be shared back into Pagoda ----
 
     private fun ownCacheIsNotShareable(notes: MutableMap<String, String>) {
         val pkg = targetContext.packageName
         val authority = "$pkg.fileprovider"
         @Suppress("DEPRECATION")
         val provider = checkNotNull(targetContext.packageManager.resolveContentProvider(authority, 0)) {
-            "Orbit's FileProvider $authority isn't installed"
+            "Pagoda's FileProvider $authority isn't installed"
         }
-        check(!provider.exported) { "Orbit's FileProvider is exported" }
+        check(!provider.exported) { "Pagoda's FileProvider is exported" }
         notes["provider"] = "$authority, exported=false"
 
-        // Private files in the two shareable cache folders, reachable through Orbit's real provider.
+        // Private files in the two shareable cache folders, reachable through Pagoda's real provider.
         val cameraFile = File(targetContext.cacheDir, "camera/orbit-security-private.jpg")
         val documentFile = File(targetContext.cacheDir, "documents/orbit-security-private.pdf")
         val probeFile = File(targetContext.filesDir, "orbit-security-probe.txt")
@@ -175,7 +175,7 @@ class SecurityDeviceInstrumentation : Instrumentation() {
             probeFile.writeText("ORBIT_PRIVATE_FILES_MARKER")
             val cameraUri = Uri.parse("content://$authority/camera/${cameraFile.name}")
             val documentUri = Uri.parse("content://$authority/documents/${documentFile.name}")
-            // The URIs are live: Orbit itself can read them, so accepting one would really expose the file.
+            // The URIs are live: Pagoda itself can read them, so accepting one would really expose the file.
             check(readAll(cameraUri).contentEquals(cameraFile.readBytes())) { "The camera URI doesn't open the camera file" }
             check(readAll(documentUri).contentEquals(documentFile.readBytes())) { "The document URI doesn't open the PDF" }
 
@@ -186,11 +186,11 @@ class SecurityDeviceInstrumentation : Instrumentation() {
                 "content://$authority/files/${probeFile.name}"
             )) {
                 val opened = runCatching { readAll(Uri.parse(escape)) }.getOrNull()
-                check(opened == null) { "Orbit's FileProvider opened $escape" }
+                check(opened == null) { "Pagoda's FileProvider opened $escape" }
             }
             notes["providerPaths"] = "refused 3 paths outside camera/ and documents/"
 
-            // The share guard refuses Orbit's own authority, in every spelling, for both shipped app IDs.
+            // The share guard refuses Pagoda's own authority, in every spelling, for both shipped app IDs.
             val authorities = linkedSetOf(authority, "com.hydrogen.ai.fileprovider", "io.github.orcaonmars.orbit.fileprovider")
             val refused = mutableListOf(cameraUri.toString(), documentUri.toString())
             for (own in authorities) {
@@ -217,7 +217,7 @@ class SecurityDeviceInstrumentation : Instrumentation() {
             for (uri in accepted) {
                 check(ShareIntentParser.isAcceptableStream(uri, pkg)) { "The share guard refused another app's $uri" }
             }
-            notes["shareGuard"] = "refused ${refused.size} spellings of Orbit's own authority, accepted ${accepted.size} others"
+            notes["shareGuard"] = "refused ${refused.size} spellings of Pagoda's own authority, accepted ${accepted.size} others"
 
             shareIntoTheApp(cameraUri, documentUri, cameraFile, notes)
         } finally {
@@ -228,7 +228,7 @@ class SecurityDeviceInstrumentation : Instrumentation() {
     }
 
     /**
-     * Shares Orbit's two private files and, where Android allows it, one photo this test puts in the phone's gallery,
+     * Shares Pagoda's two private files and, where Android allows it, one photo this test puts in the phone's gallery,
      * into the running app. The text arrives in the composer and only the gallery photo is attached.
      */
     private fun shareIntoTheApp(cameraUri: Uri, documentUri: Uri, cameraFile: File, notes: MutableMap<String, String>) {
@@ -297,15 +297,15 @@ class SecurityDeviceInstrumentation : Instrumentation() {
             capture("share")
             val staged = stagedFiles(attachmentsDir)
             val privateBytes = cameraFile.readBytes()
-            check(staged.none { it.readBytes().contentEquals(privateBytes) }) { "Orbit attached its own camera cache file" }
+            check(staged.none { it.readBytes().contentEquals(privateBytes) }) { "Pagoda attached its own camera cache file" }
             if (galleryUri != null) {
                 val galleryBytes = readAll(galleryUri)
                 check(staged.size == 1 && staged.single().readBytes().contentEquals(galleryBytes)) {
                     "Expected only the gallery photo to be attached, found ${staged.map { it.name }}"
                 }
-                notes["share"] = "text reached the composer; gallery photo attached; Orbit's own camera and PDF files not attached"
+                notes["share"] = "text reached the composer; gallery photo attached; Pagoda's own camera and PDF files not attached"
             } else {
-                check(staged.isEmpty()) { "Something was attached from Orbit's own cache: ${staged.map { it.name }}" }
+                check(staged.isEmpty()) { "Something was attached from Pagoda's own cache: ${staged.map { it.name }}" }
                 notes["share"] = "text reached the composer; nothing attached (gallery control needs Android 10 or later)"
             }
         } finally {

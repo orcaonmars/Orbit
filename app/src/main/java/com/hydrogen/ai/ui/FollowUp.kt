@@ -13,7 +13,7 @@ internal val ChatUiState.canDraftFollowUp: Boolean
     get() = readiness.configured && !isLoading && !isSending && !isDeletingLocalData && !importingPhotos &&
         draftText.isEmpty() && stagedAttachments.isEmpty() && editingMessageId == null
 
-/** Only Orbit's own questions are selectable. No quotes, URLs, tools or provider calls. */
+/** Only Pagoda's own questions are selectable. No quotes, URLs, tools or provider calls. */
 internal class FollowUp private constructor(
     private val chatId: String,
     private val index: Int,

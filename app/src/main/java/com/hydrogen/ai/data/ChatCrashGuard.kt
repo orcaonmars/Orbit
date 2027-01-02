@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import java.io.File
 
 /**
- * Remembers which chat was on screen when Orbit crashed, so a chat that can't be drawn opens as plain text next time
+ * Remembers which chat was on screen when Pagoda crashed, so a chat that can't be drawn opens as plain text next time
  * instead of crashing again. Holds chat ids only, never their text.
  */
 class ChatCrashGuard(private val file: File) {

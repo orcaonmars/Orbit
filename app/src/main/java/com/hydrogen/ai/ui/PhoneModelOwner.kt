@@ -61,7 +61,7 @@ internal fun PhoneModelOffer.ref() = ModelFileRef(repo, revision, file, bytes, s
 internal fun phoneDownloadName(profile: String, offer: PhoneModelOffer) = "model-file-$profile-${offer.sha256}"
 
 /**
- * Makes a finished download a model Orbit can use. [com.hydrogen.ai.model.download.VerifiedModelTransfer] moves a file
+ * Makes a finished download a model Pagoda can use. [com.hydrogen.ai.model.download.VerifiedModelTransfer] moves a file
  * to its digest name only after checking its SHA-256, so a file there with the right size is the offered one.
  */
 internal fun installFinishedDownload(context: Context, offer: PhoneModelOffer): Boolean {
@@ -139,7 +139,7 @@ internal fun rememberPhoneModelActions(canSelect: Boolean, select: (String) -> U
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             installed = withContext(Dispatchers.IO) {
                 try {
-                    // A download can finish while Orbit is closed.
+                    // A download can finish while Pagoda is closed.
                     for (offer in PhoneOffers.ALL) installFinishedDownload(context, offer)
                     readInstalledPhoneSettings(context.filesDir)
                 } catch (_: IOException) { null }

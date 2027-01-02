@@ -17,7 +17,7 @@ object ErrorExplainer {
 
     /**
      * [serviceName] is the hosted service ("OpenAI"), or null for your own server. [keyPage] is where that service
-     * hands out keys, if Orbit knows it. [ownServer] is true for LM Studio, Ollama or another server on your network.
+     * hands out keys, if Pagoda knows it. [ownServer] is true for LM Studio, Ollama or another server on your network.
      */
     fun steps(
         error: ProviderError,
@@ -30,8 +30,8 @@ object ErrorExplainer {
         val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1\$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the provider's website")
         val keyStep = keyPage?.let { wording(resources, R.string.ui_you_can_make_a_new_key_at, "You can make a new key at %1\$s.", hostOf(it)) }
         if (error.sourceLayer == ProviderError.PC_LINK) return listOf(
-            wording(resources, R.string.pc_models_step_awake, "Check that the PC is awake with Orbit and LM Studio or Ollama open."),
-            wording(resources, R.string.pc_models_step_switch, "In Orbit on the PC, open Phone and check that “Let paired phones chat with these models” is on."),
+            wording(resources, R.string.pc_models_step_awake, "Check that the PC is awake with Pagoda and LM Studio or Ollama open."),
+            wording(resources, R.string.pc_models_step_switch, "In Pagoda on the PC, open Phone and check that “Let paired phones chat with these models” is on."),
             wording(resources, R.string.pc_models_step_away, "Away from home, connect both devices to Tailscale and pair with the PC’s Tailscale address.")
         )
         return when (error.category) {
@@ -81,7 +81,7 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.QUOTA_DAILY_429 -> listOf(
                 wording(resources, R.string.ui_wait_until_the_daily_limit_resets_usually_the_next, "Wait until the daily limit resets, usually the next day."),
-                wording(resources, R.string.ui_or_switch_to_another_service_or_a_model_on, "Or switch to another provider or a model on your PC. Orbit never switches to a paid provider by itself.")
+                wording(resources, R.string.ui_or_switch_to_another_service_or_a_model_on, "Or switch to another provider or a model on your PC. Pagoda never switches to a paid provider by itself.")
             )
             ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429 -> listOf(
                 waitStep(error.retryAfterSeconds, resources, wording(resources, R.string.ui_wait_a_minute_then_tap_try_again, "Wait a minute, then tap Try again.")),
@@ -113,20 +113,20 @@ object ErrorExplainer {
                 wording(resources, R.string.ui_add_credits_or_turn_on_billing_on, "Add credits or turn on billing on %1\$s.", site),
                 wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the provider bills separately."),
                 wording(resources, R.string.ui_or_pick_a_service_with_a_free_tier_or, "Or pick a provider with a free tier, or a model on your PC."),
-                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches providers by itself.")
+                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Pagoda never pays for anything and never switches providers by itself.")
             )
             ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
                 wording(resources, R.string.ui_check_the_plan_balance_and_billing_status_on, "Check the plan, balance and billing status on %1\$s.", site),
                 wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the provider bills separately."),
                 wording(resources, R.string.ui_if_you_have_credits_check_that_your_plan_includes, "If you have credits, check that your plan includes this model."),
                 wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_with, "If the account looks fine there, contact %1\$s support with the error details.", svc),
-                wording(resources, R.string.ui_orbit_never_pays_for_anything_or_changes_plans_by, "Orbit never pays for anything or changes plans by itself.")
+                wording(resources, R.string.ui_orbit_never_pays_for_anything_or_changes_plans_by, "Pagoda never pays for anything or changes plans by itself.")
             )
             ProviderErrorCategory.BILLING_NOT_VERIFIED -> listOf(
                 wording(resources, R.string.ui_open_and_check_the_payment_method_or_account_verification, "Open %1\$s and check the payment method or account verification on its billing page.", site),
                 wording(resources, R.string.ui_a_free_allowance_won_t_work_until_that_check, "A free allowance won't work until that check passes."),
                 wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_and, "If the account looks fine there, contact %1\$s support and include the text under Details.", svc),
-                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches providers by itself.")
+                wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Pagoda never pays for anything and never switches providers by itself.")
             )
             ProviderErrorCategory.MODEL_NOT_FOUND -> if (ownServer) {
                 listOf(
@@ -166,7 +166,7 @@ object ErrorExplainer {
     /**
      * Steps for a saved diagnostics entry, matching what the chat card showed for the same failure: "own server"
      * means no named service and a private (loopback or home Wi-Fi) address, as in the chat screen. A saved entry
-     * keeps only host:port, and Orbit reaches private servers over plain http, so that is how it is checked.
+     * keeps only host:port, and Pagoda reaches private servers over plain http, so that is how it is checked.
      */
     fun steps(entry: ErrorLogEntry, keyPage: String? = null, resources: Resources? = null): List<String> {
         val host = entry.serverHost.trim()
@@ -190,7 +190,7 @@ object ErrorExplainer {
     }
 
     private fun networkSteps(layer: String, ownServer: Boolean, resources: Resources?): List<String> = when (layer) {
-        // Orbit itself closed. Nothing is known to be wrong with the connection.
+        // Pagoda itself closed. Nothing is known to be wrong with the connection.
         "local_lifecycle" -> emptyList()
         NetworkErrorClassifier.DNS -> listOf(
             wording(resources, R.string.ui_check_that_wi_fi_or_mobile_data_is_on, "Check that Wi-Fi or mobile data is on."),
@@ -262,7 +262,7 @@ object ErrorExplainer {
      */
     fun report(entry: ErrorLogEntry, appVersion: String, timeZone: TimeZone = TimeZone.getDefault()): String =
         buildString {
-            appendLine("Orbit error report")
+            appendLine("Pagoda error report")
             appendLine("Time: ${formatTime(entry.atEpochMs, timeZone)}")
             appendLine("Problem: ${entry.title}")
             appendLine("Provider: ${entry.service ?: entry.serverHost.ifEmpty { "Your server" }}")
@@ -273,7 +273,7 @@ object ErrorExplainer {
             entry.retryAfterSeconds?.let { appendLine("Retry after: $it s") }
             appendLine("Message: ${entry.message}")
             if (entry.detail.isNotBlank()) appendLine("Details: ${entry.detail}")
-            appendLine("App: Orbit $appVersion")
+            appendLine("App: Pagoda $appVersion")
             append("Chat text and API keys are never included.")
         }
 
@@ -292,7 +292,7 @@ object ErrorExplainer {
     /** Every entry, newest first, for "Copy all" and "Share" in the error log. */
     fun reportAll(entries: List<ErrorLogEntry>, appVersion: String, timeZone: TimeZone = TimeZone.getDefault()): String =
         if (entries.isEmpty()) {
-            "Orbit error log is empty."
+            "Pagoda error log is empty."
         } else {
             entries.joinToString("\n\n") { report(it, appVersion, timeZone) }
         }

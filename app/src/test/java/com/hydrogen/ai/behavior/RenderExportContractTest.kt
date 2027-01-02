@@ -54,7 +54,7 @@ class RenderExportContractTest {
 
     @Test
     fun collectKeepsSourcesStableAcrossTextTruncatedAndUnusableStreamEvents() {
-        val textOnly = """{"candidates":[{"content":{"parts":[{"text":"Orbit is"}]}}]}"""
+        val textOnly = """{"candidates":[{"content":{"parts":[{"text":"Pagoda is"}]}}]}"""
         var sources = GroundingSources.collect(textOnly)
         assertTrue(sources.isEmpty())
 
@@ -202,7 +202,7 @@ class RenderExportContractTest {
             )
         )
 
-        val expected = "# Log review\n\n_Exported from Orbit, model: local-model_\n" +
+        val expected = "# Log review\n\n_Exported from Pagoda, model: local-model_\n" +
             "\n## You\n\nHere is my log:\n~~~text\nERROR 1\n~~~\n" +
             "\n## You\n\nThanks\n"
         assertEquals(expected, ConversationMarkdownExporter.export(conversation))
@@ -218,7 +218,7 @@ class RenderExportContractTest {
             )
         )
 
-        val expected = "# Snippets\n\n_Exported from Orbit, model: local-model_\n" +
+        val expected = "# Snippets\n\n_Exported from Pagoda, model: local-model_\n" +
             "\n## You\n\nExample:\n    ```\nindented\n```not`fence\ndone\n" +
             "\n## You\n\nTilde:\n~~~ a`b\nx\n~~~\n"
         assertEquals(expected, ConversationMarkdownExporter.export(conversation))
@@ -265,10 +265,10 @@ class RenderExportContractTest {
 
         val md = ConversationMarkdownExporter.exportAll(listOf(budget, temp, scans, systemOnly))
 
-        val expected = "# Scans\n\n_Exported from Orbit, model: local-model_\n\n## You\n\n" +
+        val expected = "# Scans\n\n_Exported from Pagoda, model: local-model_\n\n## You\n\n" +
             "Attachments: report \\[final\\].pdf, attachment" +
             "\n\n---\n\n" +
-            "# Budget\n\n_Exported from Orbit, model: local-model_\n\n## You\n\nQ1\n"
+            "# Budget\n\n_Exported from Pagoda, model: local-model_\n\n## You\n\nQ1\n"
         assertEquals(expected, md)
         assertFalse(md.contains("content://"))
     }

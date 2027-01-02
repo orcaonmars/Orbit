@@ -13,7 +13,7 @@ import org.junit.Test
 /**
  * Every text/background pair the app draws must meet WCAG AA (4.5:1) in Night, Paper and Midnight with each of
  * the five accents (docs/ORBIT_DESIGN.md). Covers both the Material roles that stock components read and the
- * Orbit tokens that the chat screen draws with directly.
+ * Pagoda tokens that the chat screen draws with directly.
  */
 class ThemeContrastTest {
 

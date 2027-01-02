@@ -19,7 +19,7 @@ def picture(number):
         row = b"\xff\xff\xff" * (number % 10) + colour * (SIZE - number % 10)
         rows += b"\0" + row
     header = struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0)
-    text = chunk(b"tEXt", b"Comment\0Orbit test picture " + str(number).encode())
+    text = chunk(b"tEXt", b"Comment\0Pagoda test picture " + str(number).encode())
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + text + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 

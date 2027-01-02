@@ -631,7 +631,7 @@ private fun CompanionApprovalCard(
             )
             if (approval.isAssistantProposed) {
                 Text(
-                    text = approval.reason?.let { "Suggested by Orbit in chat: “$it”" } ?: "Suggested by Orbit in chat.",
+                    text = approval.reason?.let { "Suggested by Pagoda in chat: “$it”" } ?: "Suggested by Pagoda in chat.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

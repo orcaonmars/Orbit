@@ -19,7 +19,7 @@ import kotlin.math.sqrt
 
 /** The microphone and the speaker of a live conversation. All calls come from the main thread. */
 internal interface LiveAudio {
-    /** False when the phone won't give Orbit the microphone or the sound. [onSound] gets 16-bit mono at 24 kHz, off the main thread. */
+    /** False when the phone won't give Pagoda the microphone or the sound. [onSound] gets 16-bit mono at 24 kHz, off the main thread. */
     fun start(onSound: (ByteArray) -> Unit, onLost: () -> Unit): Boolean
     var muted: Boolean
     /** 0 to 1, how loud the person is. */
@@ -50,7 +50,7 @@ internal class PlayedSound {
         part.until = written
     }
 
-    /** An empty name is silence Orbit added itself. */
+    /** An empty name is silence Pagoda added itself. */
     fun playing(head: Long): String? = parts.firstOrNull { head < it.until && it.item.isNotEmpty() }?.item
     fun waiting(item: String, head: Long): Boolean = parts.any { it.item == item && head < it.until }
     fun heardMs(item: String, head: Long): Long =

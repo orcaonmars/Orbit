@@ -334,7 +334,7 @@ class HttpGoogleAiStudioBackend(
                         }
                     }
                 }
-                // A request Orbit answered already has its result in the text. A bare request without one would be refused.
+                // A request Pagoda answered already has its result in the text. A bare request without one would be refused.
                 meta?.toolCalls?.filterNot { it.answered || it.executed }?.forEach { call ->
                     parts += buildJsonObject {
                         put(

@@ -79,7 +79,7 @@ class McpServersTest {
         assertEquals(McpNote.Server(McpTrouble.SIGN_IN), servers.note)
         val answer = signIn.approve(servers.beginSignIn(servers.only.id)!!, "&iss=" + fake.origin)
 
-        // Android ended Orbit while the browser was open.
+        // Android ended Pagoda while the browser was open.
         val later = open()
         later.finishSignIn(answer)
         assertTrue(later.only.signedIn)

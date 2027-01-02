@@ -15,7 +15,7 @@ import java.util.IdentityHashMap
 internal val LocalCrashReports = staticCompositionLocalOf<CrashReports?> { null }
 
 /**
- * With permission, keeps the last crash on this phone and offers it at the next start. Orbit never sends it. The
+ * With permission, keeps the last crash on this phone and offers it at the next start. Pagoda never sends it. The
  * report has the kind of error and where in the code it happened. It leaves out the error's own message, because that
  * can quote a chat, a key, a file name or an address.
  */

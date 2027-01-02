@@ -15,7 +15,7 @@ import android.widget.TextView
 import com.hydrogen.ai.model.QuickAction
 
 /**
- * "Ask Orbit" home-screen widget: a search-bar style pill. Tapping the bar opens a fresh chat with the
+ * "Ask Pagoda" home-screen widget: a search-bar style pill. Tapping the bar opens a fresh chat with the
  * keyboard up; the camera and mic buttons hand off exactly like the launcher shortcuts. The widget holds
  * no data and never sends anything by itself.
  */

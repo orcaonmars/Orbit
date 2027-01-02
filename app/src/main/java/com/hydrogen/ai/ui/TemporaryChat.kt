@@ -57,7 +57,7 @@ internal object TemporaryChatCopy {
     const val PROFILE_OFF = "Temporary chat, profile off"
     const val PROFILE_ON = "Temporary chat, profile on"
     const val PROFILE_PAUSED = "Temporary chat, profile paused"
-    const val START_LINE = "Orbit won’t save this chat or use memory. Your provider may keep messages."
+    const val START_LINE = "Pagoda won’t save this chat or use memory. Your provider may keep messages."
     const val ALLOW = "Use profile"
     const val EXCLUDE = "Turn off"
     const val MENU_START = "Temporary chat"

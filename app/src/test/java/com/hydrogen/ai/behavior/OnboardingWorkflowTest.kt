@@ -48,7 +48,7 @@ class OnboardingWorkflowTest {
         temporary = temporary
     )
 
-    private fun header(title: String) = "# $title\n\n_Exported from Orbit, model: ${MODEL}_\n"
+    private fun header(title: String) = "# $title\n\n_Exported from Pagoda, model: ${MODEL}_\n"
 
     private fun idea(id: String): StartIdea = StartIdeas.ALL.first { it.id == id }
 

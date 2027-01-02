@@ -18,7 +18,7 @@ import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * Reusable section label, using Orbit's text roles and 24dp top / 8dp bottom rhythm.
+ * Reusable section label, using Pagoda's text roles and 24dp top / 8dp bottom rhythm.
  * The heading semantic lets accessibility services navigate sections by heading.
  */
 @Composable
@@ -37,7 +37,7 @@ fun OrbitSectionHeader(
     )
 }
 
-@Preview(name = "Orbit section: Paper", showBackground = true)
+@Preview(name = "Pagoda section: Paper", showBackground = true)
 @Composable
 private fun OrbitSectionHeaderPaperPreview() {
     val uiResources = LocalResources.current
@@ -46,7 +46,7 @@ private fun OrbitSectionHeaderPaperPreview() {
     }
 }
 
-@Preview(name = "Orbit section: Night", showBackground = true)
+@Preview(name = "Pagoda section: Night", showBackground = true)
 @Composable
 private fun OrbitSectionHeaderNightPreview() {
     val uiResources = LocalResources.current
@@ -55,7 +55,7 @@ private fun OrbitSectionHeaderNightPreview() {
     }
 }
 
-@Preview(name = "Orbit section: large text", showBackground = true, fontScale = 1.5f)
+@Preview(name = "Pagoda section: large text", showBackground = true, fontScale = 1.5f)
 @Composable
 private fun OrbitSectionHeaderLargeTextPreview() {
     val uiResources = LocalResources.current

@@ -41,7 +41,7 @@ internal object WordFiles {
 }
 
 /**
- * The hidden page that puts a Word file together, or with [address] a deck or a workbook. It holds only Orbit's bundled script. The document goes in as data
+ * The hidden page that puts a Word file together, or with [address] a deck or a workbook. It holds only Pagoda's bundled script. The document goes in as data
  * through a message port and the file comes back the same way; nothing written in the document can run here.
  */
 @SuppressLint("SetJavaScriptEnabled")
@@ -69,7 +69,7 @@ internal class WordPage(context: Context, address: String = WordFiles.PAGE) {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 gone = true
                 answer?.complete(null)
-                // True keeps Orbit running: only the file is lost.
+                // True keeps Pagoda running: only the file is lost.
                 return true
             }
         }

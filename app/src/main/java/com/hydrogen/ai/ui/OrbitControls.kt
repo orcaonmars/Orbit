@@ -72,7 +72,7 @@ internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): andr
 }
 
 /**
- * The sign of life beside a reply. While Orbit is thinking or writing, one dot travels a tilted hairline orbit; at
+ * The sign of life beside a reply. While Pagoda is thinking or writing, one dot travels a tilted hairline orbit; at
  * rest it is the logo. Reduced motion keeps the dot still.
  * Decorative; the caller gives screen readers the words.
  */
@@ -95,7 +95,7 @@ fun OrbitIndicator(
 private fun Color.faded(by: Float) = copy(alpha = alpha * by)
 
 /**
- * The sun button: Orbit's one filled accent circle. Send, voice chat and the dictation check use it. With
+ * The sun button: Pagoda's one filled accent circle. Send, voice chat and the dictation check use it. With
  * [stopping] it becomes Stop while a reply streams: a small rounded square in the middle and the orbit
  * indicator running round the edge.
  */

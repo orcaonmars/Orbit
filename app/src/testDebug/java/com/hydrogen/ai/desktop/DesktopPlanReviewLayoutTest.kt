@@ -23,14 +23,14 @@ class DesktopPlanReviewLayoutTest {
     @get:Rule val compose = createNamedComposeRule()
 
     @Test fun aChangedTaskExplainsWhyPlanConfirmationIsDisabled() = verifyReview(
-        original = "Orbit Desktop switches to Act in Demo, with your desktop permissions. Steps that need review wait for you.",
+        original = "Pagoda Desktop switches to Act in Demo, with your desktop permissions. Steps that need review wait for you.",
         changed = "This task changed. Review its latest status.",
         act = "Switch to Act", cancel = "Cancel"
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     @Test fun aChangedTaskUsesTheExistingChineseNotice() = verifyReview(
-        original = "Orbit Desktop 将在 Demo 中切换到执行模式，使用电脑上的权限。需要审核的步骤仍须你确认后才会运行。",
+        original = "Pagoda Desktop 将在 Demo 中切换到执行模式，使用电脑上的权限。需要审核的步骤仍须你确认后才会运行。",
         changed = "任务已更改。请查看最新状态。",
         act = "切换到执行模式", cancel = "取消"
     )

@@ -76,7 +76,7 @@ class SetupAccessibilityTest {
                 )
             }
         }
-        compose.onNodeWithText("Welcome to Orbit").assert(heading)
+        compose.onNodeWithText("Welcome to Pagoda").assert(heading)
         val pc = "A model on your PC"
         // The one filled button comes first, then the other ways as a list.
         target("Get a free Gemini key", Role.Button)
@@ -147,7 +147,7 @@ class SetupAccessibilityTest {
             }
         }
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Settings")).assertExists()
-        val result = compose.onNodeWithText("About Orbit").performScrollTo().assertIsDisplayed()
+        val result = compose.onNodeWithText("About Pagoda").performScrollTo().assertIsDisplayed()
         val visibleHeight = result.fetchSemanticsNode().boundsInRoot.height
         assertTrue("Only $visibleHeight px visible at mdpi", visibleHeight >= 48f)
         result.performClick()

@@ -383,7 +383,7 @@ internal fun buildBaselineReadiness(
             else -> "Set to ${config.modelId} with Google AI Studio. Not tested yet."
         }
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> when {
-            config.baseUrl.isBlank() -> "Orbit isn't connected to a model yet. Choose a model to start chatting."
+            config.baseUrl.isBlank() -> "Pagoda isn't connected to a model yet. Choose a model to start chatting."
             !hasToken && isLocalRelay(config) ->
                 "Set to ${config.modelId} on your own computer. Not tested yet."
             !hasToken -> "Server address saved. Add its access token to start chatting."

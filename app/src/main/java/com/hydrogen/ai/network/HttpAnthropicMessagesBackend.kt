@@ -123,7 +123,7 @@ class HttpAnthropicMessagesBackend(
                         }
                         val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text)
                             ?: return@withContext ModelListResult.Failure(
-                                "$who answered, but not with a model list Orbit can read. Type the model name instead."
+                                "$who answered, but not with a model list Pagoda can read. Type the model name instead."
                             )
                         collected += ids
                         val root = runCatching { Json.parseToJsonElement(body.text) as? JsonObject }.getOrNull()
@@ -591,7 +591,7 @@ class HttpAnthropicMessagesBackend(
             if (scheme == "http" && !onThisDevice) {
                 return ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Orbit only sends your key to a secure address. Change the address to start with https://.",
+                    userMessage = "Pagoda only sends your key to a secure address. Change the address to start with https://.",
                     technicalDetail = "plain http to ${HttpGeminiHydrogenRelayBackend.hostAndPort(baseUrl)} refused",
                     sourceLayer = "client"
                 )
@@ -632,7 +632,7 @@ class HttpAnthropicMessagesBackend(
 
         internal fun oversizedResponseError(service: String?, detail: String) = ProviderError(
             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-            userMessage = "${service ?: "The provider"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
+            userMessage = "${service ?: "The provider"} sent a response that was too large for Pagoda to read. Tap Try again, or ask for something shorter.",
             technicalDetail = detail,
             sourceLayer = "provider"
         )

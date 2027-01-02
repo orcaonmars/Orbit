@@ -132,7 +132,7 @@ class DesktopLayoutTest {
         var cancelled = false
         show { DeskConnectionProgress(reconnecting = true) { cancelled = true } }
         fits("Reconnecting to your PC…")
-        fits("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
+        fits("Check Wi-Fi or Tailscale and keep Pagoda Desktop open. Pagoda won’t resend any actions.")
         press("Cancel pairing")
         compose.runOnIdle { assertEquals(true, cancelled) }
     }
@@ -140,7 +140,7 @@ class DesktopLayoutTest {
     @Test fun missingTaskNoticeAndUncertainWarningFitAtLargeType() {
         showMissingTaskNotice()
         assertMissingTaskNotice(
-            "Your last task is not in the recent list. Check Orbit Desktop. " +
+            "Your last task is not in the recent list. Check Pagoda Desktop. " +
                 "Your last action may have reached the PC. Check the task before sending again."
         )
     }
@@ -150,7 +150,7 @@ class DesktopLayoutTest {
     fun missingTaskNoticeAndUncertainWarningAreLocalized() {
         showMissingTaskNotice()
         assertMissingTaskNotice(
-            "最近任务列表中没有上次打开的任务。请在 Orbit Desktop 中查看。 " +
+            "最近任务列表中没有上次打开的任务。请在 Pagoda Desktop 中查看。 " +
                 "上一项操作可能已发送到电脑。请先检查任务，再次发送。"
         )
     }
@@ -313,7 +313,7 @@ class DesktopLayoutTest {
         compose.onAllNodesWithText("Run once").onLast().performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Don't run").performClick()
-        compose.onNodeWithText("Tell Orbit what to do instead (optional)").assertDoesNotExist()
+        compose.onNodeWithText("Tell Pagoda what to do instead (optional)").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(Triple(true, true, ""), Triple(false, false, "")), answers.toList())
             valid.value = false
@@ -376,7 +376,7 @@ class DesktopLayoutTest {
         start.performScrollTo().assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
         compose.runOnIdle { review.value = FleetFolderReview(listOf(DeskFolder("older", "Legacy"))) }
         compose.onNodeWithText("Start task").assertDoesNotExist()
-        fits("No folders available for Fleet. Update Orbit Desktop and share a folder again on your PC.")
+        fits("No folders available for Fleet. Update Pagoda Desktop and share a folder again on your PC.")
         press("Refresh folders")
         compose.onNodeWithText("Start task").assertDoesNotExist()
         press("Use text only")

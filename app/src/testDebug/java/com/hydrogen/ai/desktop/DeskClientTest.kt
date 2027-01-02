@@ -88,7 +88,7 @@ class DeskClientTest {
                             assertTrue(denied.reason.startsWith("Your PC can't take guidance"))
                             assertFalse(denied.reason.contains("Synthetic untrusted error"))
                             val older = runCatching { client.steerFleet(item, "Go on") }.exceptionOrNull() as DeskRefusal
-                            assertEquals("Update Orbit Desktop on your PC to send guidance from your phone.", older.reason)
+                            assertEquals("Update Pagoda Desktop on your PC to send guidance from your phone.", older.reason)
                             for (ended in listOf("done", "stopped", "needs-attention")) {
                                 assertFalse(item.copy(status = ended).steerable)
                                 assertThrows(IllegalArgumentException::class.java) {

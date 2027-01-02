@@ -43,7 +43,7 @@ class McpClientTest {
                 assertEquals("2025-06-18", it.headers["mcp-protocol-version"])
             }
             server.waitFor("the session to end") { server.seen.any { it.verb == "DELETE" } }
-            assertTrue(server.seen.all { it.headers["authorization"] == "Bearer secret" && it.headers["user-agent"] == "Orbit" })
+            assertTrue(server.seen.all { it.headers["authorization"] == "Bearer secret" && it.headers["user-agent"] == "Pagoda" })
         }
     }
 

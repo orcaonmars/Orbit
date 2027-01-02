@@ -103,14 +103,14 @@ internal object AnswerPicture {
         return sqrt(MAX_PIXELS.toDouble() / pixels).toFloat().takeIf { it >= MIN_SCALE }
     }
 
-    /** Saves [picture] in the private folder that Orbit's shares use and returns what to hand to the share sheet. */
+    /** Saves [picture] in the private folder that Pagoda's shares use and returns what to hand to the share sheet. */
     fun prepare(context: Context, picture: Bitmap): Intent {
         val file = File.createTempFile("orbit-answer-", ".png", ChatShare.folder(context))
         try {
             check(file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) })
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
             return Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("Orbit", uri) }
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("Pagoda", uri) }
         } catch (failure: Exception) {
             file.delete()
             throw failure

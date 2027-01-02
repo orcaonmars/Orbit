@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the Orbit icon. Actions must match model/QuickAction.kt; targetPackage is the release applicationId.
+<!-- Long-press the Pagoda icon. Actions must match model/QuickAction.kt; targetPackage is the release applicationId.
      src/debug/res/xml/shortcuts.xml is the same file for the debug ID (both checked by QuickActionTest). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut

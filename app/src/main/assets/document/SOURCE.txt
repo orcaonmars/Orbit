@@ -2,17 +2,17 @@ word.js
 Made of:  docx 9.21.0 with fflate 0.8.4 and nanoid 6.0.2 inside it, and scripts/drawings/word/word.js
 License:  MIT, see assets/licenses/word.txt
 Built by: scripts/drawings, with every package version and checksum in its package-lock.json
-SHA-256 of the file:     bff4fd7cd0f390459523bfea1826590c19bca35183065c01ea86ea02b8353a72
+SHA-256 of the file:     c45941c60d27e97f630bb05e4560bf8ec17974c08f781feb24360e41b33dfb6c
 
 office.js
 Made of:  pptxgenjs 4.0.1, exceljs 4.4.0 and fflate 0.8.4, and scripts/drawings/office
 License:  MIT, see assets/licenses/office.txt
 Built by: scripts/drawings, as above
-SHA-256 of the file:     3be3f6175fbd7f3956a26ad8ef85a49a4b4f4c5cae352916c4a8a27565ac0df4
+SHA-256 of the file:     4739b3a484f1b5c24c72e8e948bc47b1525583ce296173520902775fb1cbc49b
 
 Both files include scripts/drawings/webview.js for the WebView on Android 8.
 
 To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
 BundledRendererFilesTest.
 
-page.html, office.html, scripts/drawings/word/word.js and scripts/drawings/office are Orbit's own and are under Orbit's own license, AGPL-3.0.
+page.html, office.html, scripts/drawings/word/word.js and scripts/drawings/office are Pagoda's own and are under Pagoda's own license, AGPL-3.0.

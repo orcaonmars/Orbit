@@ -119,7 +119,7 @@ class McpSession internal constructor(
     private suspend fun initialize(): JsonObject = request("initialize", buildJsonObject {
         put("protocolVersion", versions.first())
         putJsonObject("capabilities") {}
-        putJsonObject("clientInfo") { put("name", "Orbit"); put("version", "1") }
+        putJsonObject("clientInfo") { put("name", "Pagoda"); put("version", "1") }
     })
 
     /** Every tool the server lists, up to [MAX_TOOLS]. Entries that make no sense or repeat a name are left out. */
@@ -224,7 +224,7 @@ class McpSession internal constructor(
         // A redirect could carry the token to another server.
         instanceFollowRedirects = false
         useCaches = false
-        setRequestProperty("User-Agent", "Orbit")
+        setRequestProperty("User-Agent", "Pagoda")
         token?.let { setRequestProperty("Authorization", "Bearer $it") }
         sessionId?.let { setRequestProperty("Mcp-Session-Id", it) }
         protocol?.let { setRequestProperty("MCP-Protocol-Version", it) }
@@ -254,13 +254,13 @@ class McpSession internal constructor(
             val asked = message["id"] as? JsonPrimitive ?: continue
             val method = message.text("method") ?: continue
             if (asked is JsonNull) continue
-            // Orbit offers servers nothing: no model access, no files, no questions to the person.
+            // Pagoda offers servers nothing: no model access, no files, no questions to the person.
             farewell(buildJsonObject {
                 put("jsonrpc", "2.0")
                 put("id", asked)
                 if (method == "ping") putJsonObject("result") {} else putJsonObject("error") {
                     put("code", -32601)
-                    put("message", "Not supported by Orbit.")
+                    put("message", "Not supported by Pagoda.")
                 }
             })
         }
@@ -359,7 +359,7 @@ class McpSession internal constructor(
     }
 
     private companion object {
-        /** The newest first: it is the one Orbit asks for. */
+        /** The newest first: it is the one Pagoda asks for. */
         val versions = listOf("2025-06-18", "2025-11-25", "2025-03-26", "2024-11-05")
         val sessionShape = Regex("[\\x21-\\x7e]{1,256}")
         val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)

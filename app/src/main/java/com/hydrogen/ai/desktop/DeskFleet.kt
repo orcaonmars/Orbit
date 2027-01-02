@@ -100,18 +100,18 @@ internal data class FleetPlanRef(val id: String, val number: Int, val total: Int
 
 internal data class FleetItem(
     val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
-    /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
+    /** Time left in the task's budget, in words, from Pagoda Desktop. Empty when the task has none or the PC is older. */
     val budget: String = "",
     /** The question the task waits on. Empty when there is none or the PC is older. */
     val question: String = "",
-    /** Orbit Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
+    /** Pagoda Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
     val health: String = "",
     val updated: Long? = null,
     val questionRevision: String? = null,
     val plan: FleetPlanRef? = null,
     val ask: FleetAsk? = null
 ) {
-    /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
+    /** The continuity word Pagoda Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
 
     /** The PC reports a task that can't go on as "needs-attention", so no status here means it failed for good. */
@@ -152,10 +152,10 @@ internal data class FleetItem(
 
 internal const val FLEET_GOAL_LIMIT = 8_000
 
-/** The longest guidance Orbit Desktop takes at once. */
+/** The longest guidance Pagoda Desktop takes at once. */
 internal const val FLEET_GUIDANCE_LIMIT = 2000
 
-/** The longest answer Orbit Desktop keeps, and the longest question the phone shows. */
+/** The longest answer Pagoda Desktop keeps, and the longest question the phone shows. */
 internal const val FLEET_ANSWER_LIMIT = 4000
 internal const val FLEET_QUESTION_LIMIT = 1000
 

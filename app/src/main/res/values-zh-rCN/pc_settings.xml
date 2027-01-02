@@ -51,7 +51,7 @@
     <string name="pc_setting_sans">无衬线</string>
     <string name="pc_setting_serif">衬线</string>
     <string name="pc_setting_never">从不</string>
-    <string name="pc_setting_background">Orbit 在后台时</string>
+    <string name="pc_setting_background">Pagoda 在后台时</string>
     <string name="pc_setting_always">始终</string>
     <string name="pc_setting_percent">%1$d%%</string>
     <string name="pc_setting_no_words">无说明</string>
@@ -105,7 +105,7 @@
     <string name="pc_setting_pixels">%1$d px</string>
     <string name="pc_setting_allows_continue">电脑可能会再次向模型发送未完成的工作，可能产生费用。</string>
     <string name="pc_setting_allows_tasks">同时运行更多任务，可能更快消耗付费模型的额度。</string>
-    <string name="pc_setting_allows_updates">电脑会向 GitHub 查询 Orbit 的新版本。</string>
+    <string name="pc_setting_allows_updates">电脑会向 GitHub 查询 Pagoda 的新版本。</string>
     <string name="pc_setting_allows_relay_auto">电脑会直接把聊天发送给下一个模型，不再询问。如果已开启个人设置和记忆，也会一并发送。文件、项目和网页搜索绝不会随之发送。</string>
     <string name="pc_setting_allows_relay_alone">电脑会直接切换到这些模型，不再询问。</string>
     <string name="pc_setting_allows_relay_daily">切换后的回复每天最多可花费 %1$s。最后一条回复可能会超出。</string>

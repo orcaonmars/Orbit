@@ -106,7 +106,7 @@ internal object ChatShare {
         try {
             file.writeText(text, Charsets.UTF_8)
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-            send.clipData = ClipData.newRawUri("Orbit chat", uri)
+            send.clipData = ClipData.newRawUri("Pagoda chat", uri)
             return send.setType("text/markdown").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (failure: Exception) {

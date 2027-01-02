@@ -150,7 +150,7 @@ class DraftPhotoInspectorTest {
         val ring = compose.onNodeWithContentDescription("Photo reading progress")
         fun progress() = ring.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
         compose.onNodeWithText("Reading 81 to 120 of 214").assertIsDisplayed().assertTextFits()
-        compose.onNodeWithContentDescription("Orbit is reading photos 81 to 120 of 214").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pagoda is reading photos 81 to 120 of 214").assertIsDisplayed()
         assertEquals(2f / 6, progress(), 0.001f)
         compose.runOnIdle { part.value = PhotoReadingStatus("next", 1, 20, 40, 0f) }
         assertEquals(0f, progress(), 0f)

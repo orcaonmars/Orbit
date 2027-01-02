@@ -132,7 +132,7 @@ class ChatHistoryPickerTest {
                 "[$EXPORT_CHAT]".byteInputStream()
             }
             choose()
-            compose.onNodeWithText("Orbit can’t import this file", substring = true).assertIsDisplayed().assertTextFits()
+            compose.onNodeWithText("Pagoda can’t import this file", substring = true).assertIsDisplayed().assertTextFits()
             compose.onNodeWithText("Close").performClick()
         }
         assertEquals(0, reads)

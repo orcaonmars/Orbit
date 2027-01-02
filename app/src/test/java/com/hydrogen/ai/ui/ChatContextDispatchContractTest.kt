@@ -94,7 +94,7 @@ class ChatContextDispatchContractTest {
         vm.sendMessage()
         advanceUntilIdle()
         val sent = captures.single().messages
-        assertTrue(sent.any { it.content.startsWith("First\n\n[Orbit note:") })
+        assertTrue(sent.any { it.content.startsWith("First\n\n[Pagoda note:") })
         assertEquals(sent.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }, preview.usedChars)
         assertEquals(0, preview.droppedMessages)
     }

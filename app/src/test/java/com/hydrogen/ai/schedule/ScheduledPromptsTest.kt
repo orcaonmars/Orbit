@@ -60,7 +60,7 @@ class ScheduledPromptsTest {
         }
     }
 
-    /** One run of Orbit. The next one opens the same file. */
+    /** One run of Pagoda. The next one opens the same file. */
     private fun open() = ScheduledPrompts(file, object : ScheduleConnection {
         override fun config(chosen: ChatConnectionPreference) = chosen.applyTo(config)
         override fun key(config: RelayConfig) = key
@@ -124,7 +124,7 @@ class ScheduledPromptsTest {
         schedule.deliver(chats)
         assertEquals("It waits until the chats can take it", 1, schedule.state.value.waiting)
         chats.refuse = false
-        // The next run of Orbit adds it, once.
+        // The next run of Pagoda adds it, once.
         val later = open().also { it.load() }
         later.deliver(chats)
         later.deliver(chats)

@@ -160,7 +160,7 @@ class RenderExportRegressionTest {
             )
         )
 
-        assertTrue(md.contains("_Exported from Orbit, model: gem\\*ini &lt;b&gt;_\n"))
+        assertTrue(md.contains("_Exported from Pagoda, model: gem\\*ini &lt;b&gt;_\n"))
         assertTrue(md.contains("## Assistant (evil model\\_v2)\n\nAnswer\n"))
         assertFalse(md.contains("<b>"))
         assertFalse(md.contains("\n## evil"))

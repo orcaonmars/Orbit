@@ -87,7 +87,7 @@ class ChineseSettingsLayoutTest {
         }
         compose.onNodeWithText("没有匹配的设置。", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
         compose.onNodeWithContentDescription("清除设置搜索内容").performClick()
-        compose.onNodeWithText("Orbit Desktop").performScrollTo().performClick()
+        compose.onNodeWithText("Pagoda Desktop").performScrollTo().performClick()
         compose.runOnIdle { query.value = TextFieldValue("导入") }
         compose.onNodeWithText("导入对话", useUnmergedTree = true).performScrollTo().assertTextFits()
         compose.onNodeWithText("导入对话").performScrollTo().performClick()
@@ -117,7 +117,7 @@ class ChineseSettingsLayoutTest {
         val prompt = RelayReviewPrompt("demo", "Demo A", "Demo B", "demo-model", RelayReason.RATE.label,
             RelayCarry.LIGHT.label, 3, 120, false, 5, false, listOf(MessageRole.USER to "Opaque original text"))
         compose.atLargeType { RelayHandoffDialog(prompt) { decisions += it } }
-        val expected = "Demo A：请求次数已达上限。Orbit 可以改用 Demo B（demo-model），只传递这次对话的文字。你点「发送」后才会传过去。"
+        val expected = "Demo A：请求次数已达上限。Pagoda 可以改用 Demo B（demo-model），只传递这次对话的文字。你点「发送」后才会传过去。"
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(expected))
         compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.runOnIdle { assertEquals(emptyList<Boolean>(), decisions) }
@@ -151,6 +151,19 @@ class ChineseSettingsLayoutTest {
             copy.message("The reply from DeepSeek ended before an answer was ready. Tap Try again."))
     }
 
+    @Test fun messagesSavedWhenTheAppWasCalledOrbitAreStillInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val english = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration)
+            .apply { setLocale(java.util.Locale.US) }).resources
+        val now = english.getString(com.hydrogen.ai.R.string.locale_orbit_isn_t_connected_to_an_ai_yet)
+        val before = now.replace("Pagoda", "Orbit")
+        assertTrue(before != now)
+        assertEquals(app.getString(com.hydrogen.ai.R.string.locale_orbit_isn_t_connected_to_an_ai_yet), copy.message(before))
+        assertEquals("The provider wrote about Orbit.", copy.message("The provider wrote about Orbit."))
+        assertTrue("Orbit Desktop" in com.hydrogen.ai.model.ImportedChats.SOURCES)
+    }
+
     @Test fun noticesAboutWhatIsSentAreInChinese() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
@@ -163,7 +176,7 @@ class ChineseSettingsLayoutTest {
             it.warnings + listOfNotNull(it.blockingError?.userMessage)
         }.map(copy::message)
         val eight = RelayConfig(maxImagesPerRequest = 8)
-        assertEquals(listOf("这条消息有 40 张照片，一次请求放不下清晰的原图。Orbit 会先分 2 批读取，再回答。"), said(eight, asked("a", photos(1, 40))))
+        assertEquals(listOf("这条消息有 40 张照片，一次请求放不下清晰的原图。Pagoda 会先分 2 批读取，再回答。"), said(eight, asked("a", photos(1, 40))))
         assertEquals(listOf("这条消息有 10 张照片，每次请求最多 8 张，因此其中 4 张会拼成带编号的网格图。").map { it.substringBefore("其中") },
             said(eight, asked("a", photos(1, 10))).map { it.substringBefore("其中") })
         assertEquals("本次请求未包含 1 张较早的照片，每次最多 8 张。照片仍保存在本机。",
@@ -193,7 +206,7 @@ class ChineseSettingsLayoutTest {
             "Cannot open 'tour.x'.", "'tour.x' looks like a binary file, not text.", "'tour.x' has no pages.", "Could not read the file: tour.x",
             "'tour.x' is password-protected and cannot be opened.", "'tour.x' is not a readable PDF.",
             "'tour.x' is too big. Attach a Word file under 24 MB.", "'tour.x' is too big. Add a Word file under 24 MB.",
-            "'tour.x' has no text Orbit can read, so it can't go in a project. A scanned PDF can still be attached to a message.",
+            "'tour.x' has no text Pagoda can read, so it can't go in a project. A scanned PDF can still be attached to a message.",
             "Projects keep text, code, PDF and Word files. 'tour.x' is not one of those."
         ) + listOf("tour.doc", "tour.docx", "tour.pdf", "tour.x").map(FileAttachPolicy::unsupportedMessage) +
             listOf(DocxTextExtractor.REASON_ENCRYPTED, DocxTextExtractor.REASON_NO_TEXT, DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.REASON_ERROR)
@@ -205,7 +218,7 @@ class ChineseSettingsLayoutTest {
         for (english in listOf(
             "Couldn’t open this photo. Choose it again or check file access.", "Couldn't make room for attachments on this phone.",
             "This file is too large to attach, or it can't be read.", "That screenshot changed or is no longer available. Choose it again.",
-            "Orbit was not given access to that file."
+            "Pagoda was not given access to that file."
         )) assertNotEquals(english, copy.message(english))
         assertEquals("有 4 张照片未能添加：a.png, b, c.png, d.png…。请检查文件访问权限和可用存储空间。",
             copy.message("Couldn’t add 4 photos: a.png, b, c.png, d.png…. Check file access and available storage."))
@@ -217,13 +230,13 @@ class ChineseSettingsLayoutTest {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
         val count = PhotoBatchReader.MAY_STILL_COUNT
-        val part = "This happened while Orbit was reading photos 21 to 40 of 60."
-        assertEquals("服务商没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
+        val part = "This happened while Pagoda was reading photos 21 to 40 of 60."
+        assertEquals("服务商没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Pagoda 读取第 21–40 张照片时（共 60 张）。",
             copy.message("The service sent back no notes for photos 21 to 40. $count $part"))
         val offline = copy.message("This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved.")
-        assertEquals(offline + "问题发生在 Orbit 读取全部 40 张照片时。", copy.message(
+        assertEquals(offline + "问题发生在 Pagoda 读取全部 40 张照片时。", copy.message(
             "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved." +
-                " This happened while Orbit was reading all 40 photos."))
+                " This happened while Pagoda was reading all 40 photos."))
         val opaque = "Vendor text stays exact. $count $part"
         assertEquals(opaque, copy.message(opaque))
     }
@@ -242,14 +255,14 @@ class ChineseSettingsLayoutTest {
             assertEquals(text + counts + saved, copy.message(lost(step, hosted = true)))
         }
         val read = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = lost(RequestStep.SENT, hosted = true) +
-            " ${PhotoBatchReader.MAY_STILL_COUNT} This happened while Orbit was reading photos 21 to 40 of 60.")
+            " ${PhotoBatchReader.MAY_STILL_COUNT} This happened while Pagoda was reading photos 21 to 40 of 60.")
         val photos = copy.message(NetworkErrorClassifier.countedOnce(ChatDispatchResult.Failure(read)).error.userMessage)
         assertTrue(photos, photos.startsWith(sent))
         assertEquals(photos, 1, Regex("服务商仍可能").findAll(photos).count())
         // A busy error inside a reply that had begun, with and without a long wait asked for.
         val busy = "Example is busy right now. Try again in a minute, or pick another model."
         assertEquals(copy.message(busy) + counts, copy.message(busy + NetworkErrorClassifier.MAY_COUNT_IT))
-        val waited = copy.message("$busy${NetworkErrorClassifier.MAY_COUNT_IT} The server asked Orbit to wait about 45 seconds before trying again.")
+        val waited = copy.message("$busy${NetworkErrorClassifier.MAY_COUNT_IT} The server asked Pagoda to wait about 45 seconds before trying again.")
         assertTrue(waited, waited.startsWith(copy.message(busy) + counts) && !waited.contains("The server"))
     }
 
@@ -314,9 +327,9 @@ class ChineseSettingsLayoutTest {
 
     @Test fun deletionAndRelayDisclosuresRetainTheNamesAndActualChoices() {
         val resources = RuntimeEnvironment.getApplication().resources
-        assertEquals("Demo-A 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
+        assertEquals("Demo-A 是唯一已保存的模型。Pagoda 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
             deleteModelText(resources, "Demo-A", inUse = true, replacement = null))
-        assertEquals("这会移除 Demo server 的 3 个已保存模型和 API 密钥。对话会保留。Orbit 会先切换到 Demo-B。",
+        assertEquals("这会移除 Demo server 的 3 个已保存模型和 API 密钥。对话会保留。Pagoda 会先切换到 Demo-B。",
             deleteProviderText(resources, "Demo server", 3, inUse = true, replacement = "Demo-B"))
         assertEquals(listOf(
             "LIGHT" to "精简：发送最近 4 轮对话，以及更早内容的简要摘要",
@@ -341,7 +354,7 @@ class ChineseSettingsLayoutTest {
         val region = classified(403, """{"error":"unsupported_country"}""")
         assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务商。", copy.message(region.userMessage))
         val unavailable = RetryAfterPolicy.withWaitExplained(classified(503, "{}"), 130)
-        assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Orbit 等待约 3 分钟后再重试。",
+        assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Pagoda 等待约 3 分钟后再重试。",
             copy.message(unavailable.userMessage))
         val billing = classified(402, """{"error":{"message":"Billing verification failed. Demo provider detail"}}""")
         assertEquals("Demo service 无法验证你的付款方式，因此没有产生用量。请在 Demo service 网站检查。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
@@ -366,7 +379,7 @@ class ChineseSettingsLayoutTest {
         assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的模型、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
             copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved models, prompts, assistants or cached files. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
-            copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+            copy.message("Your main key for Demo service was briefly rate-limited, so Pagoda used backup key 3 for this message. Your main key was kept."))
     }
 
     @Test fun connectionResultsAreInThePhoneLanguageAndKeepTheModelName() {
@@ -390,11 +403,11 @@ class ChineseSettingsLayoutTest {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
         val auth = RelayErrorClassifier.classifyHttpError(401, "demo diagnostic", serviceName = "Demo")
-        assertEquals("Demo 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
-            copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
-        assertEquals("Unknown text. Orbit also tried your 1 backup key.",
-            copy.message("Unknown text. Orbit also tried your 1 backup key."))
-        assertEquals("Orbit 无法读取全部已保存的对话。旧的对话文件已保留，可以在设置中导出。",
+        assertEquals("Demo 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。Pagoda 还尝试了 2 个备用密钥。",
+            copy.message(auth.userMessage + " Pagoda also tried your 2 backup keys."))
+        assertEquals("Unknown text. Pagoda also tried your 1 backup key.",
+            copy.message("Unknown text. Pagoda also tried your 1 backup key."))
+        assertEquals("Pagoda 无法读取全部已保存的对话。旧的对话文件已保留，可以在设置中导出。",
             copy.message(ChatsLoadProblem(recoveryLimited = true).notice))
         assertEquals("有 2 个已保存的对话和 1 条消息无法读取，未予载入。副本保留在此手机上。",
             copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))
@@ -427,7 +440,7 @@ class ChineseSettingsLayoutTest {
         val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,
             allowlistRootCount = 3, capabilities = CompanionCapabilities(encryptedTransport = true, explicitApprovals = true))
         assertEquals("连接使用端到端加密。每次请求都要在电脑上批准。", CompanionStatusText.safetyNote(health, resources))
-        assertEquals(listOf("已连接到电脑。", "Orbit 可申请只读查看 3 个共享文件夹。"),
+        assertEquals(listOf("已连接到电脑。", "Pagoda 可申请只读查看 3 个共享文件夹。"),
             CompanionStatusText.summary(true, health, resources))
         val noApproval = health.copy(approvalRequired = false)
         assertNull(CompanionStatusText.safetyNote(noApproval, resources))
@@ -437,7 +450,7 @@ class ChineseSettingsLayoutTest {
     @Test fun photoRangeAndAnnouncementKeepTheCountAndFit() {
         compose.atLargeType { PhotoReadingIndicator(PhotoReadingStatus("sample", 81, 120, 214, .4f)) }
         compose.onNodeWithText("正在读取第 81 至 120 张，共 214 张", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
-        compose.onNodeWithContentDescription("Orbit 正在读取第 81 至 120 张照片，共 214 张").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pagoda 正在读取第 81 至 120 张照片，共 214 张").assertIsDisplayed()
     }
 
     @Test fun pcApprovalExplainsWhoMustActWithoutChangingTheSharedName() {

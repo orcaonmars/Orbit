@@ -1,8 +1,8 @@
 # Photo benchmark
 
-This checks what Orbit does with 10, 50, 100 and 200 screenshots, and lets you score a real model on the same questions. Every picture is synthetic and made by the test. No real photo, name or receipt is used.
+This checks what Pagoda does with 10, 50, 100 and 200 screenshots, and lets you score a real model on the same questions. Every picture is synthetic and made by the test. No real photo, name or receipt is used.
 
-## Check Orbit's handling, offline
+## Check Pagoda's handling, offline
 
 ```
 python scripts/photo_benchmark.py check

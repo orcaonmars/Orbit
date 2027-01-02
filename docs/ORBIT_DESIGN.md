@@ -1,6 +1,6 @@
-# Orbit design system
+# Pagoda design system
 
-Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Schibsted Grotesk for all text, Commit Mono for code, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+Pagoda on Android and [Pagoda Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Schibsted Grotesk for all text, Commit Mono for code, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
 We aim for restraint: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
@@ -85,7 +85,7 @@ One accent per theme; a new install has Signal (`#FFC53D`). Amber is too light t
 
 ## The mark
 
-One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. It is flat: the text color with the dot in the accent. The launcher, the splash and the web page use the default accent (`orbit_mark_dot`), the app uses the chosen one, and where Android draws the icon itself it is one tint. The launcher tile is plain `#111315`. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply. While Orbit works, the indicator becomes one dot travelling a hairline ellipse tilted 20 degrees, once every 1200 ms with no glow; with reduced motion the dot stays still beside "Thinking". The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
+One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. It is flat: the text color with the dot in the accent. The launcher, the splash and the web page use the default accent (`orbit_mark_dot`), the app uses the chosen one, and where Android draws the icon itself it is one tint. The launcher tile is plain `#111315`. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply. While Pagoda works, the indicator becomes one dot travelling a hairline ellipse tilted 20 degrees, once every 1200 ms with no glow; with reduced motion the dot stays still beside "Thinking". The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
 
 ## Icons
 
@@ -95,7 +95,7 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. A paste over 1,000 characters or 20 lines becomes a card with its first words and its length; a tap turns it back into words. The accent button is Send, or Stop while a reply is on its way, and never anything else.
 
-Voice chat takes the place of the message box with one 64 dp bar: the ring with its one action, what Orbit is doing, Mute and End. The chat stays readable, your words appear above the bar until they are a message, and replies stream into the chat. Opening a page or changing a message ends it, so the microphone is never on unseen. "Full-screen voice chat" in Appearance brings back the large ring over the chat (`AppearancePrefs.VOICE_FULL_SCREEN`).
+Voice chat takes the place of the message box with one 64 dp bar: the ring with its one action, what Pagoda is doing, Mute and End. The chat stays readable, your words appear above the bar until they are a message, and replies stream into the chat. Opening a page or changing a message ends it, so the microphone is never on unseen. "Full-screen voice chat" in Appearance brings back the large ring over the chat (`AppearancePrefs.VOICE_FULL_SCREEN`).
 
 What you write during a reply gets its own Send button beside Stop. It waits in a strip above the message box and goes when the reply has finished, one message per reply; a long press sends it now. The strip shows three messages with Edit, Remove and Send now, then how many more. After Stop, a failure or a restart, nothing goes until you tap.
 
@@ -124,7 +124,7 @@ What you write during a reply gets its own Send button beside Stop. It waits in 
 
 ## Copy
 
-- Say what happens, in plain words. "Pair Orbit Desktop", not "Connect your companion experience".
+- Say what happens, in plain words. "Pair Pagoda Desktop", not "Connect your companion experience".
 - Buttons are verbs: Save, Import, Try again. Never "OK".
 - One word for one idea: a model is what you chat with, a provider hosts it, an assistant is saved instructions. The message box says "Message" and the model's name.
 - One short sentence at a time. A string over 120 characters goes behind Details: use `OrbitNote`, or `details` on `OrbitDialog`, with a second string named `…_details`. What costs money, deletes or shares something stays in the first sentence. `CopyRulesSourceTest` checks the words, the buttons and the length.
@@ -137,10 +137,10 @@ What you write during a reply gets its own Send button beside Stop. It waits in 
 
 ## Screens
 
-- Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen provider. The assistant picker and the row for pairing Orbit Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. Someone with no chats yet gets three short example questions instead of recent chats; a tap only fills the message box.
+- Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen provider. The assistant picker and the row for pairing Pagoda Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. Someone with no chats yet gets three short example questions instead of recent chats; a tap only fills the message box.
 - First run: one filled button. It is the phone's own model when this phone can run one, otherwise "Get a free Gemini key" with its detail line under it. The other ways to start are three plain rows with muted icons: OpenRouter, a model on your PC and more providers. A new key is tested with one short message to the chosen model, with room for one token of reply; a server without a key is only asked for its models.
 - A question from the PC fills the screen: what is asked, the folder, the risk, then the exact command or change. Run once and Don't run stay at the bottom, full width and in that order. Back decides nothing. The phone can allow one step, never a kind of step or full access. Tasks that wait for you come first in the list.
-- Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
+- Pagoda Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
 - A page over the chat, such as a form, a list or a preview, is an `OrbitPanel`; one question is an `OrbitDialog`. Entries in a panel are rows with a divider between them, not cards.
 - What went wrong is an `OrbitProblem`: a mark in the state color and the words in full-strength text. Red words alone are not enough. `SharedComponentsSourceTest` checks this.
 - A tool a model wants to use is asked about like a step from the PC: what it is, everything it would send in a code well, then Allow once, Always allow and Don't allow, full width and in that order.

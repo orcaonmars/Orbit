@@ -5,7 +5,7 @@ import java.math.RoundingMode
 
 /**
  * A rough price for a message with many photos, shown before it goes so nobody pays for 200 photos by surprise.
- * Orbit asks first whenever the photos are read in parts ([PhotoReadingPlan.needsReading]), and also whenever the
+ * Pagoda asks first whenever the photos are read in parts ([PhotoReadingPlan.needsReading]), and also whenever the
  * chat has a spending cap that this send would reach. The figure counts every reading round plus the answer, using
  * the model's standard paid rates; earlier chat history is left out, so it is a floor, not a quote.
  */
@@ -41,14 +41,14 @@ object PhotoJobCost {
 
     /**
      * The chat's known spend so far, from its saved receipts: what the service reported (one OpenRouter credit is one
-     * US dollar), otherwise Orbit's estimate. Requests with neither are left out and counted by [unpricedRequests].
+     * US dollar), otherwise Pagoda's estimate. Requests with neither are left out and counted by [unpricedRequests].
      * Answers that a retry or an edit replaced were paid for too, so hidden versions count.
      */
     fun spentNanoUsd(messages: List<ChatMessage>): Long =
         MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.knownNanoUsd() ?: 0L } }
 
     /**
-     * Requests that may have cost something Orbit can't put a figure on, including ones that failed after they went out
+     * Requests that may have cost something Pagoda can't put a figure on, including ones that failed after they went out
      * to a hosted service ([SpendReceipt.unfinished]). A server on the person's own network is free.
      * Replies copied into a branch are older than the chat itself and were asked for in another chat, so with
      * [chatCreatedAtEpochMs] they don't count. Neither do replies imported from another app.

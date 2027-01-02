@@ -38,7 +38,7 @@ class OrbitApp : Application(), Configuration.Provider {
 /** For an activity or service: the same profile as the running application, even if another one was chosen since. */
 internal fun Context.inOpenProfile(): Context = ProfileContext(this, applicationContext?.profile ?: Profiles.MAIN)
 
-/** Ends this run and starts Orbit again. A new process is the only way to leave nothing of the old profile in memory. */
+/** Ends this run and starts Pagoda again. A new process is the only way to leave nothing of the old profile in memory. */
 internal fun restartOrbit(context: Context) {
     context.startActivity(Intent.makeRestartActivityTask(ComponentName(context, MainActivity::class.java)))
     Runtime.getRuntime().exit(0)

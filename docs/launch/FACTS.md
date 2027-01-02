@@ -1,4 +1,4 @@
-# Orbit for Android
+# Pagoda for Android
 
 | [1.2.0](../../app/build.gradle.kts) | [2026-12-25](https://github.com/orcaonmars/Orbit/actions/runs/51810021208) |
 | --- | --- |

@@ -74,7 +74,7 @@ object ShareIntentParser {
         val files = if (areImages) emptyList() else streamsOnce
         val overLimit = (images.size - MAX_SHARED_IMAGES).coerceAtLeast(0)
         val kept = images.take(MAX_SHARED_IMAGES)
-        // Streams we could not take (not content://, or Orbit's own) are reported, not read; extra photos separately.
+        // Streams we could not take (not content://, or Pagoda's own) are reported, not read; extra photos separately.
         val dropped = offered.distinct().size - streamsOnce.size
 
         val declaredImageType = type.takeIf { kept.isNotEmpty() && CONCRETE_IMAGE_TYPE.matches(it) }
@@ -103,7 +103,7 @@ object ShareIntentParser {
         // Strip again after decoding so an escaped '@' or ':' cannot hide the host (fails closed).
         val authority = hostOf(decoded).trimEnd('.').lowercase()
         if (authority.isEmpty() || authority.any { it.isWhitespace() || it.isISOControl() }) return false
-        // Orbit's own FileProvider: another app must not be able to make Orbit read its private cache.
+        // Pagoda's own FileProvider: another app must not be able to make Pagoda read its private cache.
         val own = OWN_PACKAGES + listOfNotNull(ownPackage?.trim()?.lowercase()?.takeIf { it.isNotEmpty() })
         if (own.any { authority == it || authority.startsWith("$it.") }) return false
         return true

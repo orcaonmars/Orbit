@@ -209,7 +209,7 @@ class HttpPictureMaker(
         private val BLOCKED = listOf("SAFETY", "PROHIBITED", "BLOCKLIST", "RECITATION", "SPII")
         const val REFUSED = "The provider refused to make this picture. Describe it differently, then try again."
         const val NO_PICTURE = "The provider answered without a picture. It may still charge for the request."
-        const val TOO_LARGE = "The picture was too large for Orbit to receive. The provider may still charge for it."
+        const val TOO_LARGE = "The picture was too large for Pagoda to receive. The provider may still charge for it."
         const val NOT_OFFERED = "This provider doesn’t offer that image model. Choose another one."
     }
 }

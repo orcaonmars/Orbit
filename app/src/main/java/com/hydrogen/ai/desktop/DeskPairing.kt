@@ -38,7 +38,7 @@ internal fun JsonObject.flag(key: String) = getValue(key).jsonPrimitive.run { re
 internal fun String.checkedId() = also { require(length in 1..128 && ID.matches(this)) }
 private val ID = Regex("[A-Za-z0-9_-]+")
 private val UNSAFE_LABEL = Regex("[\\p{Cc}\\p{Cf}]")
-internal fun String.deviceLabel(fallback: String = "Orbit Desktop") =
+internal fun String.deviceLabel(fallback: String = "Pagoda Desktop") =
     replace(UNSAFE_LABEL, "").trim().takeWhole(80).ifEmpty { fallback }
 
 /** At most [max] chars from the start, never ending on the first half of an emoji or other surrogate pair. */
@@ -159,7 +159,7 @@ internal class DeskOffer private constructor(
         private const val PREFIX = "orbit-desk:1:"
         const val MAX_LENGTH = 4096
         private val VERSIONED = Regex("^orbit-desk:([0-9]{1,4}):")
-        private const val UPDATE = "This code is from a newer Orbit Desktop. Update Orbit on this phone, then scan again."
+        private const val UPDATE = "This code is from a newer Pagoda Desktop. Update Pagoda on this phone, then scan again."
 
         fun read(raw: String, now: Long = System.currentTimeMillis()): DeskOffer {
             try {
@@ -190,7 +190,7 @@ internal class DeskOffer private constructor(
             } catch (failure: DeskFailure) {
                 throw failure
             } catch (_: Exception) {
-                throw DeskFailure("That code could not be read. Use the full pairing code from Orbit Desktop.")
+                throw DeskFailure("That code could not be read. Use the full pairing code from Pagoda Desktop.")
             }
         }
     }

@@ -21,11 +21,11 @@ internal const val DESK_MESSAGE_LIMIT = 4 * 1024 * 1024
 
 /**
  * The PC took the connection, read the handshake and hung up without a reply. It does that when it no longer
- * knows its own key (Orbit Desktop reinstalled or reset) or has paused this phone after failed tries. Retrying
+ * knows its own key (Pagoda Desktop reinstalled or reset) or has paused this phone after failed tries. Retrying
  * can't help and each try counts as another failure on the PC, so this is not a network loss.
  */
 internal const val DESK_TURNED_AWAY = "Your PC didn't accept this phone. " +
-    "If Orbit Desktop was reinstalled or reset, forget this PC and pair again. After several failed tries, wait 10 minutes."
+    "If Pagoda Desktop was reinstalled or reset, forget this PC and pair again. After several failed tries, wait 10 minutes."
 
 internal class DeskFrames(input: InputStream, output: OutputStream) {
     private val reader = DataInputStream(input)
@@ -122,7 +122,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
                 state.start()
                 val payload = buildJsonObject {
                     put("v", 1)
-                    put("device", "Orbit Android")
+                    put("device", "Pagoda Android")
                     if (offer != null) putJsonObject("pair") {
                         put("id", offer.pairingId)
                         put("proof", offer.proof(identity.publicKey, target.key))
@@ -139,7 +139,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
                 if ("error" in reply) throw DeskFailure(when (reply.string("error")) {
                     "pairing-expired" -> "The code expired or was already used. Show a new code."
                     "not-paired" -> "This phone is no longer paired. Forget the PC and pair again."
-                    "unsupported-version" -> "Update Orbit on both devices before connecting."
+                    "unsupported-version" -> "Update Pagoda on both devices before connecting."
                     else -> "Couldn't pair. Check the code and try again."
                 })
                 require(reply.string("device") == identity.id)

@@ -12,8 +12,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * Before Android 11 the keyboard animation is imitated, and Compose can miss the keyboard closing while Orbit starts,
- * for example when Orbit is opened from the launcher's search. The space for the keyboard then stays empty.
+ * Before Android 11 the keyboard animation is imitated, and Compose can miss the keyboard closing while Pagoda starts,
+ * for example when Pagoda is opened from the launcher's search. The space for the keyboard then stays empty.
  * So as long as the two disagree, the insets are asked for again.
  */
 @Composable

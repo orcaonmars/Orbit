@@ -137,7 +137,7 @@ class SpeechPlaybackBoundaryTest {
 
     @Test
     fun boundedLimitSweepKeepsEveryChunkWithinLimitWithoutLosingText() {
-        val text = "Orbit 1.0 发布了! 请检查语音播放\uFF0C然后重试\u3002\n" +
+        val text = "Pagoda 1.0 发布了! 请检查语音播放\uFF0C然后重试\u3002\n" +
             "Dr. Lee said: wait\u2014then go? 好的\t\t继续\n\n最后一句\u3002"
         val expectedContent = withoutWhitespace(text)
         for (max in 1..40) {

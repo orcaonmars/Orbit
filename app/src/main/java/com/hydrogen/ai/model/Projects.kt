@@ -10,7 +10,7 @@ data class ProjectFile(
     val name: String,
     val text: String,
     val addedAtEpochMs: Long = 0L,
-    /** The file was longer than Orbit keeps, so only its beginning is here. */
+    /** The file was longer than Pagoda keeps, so only its beginning is here. */
     val truncated: Boolean = false
 )
 

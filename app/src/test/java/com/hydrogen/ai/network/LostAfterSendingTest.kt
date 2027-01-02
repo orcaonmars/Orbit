@@ -95,7 +95,7 @@ class LostAfterSendingTest {
 
     @Test fun aFailedPhotoReadingSaysOnlyOnceThatItMayCount() {
         val error = lost(hosted, RequestStep.SENT)
-        val where = " This happened while Orbit was reading photos 1 to 20 of 60."
+        val where = " This happened while Pagoda was reading photos 1 to 20 of 60."
         fun shown(tail: String) = NetworkErrorClassifier.countedOnce(
             ChatDispatchResult.Failure(error.copy(userMessage = error.userMessage + tail))).error.userMessage
         assertEquals(sent + saved + " " + PhotoBatchReader.MAY_STILL_COUNT + where, shown(" " + PhotoBatchReader.MAY_STILL_COUNT + where))

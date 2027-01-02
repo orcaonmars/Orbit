@@ -99,7 +99,7 @@ class PrivacySummaryTest {
     @Test
     fun selectedOnDeviceModelDoesNotClaimThereIsNoModelOrAHostedDestination() {
         val chosen = facts(route = ProviderRoute.LOCAL_OFFLINE, url = "").copy(onDeviceModelChosen = true)
-        assertEquals(listOf("This chat runs on your phone. Orbit does not send these messages to an online provider."),
+        assertEquals(listOf("This chat runs on your phone. Pagoda does not send these messages to an online provider."),
             lines(chosen, "Where your messages go"))
     }
 
@@ -132,9 +132,9 @@ class PrivacySummaryTest {
 
     @Test
     fun pcSectionCountsAnOrbitDesktopPairing() {
-        // A saved Orbit Desktop pairing alone must not be reported as "No PC is paired".
+        // A saved Pagoda Desktop pairing alone must not be reported as "No PC is paired".
         val desktopOnly = lines(facts().copy(desktopPaired = true), "Your PC")
-        assertTrue(desktopOnly.first().startsWith("Orbit Desktop is paired"))
+        assertTrue(desktopOnly.first().startsWith("Pagoda Desktop is paired"))
         assertTrue(desktopOnly.any { it.contains("approved there") })
         assertFalse(desktopOnly.any { it.contains("No PC is paired") })
         assertFalse(desktopOnly.any { it.contains("paired for file sharing") })
@@ -142,7 +142,7 @@ class PrivacySummaryTest {
         // Both links saved: each one is named, and the approval line appears once.
         val both = lines(facts(paired = true).copy(desktopPaired = true), "Your PC")
         assertEquals(3, both.size)
-        assertTrue(both.any { it.startsWith("Orbit Desktop is paired") })
+        assertTrue(both.any { it.startsWith("Pagoda Desktop is paired") })
         assertTrue(both.any { it.contains("paired for file sharing") })
         assertEquals(1, both.count { it.contains("approved there") })
 
@@ -175,7 +175,7 @@ class PrivacySummaryTest {
 
     @Test
     fun modelBrowsingHasItsOwnDestinationSeparateFromChat() {
-        val disclosure = "When you browse Hugging Face models in Orbit, the app contacts only huggingface.co."
+        val disclosure = "When you browse Hugging Face models in Pagoda, the app contacts only huggingface.co."
         for (profile in listOf(facts(url = "https://example.org"), facts(route = ProviderRoute.LOCAL_OFFLINE, url = ""))) {
             assertEquals(1, lines(profile, "No tracking").count { it == disclosure })
             assertFalse(lines(profile, "Where your messages go").any { it.contains("huggingface.co") })

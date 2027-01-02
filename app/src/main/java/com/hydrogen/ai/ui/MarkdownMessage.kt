@@ -592,7 +592,7 @@ internal fun CodeBlockView(block: MdBlock.CodeBlock, name: String? = null) {
                 else if (diagram != null) stringResource(diagram.kind.label())
                 else block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
-                copyMark.after(copyOrbitText(context, "Orbit code", block.code, haptics))
+                copyMark.after(copyOrbitText(context, "Pagoda code", block.code, haptics))
             }
             val onSave: () -> Unit = {
                 val snapshot = CodeExportSnapshot.capture(block)

@@ -183,7 +183,7 @@ fun ChatScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = com.hydrogen.ai.update.LocalUpdateCheck.current
     val crashReports = com.hydrogen.ai.data.LocalCrashReports.current
-    // Someone who opened Orbit to do one thing is asked about new versions another time.
+    // Someone who opened Pagoda to do one thing is asked about new versions another time.
     val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null || fixPicture != null }
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
@@ -255,7 +255,7 @@ fun ChatScreen(
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-    // Kept while a browser is in front: Android may close Orbit there, and the same setup must be open on return.
+    // Kept while a browser is in front: Android may close Pagoda there, and the same setup must be open on return.
     var settingsPreset by rememberSaveable { mutableStateOf<ProviderPreset?>(null) }
     var keyPageOnOpen by remember { mutableStateOf(false) }
     var photosAfterSetup by rememberSaveable { mutableStateOf(false) }
@@ -719,7 +719,7 @@ internal fun PinIcon(contentDescription: String?, modifier: Modifier = Modifier,
     Icon(OrbitIcons.Pin, contentDescription, modifier, tint)
 
 /**
- * Orbit's composer (docs/ORBIT_DESIGN.md, "Composer"): one raised card with the message on top and a toolbar
+ * Pagoda's composer (docs/ORBIT_DESIGN.md, "Composer"): one raised card with the message on top and a toolbar
  * underneath. Toolbar: + (photos, camera, files, saved prompts), thinking and web search on the left; voice chat
  * while nothing is waiting to be sent, the mic for dictation, and the sun button on the right. While dictating, the words appear in the card as they are heard and the toolbar becomes the
  * recording bar.
@@ -758,7 +758,7 @@ internal fun ComposerBar(
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
     onWebSearch: (Boolean) -> Unit = {},
-    /** Null where the service has no image model Orbit knows. */
+    /** Null where the service has no image model Pagoda knows. */
     onPictures: (() -> Unit)? = null,
     searchProvider: WebSearch? = null,
     webSearch: Boolean = false,

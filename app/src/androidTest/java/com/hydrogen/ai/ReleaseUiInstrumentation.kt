@@ -111,7 +111,7 @@ class ReleaseUiInstrumentation : Instrumentation() {
                 if (found != null) {
                     captureNodes()
                     check(found.isVisibleToUser) { "Assistant reply node is not visible" }
-                    check(found.contentDescription.toString().startsWith("Orbit,")) { "Matched node is not the assistant semantic label" }
+                    check(found.contentDescription.toString().startsWith("Pagoda,")) { "Matched node is not the assistant semantic label" }
                     val focused = found.isAccessibilityFocused || found.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
                     File(targetContext.filesDir, "release-ui-focus.txt").writeText(
                         "touchExploration=${manager.isTouchExplorationEnabled}\nenabled=${manager.isEnabled}\ncapabilities=${service.capabilities}\nserviceFlags=${service.flags}\nassistantVisible=${found.isVisibleToUser}\naccessibilityFocus=$focused\n")

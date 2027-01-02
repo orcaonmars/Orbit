@@ -61,7 +61,7 @@ private val refusals = mapOf(
     "Finish or stop the current run first." to R.string.fleet_goal_refused_busy,
     "Choose a current Fleet folder shared by the PC." to R.string.fleet_goal_refused_folder,
     "This folder is no longer shared." to R.string.fleet_goal_refused_folder,
-    "This folder is read-only in Orbit. Change that on the PC first." to R.string.fleet_goal_refused_read_only
+    "This folder is read-only in Pagoda. Change that on the PC first." to R.string.fleet_goal_refused_read_only
 )
 private val efforts = mapOf(
     "low" to R.string.fleet_lead_effort_low, "medium" to R.string.fleet_lead_effort_medium, "high" to R.string.fleet_lead_effort_high

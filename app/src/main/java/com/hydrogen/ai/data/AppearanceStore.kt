@@ -23,7 +23,7 @@ class AppearanceStore(private val context: Context) {
     }
 
     /**
-     * The theme of a phone where nobody chose one: Night when Orbit is new here, and the phone's own theme when an
+     * The theme of a phone where nobody chose one: Night when Pagoda is new here, and the phone's own theme when an
      * older version already ran, because that is what its owner has been seeing. Kept, so a later update changes nothing.
      */
     private fun firstMode(): String {

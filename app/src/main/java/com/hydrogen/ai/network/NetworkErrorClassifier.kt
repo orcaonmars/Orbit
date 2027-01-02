@@ -46,14 +46,14 @@ object NetworkErrorClassifier {
         val (layer, message) = if (offline) OFFLINE to OFFLINE_MESSAGE else when (e) {
             is UnknownHostException ->
                 DNS to if (serviceName != null) {
-                    "Orbit couldn't look up $who. Check that this phone is online, then try again."
+                    "Pagoda couldn't look up $who. Check that this phone is online, then try again."
                 } else {
-                    "Orbit couldn't find $who. Check that this phone is online and the address is spelled right."
+                    "Pagoda couldn't find $who. Check that this phone is online and the address is spelled right."
                 }
             is SocketTimeoutException ->
                 TIMEOUT to "$who took too long to answer. Try again, or pick a smaller model."
             is SSLException ->
-                TLS to "Orbit couldn't reach $who securely. Check the phone's date and time, and try another network."
+                TLS to "Pagoda couldn't reach $who securely. Check the phone's date and time, and try another network."
             is NoRouteToHostException ->
                 UNREACHABLE to "This phone can't reach $who from this network. Check the Wi-Fi or the address."
             is ConnectException ->
@@ -67,7 +67,7 @@ object NetworkErrorClassifier {
             else -> if (ownServer) {
                 REFUSED to "Nothing answered at $who. Check that the server is running and that this phone can reach it."
             } else {
-                OTHER to "Orbit couldn't reach $who. Check your network, then try again."
+                OTHER to "Pagoda couldn't reach $who. Check your network, then try again."
             }
         }
         val sentence = message.replaceFirstChar { if (it == 't' && message.startsWith("the server")) 'T' else it }

@@ -166,7 +166,7 @@ internal fun ProviderCodeShare(config: RelayConfig, saved: List<SavedConnection>
     OrbitDialog(
         title = stringResource(R.string.provider_code_show),
         onDismiss = { open = false },
-        confirm = OrbitDialogAction(stringResource(R.string.provider_code_copy)) { copyOrbitText(context, "Orbit provider code", shared.text, haptics) },
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_copy)) { copyOrbitText(context, "Pagoda provider code", shared.text, haptics) },
         dismiss = OrbitDialogAction(stringResource(R.string.provider_code_done)) { open = false }
     ) {
         // White around the squares in the dark theme too, or cameras can't find the code.

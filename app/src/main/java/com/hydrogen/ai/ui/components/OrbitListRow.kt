@@ -108,7 +108,7 @@ fun OrbitListRow(
     }
 }
 
-@Preview(name = "Orbit list: Paper", showBackground = true)
+@Preview(name = "Pagoda list: Paper", showBackground = true)
 @Composable
 private fun OrbitListRowPaperPreview() {
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Paper) {
@@ -116,7 +116,7 @@ private fun OrbitListRowPaperPreview() {
     }
 }
 
-@Preview(name = "Orbit list: Night", showBackground = true)
+@Preview(name = "Pagoda list: Night", showBackground = true)
 @Composable
 private fun OrbitListRowNightPreview() {
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Night) {
@@ -124,7 +124,7 @@ private fun OrbitListRowNightPreview() {
     }
 }
 
-@Preview(name = "Orbit list: large text", showBackground = true, fontScale = 1.5f)
+@Preview(name = "Pagoda list: large text", showBackground = true, fontScale = 1.5f)
 @Composable
 private fun OrbitListRowLargeTextPreview() {
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Paper) {

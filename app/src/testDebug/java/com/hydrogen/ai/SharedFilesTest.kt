@@ -45,7 +45,7 @@ class SharedFilesTest {
 
     @Test fun selectedTextGoesToTheMessageBoxLikeAShare() {
         val entry = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(app.packageName), 0).single()
-        assertEquals("Ask Orbit", entry.loadLabel(app.packageManager).toString())
+        assertEquals("Ask Pagoda", entry.loadLabel(app.packageManager).toString())
         val next = select("A quick note")!!
         assertEquals(MainActivity::class.java.name, next.component?.className)
         assertEquals("A quick note", ShareIntentParser.parse(next.action, next.type, next.getStringExtra(Intent.EXTRA_TEXT), null, emptyList())?.text)

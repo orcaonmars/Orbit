@@ -140,8 +140,8 @@ class PromptPackCodecTest {
 
     @Test
     fun missingPrefixFails() {
-        assertEquals("No Orbit prompt pack found.", error("just some text"))
-        assertEquals("This prompt pack is from a newer Orbit version.", error("orbit-prompts:v9:abc"))
+        assertEquals("No Pagoda prompt pack found.", error("just some text"))
+        assertEquals("This prompt pack is from a newer Pagoda version.", error("orbit-prompts:v9:abc"))
     }
 
     @Test

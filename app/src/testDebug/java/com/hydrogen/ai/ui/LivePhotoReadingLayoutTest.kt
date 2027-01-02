@@ -86,7 +86,7 @@ class LivePhotoReadingLayoutTest {
                 }
             }
         }
-        compose.onNodeWithText("Orbit couldn’t confirm delivery of photos 46–60.", substring = true)
+        compose.onNodeWithText("Pagoda couldn’t confirm delivery of photos 46–60.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Photos 2, 41–45 were available only in the overview.", substring = true)
             .assertIsDisplayed()
@@ -107,7 +107,7 @@ class LivePhotoReadingLayoutTest {
                 }
             }
         }
-        compose.onNodeWithText("Orbit 无法确认第 8 张照片是否发送成功。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Pagoda 无法确认第 8 张照片是否发送成功。", substring = true).assertIsDisplayed()
         compose.onNodeWithText("第 1–2 张照片只出现在总览图中。", substring = true).assertIsDisplayed()
         compose.onNodeWithText("服务商仍可能把未完成的请求计入用量。", substring = true).assertIsDisplayed()
         compose.onNodeWithText("重试未完成的批次").assertDoesNotExist()
@@ -186,7 +186,7 @@ class LivePhotoReadingLayoutTest {
             assertEquals(200, model.uiState.value.stagedAttachments.size)
 
             compose.onNodeWithContentDescription("Send message").assertIsEnabled().activateByKeyboard()
-            // 200 photos are read in parts, so Orbit asks first with the request count and estimate.
+            // 200 photos are read in parts, so Pagoda asks first with the request count and estimate.
             compose.waitUntil(5_000) { model.uiState.value.photoJobPrompt != null }
             assertEquals("Nothing goes before the OK", 0, requests.get())
             compose.runOnIdle { model.confirmPhotoJob() }
@@ -211,7 +211,7 @@ class LivePhotoReadingLayoutTest {
                     ringBounds.right <= labelBounds.left && labelBounds.right <= stopBounds.left)
                 assertEquals(caption.getUnclippedHeight(), labelBounds.height, 1f)
                 assertEquals(ring.getUnclippedHeight(), ringBounds.height, 1f)
-                assertEquals(1, compose.onAllNodesWithContentDescription("Orbit is reading photos 1 to 40 of 200",
+                assertEquals(1, compose.onAllNodesWithContentDescription("Pagoda is reading photos 1 to 40 of 200",
                     useUnmergedTree = true).fetchSemanticsNodes().size)
                 assertEquals("A stalled provider has completed no parts", 0f,
                     ring.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, 0f)

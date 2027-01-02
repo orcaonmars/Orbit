@@ -1,7 +1,7 @@
 package com.hydrogen.ai.model
 
 /**
- * Only the selected provider can search. No second client, third-party key or Orbit proxy.
+ * Only the selected provider can search. No second client, third-party key or Pagoda proxy.
  * Keep the allowlist in one place for the switch, connection snapshots, retries and the wire.
  */
 enum class WebSearch(val provider: String) {

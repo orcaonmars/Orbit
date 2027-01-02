@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.AppearancePrefs
 
 /**
- * The Material color scheme, derived from Orbit's tokens so stock components (sheets, dialogs, menus, switches,
+ * The Material color scheme, derived from Pagoda's tokens so stock components (sheets, dialogs, menus, switches,
  * text fields) match the screens drawn with [OrbitTheme.colors].
  *
  * - `primary` and `tertiary` are the text-safe `accent`, not `accent-fill`: Material draws TextButton labels,

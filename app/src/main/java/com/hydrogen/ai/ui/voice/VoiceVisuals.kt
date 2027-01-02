@@ -147,7 +147,7 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
 private val OrbSize = 168.dp
 
 /**
- * The voice chat orb: the Orbit mark as a thin line.
+ * The voice chat orb: the Pagoda mark as a thin line.
  * Listening: it breathes with your voice, with the dot at rest. Thinking: it turns.
  * Speaking: the ring turns accent and two faint rings ripple out. Reduced motion keeps everything still.
  */
@@ -210,8 +210,8 @@ fun VoiceOrb(
 }
 
 /**
- * Full-screen voice chat. The orb in the middle shows what Orbit is doing; the status line says it
- * in words; the caption shows the last thing said (yours while you talk, Orbit's sentence while it reads).
+ * Full-screen voice chat. The orb in the middle shows what Pagoda is doing; the status line says it
+ * in words; the caption shows the last thing said (yours while you talk, Pagoda's sentence while it reads).
  */
 @Composable
 internal fun VoiceChatScreen(
@@ -364,7 +364,7 @@ internal fun VoiceChatScreen(
     }
 }
 
-/** What Orbit is doing, in words. */
+/** What Pagoda is doing, in words. */
 internal fun voiceStatus(
     uiResources: android.content.res.Resources,
     phase: VoiceConversation.Phase, listening: Boolean, muted: Boolean, manual: ManualVoiceTurn?, live: LiveLook?

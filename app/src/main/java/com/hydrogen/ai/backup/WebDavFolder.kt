@@ -77,7 +77,7 @@ internal class WebDavFolder(private val base: URL, user: String, password: Strin
                     // A redirect could carry the password to another server.
                     instanceFollowRedirects = false
                     useCaches = false
-                    setRequestProperty("User-Agent", "Orbit")
+                    setRequestProperty("User-Agent", "Pagoda")
                     setRequestProperty("Accept-Encoding", "identity")
                     setRequestProperty("Authorization", sign)
                 }

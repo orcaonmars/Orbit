@@ -50,7 +50,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @Composable
 internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> Unit) {
     val uiResources = LocalResources.current
-    // The prompt holds Orbit’s existing typed-state labels. Only match these fixed
+    // The prompt holds Pagoda’s existing typed-state labels. Only match these fixed
     // values; preserve any unknown display value verbatim.
     val transferReason = when (prompt.reason) {
         RelayReason.RATE.label -> uiResources.getString(R.string.ui_request_limit_reached)

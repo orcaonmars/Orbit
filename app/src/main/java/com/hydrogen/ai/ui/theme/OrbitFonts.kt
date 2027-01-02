@@ -9,13 +9,13 @@ import androidx.compose.ui.text.font.FontWeight
 import com.hydrogen.ai.R
 
 /**
- * Orbit's typefaces, all bundled under the SIL Open Font License (licenses in assets/licenses).
+ * Pagoda's typefaces, all bundled under the SIL Open Font License (licenses in assets/licenses).
  *
  * - [Sans]: Schibsted Grotesk, for everything people read: titles, controls, captions and body text.
  * - [Mono]: Commit Mono, for code, keys and other exact text. One weight; a bold one is drawn from it.
  *
  * Schibsted Grotesk ships as a variable font. Each weight below pins its axis value, so 400, 500 and 600 render the
- * intended weight on every Android version Orbit supports (API 26 and up).
+ * intended weight on every Android version Pagoda supports (API 26 and up).
  */
 object OrbitFonts {
     val Sans: FontFamily = FontFamily(

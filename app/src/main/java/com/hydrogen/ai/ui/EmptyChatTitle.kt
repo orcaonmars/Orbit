@@ -17,7 +17,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 /** The time the empty chat shows, in epoch milliseconds. Only the demo captures replace it, with a fixed one. */
 internal val LocalNow = staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
 
-/** The Orbit mark and one title on every empty chat. [contextTitle] names a temporary chat or a project above it. */
+/** The Pagoda mark and one title on every empty chat. [contextTitle] names a temporary chat or a project above it. */
 @Composable
 internal fun EmptyChatTitle(title: String, contextTitle: String?, heroSize: Dp) {
     val colors = OrbitTheme.colors

@@ -169,7 +169,7 @@ for command in ("Get-FileHash <file>", "sha256sum <file>", "apksigner verify --p
                 "gh attestation verify <file> -R orcaonmars/Orbit"):
     check(command in facts and command in security, command)
 faq = (DOCS / "FAQ.md").read_text(encoding="utf-8")
-for setting in ("Never auto sleeping apps", "Orbit > Battery > Unrestricted", "Permissions > Background autostart", "Orbit > No restrictions"):
+for setting in ("Never auto sleeping apps", "Pagoda > Battery > Unrestricted", "Permissions > Background autostart", "Pagoda > No restrictions"):
     check(setting in faq, setting)
 
 for file in (GUIDE, DOCS / "launch/FACTS.md", DOCS / "README.md", DOCS / "INSTALL.md",

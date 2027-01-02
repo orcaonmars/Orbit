@@ -4,7 +4,7 @@ import {
 } from 'docx';
 import { latexToMath, Math as Equation, MathParagraph } from 'docx/math';
 
-// Makes a Word file from the blocks that Orbit read from a document (WordExport.kt), so the file says what the PDF says.
+// Makes a Word file from the blocks that Pagoda read from a document (WordExport.kt), so the file says what the PDF says.
 // Formulas become Word's own equations, which stay editable. The page has no network and nothing of the document runs here.
 
 const INK = '15181B', QUIET = '5F666E', LINE = 'C9CDD2', TINT = 'F1F3F4';
@@ -22,7 +22,7 @@ function equation(latex, display) {
 
 const id = (latex, display) => (display ? 'd' : 'i') + latex;
 
-/** The formulas Word has no equation for. Orbit draws those and asks again with the pictures. */
+/** The formulas Word has no equation for. Pagoda draws those and asks again with the pictures. */
 function missing({ blocks, formulas }) {
   const found = new Map();
   const look = (latex, display) => {
@@ -134,7 +134,7 @@ async function write({ title, language, asianFont, blocks, formulas }) {
     level, format, text: text(level), start, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: STEP * (level + 1), hanging: 360 } } }
   }));
   const file = new Document({
-    title, creator: 'Orbit', description: '',
+    title, creator: 'Pagoda', description: '',
     styles: {
       default: {
         document: { run: { font, size: 21, color: INK, language: { value: 'en-US', eastAsia: language } }, paragraph: { spacing: { after: 140, line: 288 } } },

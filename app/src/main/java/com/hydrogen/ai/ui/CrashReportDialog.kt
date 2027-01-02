@@ -31,7 +31,7 @@ import com.hydrogen.ai.ui.theme.OrbitCodeSmall
 import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-private const val REPORT_TITLE = "Orbit for Android closed unexpectedly"
+private const val REPORT_TITLE = "Pagoda for Android closed unexpectedly"
 private const val REPORT_EMAIL = "orcaonmars@gmail.com"
 
 internal fun crashIssueIntent(report: String): Intent = Intent(

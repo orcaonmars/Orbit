@@ -81,7 +81,7 @@ class TemporaryProfileLayoutTest {
             off.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
             off.performKeyInput { pressKey(Key.Enter) }
             compose.onNodeWithText("Send your saved profile?").assertIsDisplayed().assertTextFits()
-            compose.onNodeWithText("Orbit will send", substring = true).performScrollTo().assertTextFits()
+            compose.onNodeWithText("Pagoda will send", substring = true).performScrollTo().assertTextFits()
             compose.onNodeWithText("Cancel").performClick()
             off.assertIsDisplayed().performClick()
             compose.onNodeWithText(TemporaryChatCopy.ALLOW).assertIsDisplayed().assertHasClickAction().performClick()

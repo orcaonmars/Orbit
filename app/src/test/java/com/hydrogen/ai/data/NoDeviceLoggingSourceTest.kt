@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Orbit writes nothing to logcat: errors go only to the on-device error log, after key redaction. Any app can
+ * Pagoda writes nothing to logcat: errors go only to the on-device error log, after key redaction. Any app can
  * read its own crash buffer, and a bug report captures logcat, so a stray Log.d with a request body or key
  * would leak. This keeps production sources free of logging calls; tests and tools are not checked.
  */

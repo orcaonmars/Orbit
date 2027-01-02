@@ -35,7 +35,7 @@ class ErrorExplainerReportTest {
 
     @Test
     fun fullEntryListsEveryFieldInOrder() {
-        val expected = "Orbit error report\n" +
+        val expected = "Pagoda error report\n" +
             "Time: 1970-01-01 00:00:00\n" +
             "Problem: Too many requests\n" +
             "Provider: OpenAI\n" +
@@ -45,7 +45,7 @@ class ErrorExplainerReportTest {
             "Retry after: 30 s\n" +
             "Message: Too many requests right now.\n" +
             "Details: rate_limit_exceeded\n" +
-            "App: Orbit 1.2.3\n" +
+            "App: Pagoda 1.2.3\n" +
             "Chat text and API keys are never included."
         assertEquals(expected, ErrorExplainer.report(fullEntry(), "1.2.3", utc))
     }
@@ -77,13 +77,13 @@ class ErrorExplainerReportTest {
             serverHost = "192.168.1.5:1234",
             message = "No answer."
         )
-        val expected = "Orbit error report\n" +
+        val expected = "Pagoda error report\n" +
             "Time: 2023-11-14 22:13:20\n" +
             "Problem: Can't reach the server\n" +
             "Provider: 192.168.1.5:1234\n" +
             "Where: client\n" +
             "Message: No answer.\n" +
-            "App: Orbit 0.9\n" +
+            "App: Pagoda 0.9\n" +
             "Chat text and API keys are never included."
         assertEquals(expected, ErrorExplainer.report(entry, "0.9", utc))
     }
@@ -123,7 +123,7 @@ class ErrorExplainerReportTest {
 
     @Test
     fun emptyLogSaysSo() {
-        assertEquals("Orbit error log is empty.", ErrorExplainer.reportAll(emptyList(), "1.2.3", utc))
+        assertEquals("Pagoda error log is empty.", ErrorExplainer.reportAll(emptyList(), "1.2.3", utc))
     }
 
     @Test

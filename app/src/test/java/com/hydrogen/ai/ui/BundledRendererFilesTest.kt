@@ -61,7 +61,7 @@ class BundledRendererFilesTest {
 
     @Test fun theWordScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "bff4fd7cd0f390459523bfea1826590c19bca35183065c01ea86ea02b8353a72"
+        val sum = "c45941c60d27e97f630bb05e4560bf8ec17974c08f781feb24360e41b33dfb6c"
         assertEquals(sum, sha256(File(folder, "word.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         assertEquals(setOf("SOURCE.txt", "page.html", "word.js", "office.html", "office.js"), folder.list()!!.toSet())
@@ -80,7 +80,7 @@ class BundledRendererFilesTest {
 
     @Test fun theOfficeScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "3be3f6175fbd7f3956a26ad8ef85a49a4b4f4c5cae352916c4a8a27565ac0df4"
+        val sum = "4739b3a484f1b5c24c72e8e948bc47b1525583ce296173520902775fb1cbc49b"
         assertEquals(sum, sha256(File(folder, "office.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         val notices = File(assets, "licenses/office.txt").readText()

@@ -28,7 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** What Orbit does when a model wants to use a tool. */
+/** What Pagoda does when a model wants to use a tool. */
 enum class ToolChoice { ASK, ALLOW, DENY }
 
 @Serializable
@@ -244,7 +244,7 @@ class McpServers internal constructor(
 
         fun open(context: Context) = McpServers(KeystoreMcpVault(context), McpOAuth(context.packageName + ":/tool-sign-in"))
 
-        /** "Always allow" was given to the tool as it was. When the server changes what a tool says it does, Orbit asks again. */
+        /** "Always allow" was given to the tool as it was. When the server changes what a tool says it does, Pagoda asks again. */
         internal fun merged(old: List<SavedTool>, fresh: List<McpTool>): List<SavedTool> = fresh.map { tool ->
             val before = old.firstOrNull { it.name == tool.name }
             val same = before?.description == tool.description && before.inputSchema == tool.inputSchema && before.title == tool.title

@@ -49,7 +49,7 @@ internal object HiddenPageDrawer : DiagramDrawer {
         override fun sizeOf(key: DiagramJob, value: Bitmap) = value.byteCount
     }
     private val sizes = LruCache<DiagramJob, Size>(200)
-    /** Sources that failed or took too long. They aren't tried again until Orbit restarts. */
+    /** Sources that failed or took too long. They aren't tried again until Pagoda restarts. */
     private val refused = LruCache<String, Boolean>(200)
 
     private val turn = Mutex()

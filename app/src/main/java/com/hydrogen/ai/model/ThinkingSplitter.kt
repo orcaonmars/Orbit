@@ -21,7 +21,7 @@ object ThoughtLineText {
 /**
  * Separates a model's thinking from its answer when the model writes both into the same text, as local
  * reasoning models served by LM Studio or Ollama often do: `<think>…</think>` (or `<thinking>…</thinking>`)
- * at the start of the reply, then the answer. Orbit shows the thinking on the thought line, never in the answer,
+ * at the start of the reply, then the answer. Pagoda shows the thinking on the thought line, never in the answer,
  * and never sends it back to the model.
  *
  * Streaming: call [feed] with each text chunk in order, then [finish] once. Tags may be split across chunks.

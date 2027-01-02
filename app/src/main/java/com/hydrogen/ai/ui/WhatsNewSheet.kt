@@ -31,7 +31,7 @@ import com.hydrogen.ai.model.WhatsNew
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * The one-time "What's new" sheet after updating from an older Orbit, also reachable from About. Any way out of the
+ * The one-time "What's new" sheet after updating from an older Pagoda, also reachable from About. Any way out of the
  * sheet (the button, a swipe down, Back) counts as seen, so it never comes back for the same version.
  */
 @OptIn(ExperimentalMaterial3Api::class)

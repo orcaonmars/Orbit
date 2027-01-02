@@ -95,7 +95,7 @@ private const val TYPING_PAUSE_MS = 300L
 private const val DELETE_ALL_NOT_SAVED_NOTICE =
     "Couldn't delete your chats because they couldn't be saved. Saved keys and model settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
-private const val DRAFT_LOAD_FAILED_NOTICE = "Couldn't restore unsent drafts. Restart Orbit before saving new drafts."
+private const val DRAFT_LOAD_FAILED_NOTICE = "Couldn't restore unsent drafts. Restart Pagoda before saving new drafts."
 private const val DRAFT_SAVE_FAILED_NOTICE = "Couldn't save unsent drafts. Free up storage or shorten very large drafts and try again."
 
 /**
@@ -122,7 +122,7 @@ class ChatViewModel(
     imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
     private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
     internal val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
-    /** Notes from finished photo parts of an unanswered question, so closing Orbit doesn't pay for them twice. */
+    /** Notes from finished photo parts of an unanswered question, so closing Pagoda doesn't pay for them twice. */
     internal val photoNotes: com.hydrogen.ai.data.PhotoNotesStore? = null,
     /** Monotonic time for service waits; wall-clock changes must not end a wait early. */
     elapsedMillis: () -> Long = { android.os.SystemClock.elapsedRealtime() },
@@ -139,7 +139,7 @@ class ChatViewModel(
     internal var relayPlanCache: Pair<Any, com.hydrogen.ai.network.RelayPlan>? = null
     internal var relayAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
     internal var toolAnswer: kotlinx.coroutines.CompletableDeferred<com.hydrogen.ai.mcp.ToolPermit>? = null
-    /** Services and models that turned tools down since Orbit started. */
+    /** Services and models that turned tools down since Pagoda started. */
     internal val withoutTools = mutableSetOf<String>()
 
     internal val imagePacker = com.hydrogen.ai.network.DispatchImagePacker(imageSheetComposer)
@@ -651,7 +651,7 @@ class ChatViewModel(
     /** Shows a pasted text as ordinary words in the message box again. */
     internal fun unfoldPaste(text: String) = _uiState.update { it.copy(pastes = it.pastes - text) }
 
-    /** Called when Orbit leaves the screen, so the last words don't wait for the pause in typing. */
+    /** Called when Pagoda leaves the screen, so the last words don't wait for the pause in typing. */
     internal fun saveDraftNow() { viewModelScope.launch { persistDrafts() } }
 
     /** Accept the share before the first screen can rotate, but apply it only after restoring history. */

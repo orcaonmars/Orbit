@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * Orbit's pop-up menu: a rounded floating card with a soft shadow and a hairline edge, roomier than the stock
+ * Pagoda's pop-up menu: a rounded floating card with a soft shadow and a hairline edge, roomier than the stock
  * Material menu. Every menu in the app goes through this so they all look the same.
  */
 @Composable

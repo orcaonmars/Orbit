@@ -13,7 +13,7 @@ class MessageA11yTest {
     @Test
     fun speakersAreHumanNames() {
         assertEquals("You", MessageA11y.speaker(MessageRole.USER))
-        assertEquals("Orbit", MessageA11y.speaker(MessageRole.ASSISTANT))
+        assertEquals("Pagoda", MessageA11y.speaker(MessageRole.ASSISTANT))
         assertEquals("Instructions", MessageA11y.speaker(MessageRole.SYSTEM))
     }
 
@@ -53,7 +53,7 @@ class MessageA11yTest {
         // Inline triple backticks on one line are not a block.
         assertEquals(0, MessageA11y.codeBlockCount("use ```x``` here"))
         assertEquals(
-            "Orbit, just now, 1 table",
+            "Pagoda, just now, 1 table",
             MessageA11y.header(MessageRole.ASSISTANT, "| Step |\n| --- |\n| Install |", ago(1), now)
         )
         assertEquals(0 to 0, MessageA11y.blockCounts("plain text"))
@@ -68,7 +68,7 @@ class MessageA11yTest {
             now,
             attachmentCount = 2
         )
-        assertTrue(label, label.startsWith("Orbit, 2 minutes ago, 1 code block, 2 attachments: "))
+        assertTrue(label, label.startsWith("Pagoda, 2 minutes ago, 1 code block, 2 attachments: "))
         assertTrue(label, label.contains("Done. Here:"))
         assertFalse(label, label.contains("**"))
         assertFalse(label, label.contains("```"))
@@ -82,7 +82,7 @@ class MessageA11yTest {
             ago(1),
             now
         )
-        assertEquals("Orbit, just now, 1 code block: Try this: (code) Then run it.", label.replace('\n', ' ').replace("  ", " "))
+        assertEquals("Pagoda, just now, 1 code block: Try this: (code) Then run it.", label.replace('\n', ' ').replace("  ", " "))
         assertFalse(label, label.contains(SpeakableText.CODE_BLOCK_NOTE))
         assertEquals(label, 1, Regex("code block").findAll(label).count())
         // Read-aloud keeps its longer note, because there is no header there.
@@ -92,7 +92,7 @@ class MessageA11yTest {
     @Test
     fun errorAndEmptyMessages() {
         assertEquals(
-            "Orbit, error, just now: (empty message)",
+            "Pagoda, error, just now: (empty message)",
             MessageA11y.label(MessageRole.ASSISTANT, "  ", ago(1), now, isError = true)
         )
         assertEquals("You, just now: Hi", MessageA11y.label(MessageRole.USER, "Hi", ago(1), now))

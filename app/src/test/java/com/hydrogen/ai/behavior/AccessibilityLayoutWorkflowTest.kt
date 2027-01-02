@@ -55,7 +55,7 @@ class AccessibilityLayoutWorkflowTest {
 
         // The first reply arrives and is announced without any block counts.
         assertEquals(
-            "Orbit, just now",
+            "Pagoda, just now",
             MessageA11y.header(MessageRole.ASSISTANT, "Sure, here you go.", ago(5), now)
         )
 
@@ -80,7 +80,7 @@ class AccessibilityLayoutWorkflowTest {
     @Test
     fun failedReplyIsAnnouncedAsErrorAndRetryStaysReachableAtEveryRowWidth() {
         assertEquals(
-            "Orbit, error, 1 hour ago",
+            "Pagoda, error, 1 hour ago",
             MessageA11y.header(MessageRole.ASSISTANT, "Request failed", ago(3600), now, isError = true)
         )
 
@@ -212,7 +212,7 @@ class AccessibilityLayoutWorkflowTest {
             now,
             attachmentCount = 2
         )
-        assertEquals("Orbit, 2 minutes ago, 1 code block, 2 attachments", header)
+        assertEquals("Pagoda, 2 minutes ago, 1 code block, 2 attachments", header)
 
         // The cut lands on the space after "beta", never inside "gamma".
         val body = MessageA11y.truncateBody("alpha beta gamma delta", maxBodyChars = 12)

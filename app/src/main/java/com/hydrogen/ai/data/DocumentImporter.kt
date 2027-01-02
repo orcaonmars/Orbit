@@ -61,7 +61,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                     val bytes = readUpTo(context, uri, limit) ?: return@withContext TextReadResult.Failure("Cannot open '$name'.")
                     val result = PdfTextExtractor.extract(bytes, FileAttachPolicy.MAX_TEXT_CHARS)
                     if (result.reason != null || result.text.isBlank()) {
-                        TextReadResult.Failure("'$name' has no text Orbit can read, so it can't go in a project. A scanned PDF can still be attached to a message.")
+                        TextReadResult.Failure("'$name' has no text Pagoda can read, so it can't go in a project. A scanned PDF can still be attached to a message.")
                     } else {
                         TextReadResult.Ok(displayName, result.text, result.truncated || FileAttachPolicy.isTruncatedBySize(bytes.size, limit))
                     }
@@ -81,7 +81,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            TextReadResult.Failure("Orbit was not given access to that file.")
+            TextReadResult.Failure("Pagoda was not given access to that file.")
         } catch (e: Exception) {
             TextReadResult.Failure("Could not read the file: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -139,7 +139,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            DocumentImportResult.Failure("Orbit was not given access to that file.")
+            DocumentImportResult.Failure("Pagoda was not given access to that file.")
         } catch (e: Exception) {
             DocumentImportResult.Failure("Could not read the file: ${e.message ?: e.javaClass.simpleName}")
         }

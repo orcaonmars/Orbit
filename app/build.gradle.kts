@@ -172,7 +172,7 @@ kotlin {
 }
 
 composeCompiler {
-    // The Compose mapping file only decodes renamed classes in release stack traces. Orbit keeps its names
+    // The Compose mapping file only decodes renamed classes in release stack traces. Pagoda keeps its names
     // (proguard-rules.pro), so the file adds nothing, and the tool that writes it is not in the offline build.
     includeComposeMappingFile.set(false)
 }

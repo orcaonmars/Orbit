@@ -108,7 +108,7 @@ class SpokenMessagesTest {
 
     @Test fun aPlainReplyIsOneStopAndYourOwnWordsAreSaidOnce() {
         show(reply("Two kilometres.", MessageStatus.COMPLETED))
-        compose.onNode(hasContentDescription("Orbit, just now: Two kilometres.")).assertExists()
+        compose.onNode(hasContentDescription("Pagoda, just now: Two kilometres.")).assertExists()
         assertHidden("Two kilometres.")
         compose.onNode(hasContentDescription("You, just now: How far is the harbour?")).assertExists()
         assertHidden("How far is the harbour?")
@@ -116,9 +116,9 @@ class SpokenMessagesTest {
 
     @Test fun aReplyWithALinkKeepsItsTextAsAStop() {
         show(reply("See [the harbour guide](https://example.com/harbour).", MessageStatus.COMPLETED))
-        val label = compose.onNode(hasContentDescription("Orbit, just now", substring = true)).fetchSemanticsNode()
+        val label = compose.onNode(hasContentDescription("Pagoda, just now", substring = true)).fetchSemanticsNode()
             .config[SemanticsProperties.ContentDescription].single()
-        assertEquals("Orbit, just now", label)
+        assertEquals("Pagoda, just now", label)
         val body = compose.onNode(hasText("See the harbour guide."), useUnmergedTree = true).fetchSemanticsNode()
         assertFalse(generateSequence(body) { it.parent }.any { SemanticsProperties.HideFromAccessibility in it.config })
     }
@@ -131,7 +131,7 @@ class SpokenMessagesTest {
 
     @Test @Config(qualifiers = "+zh-rCN") fun labelsFollowThePhoneLanguage() {
         val words = SpokenMessageWords(RuntimeEnvironment.getApplication().resources)
-        assertEquals("Orbit，5 分钟前，1 个代码块：好\n（代码）", MessageA11y.label(
+        assertEquals("Pagoda，5 分钟前，1 个代码块：好\n（代码）", MessageA11y.label(
             MessageRole.ASSISTANT, "好\n```\na\n```", 0L, 5 * 60_000L, words = words
         ))
         assertEquals("你，刚刚，2 个附件", MessageA11y.header(MessageRole.USER, "好", 0L, 0L, attachmentCount = 2, words = words))

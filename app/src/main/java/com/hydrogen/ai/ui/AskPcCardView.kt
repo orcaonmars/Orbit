@@ -33,7 +33,7 @@ import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * "Orbit suggests asking your PC" under an assistant reply. Shows exactly what would be sent (action and full
+ * "Pagoda suggests asking your PC" under an assistant reply. Shows exactly what would be sent (action and full
  * path) and the AI's reason as a quote. Sending needs a tap here, and the request still has to be approved on
  * the PC; see [AskPcCard] for the states.
  */

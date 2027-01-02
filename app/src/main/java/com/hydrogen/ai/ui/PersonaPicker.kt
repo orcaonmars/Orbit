@@ -49,7 +49,7 @@ internal fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measura
     layout(reported, placeable.height) { placeable.place((reported - placeable.width) / 2, 0) }
 }
 
-/** Icon for a persona chip: its trade where there is one, a person for plain Orbit and everyone else. */
+/** Icon for a persona chip: its trade where there is one, a person for plain Pagoda and everyone else. */
 internal fun personaIcon(persona: Persona?): ImageVector = when (persona?.id) {
     "tutor" -> OrbitIcons.Book
     "coder" -> OrbitIcons.Terminal
@@ -60,7 +60,7 @@ internal fun personaIcon(persona: Persona?): ImageVector = when (persona?.id) {
 }
 
 /**
- * A scrollable row of assistant chips on the start screen: plain Orbit first, then each built-in
+ * A scrollable row of assistant chips on the start screen: plain Pagoda first, then each built-in
  * persona, then [custom] ones (made or imported) and, when [onCreate] is set, a "Create" chip at the end.
  * The selected chip wears an accent edge. [contentPadding] lets the row scroll edge to edge.
  */
@@ -83,7 +83,7 @@ fun PersonaPicker(
     ) {
         (listOf<Persona?>(null) + Personas.all + custom).forEach { persona ->
             PersonaChip(
-                label = persona?.let { personaDisplayName(uiResources, it.id, it.name) } ?: "Orbit",
+                label = persona?.let { personaDisplayName(uiResources, it.id, it.name) } ?: "Pagoda",
                 icon = personaIcon(persona),
                 selected = active?.id == persona?.id,
                 onClick = {

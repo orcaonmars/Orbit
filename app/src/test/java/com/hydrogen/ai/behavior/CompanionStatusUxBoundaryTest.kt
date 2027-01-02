@@ -110,11 +110,11 @@ class CompanionStatusUxBoundaryTest {
     @Test
     fun pairedSummaryPluralizesLargeFolderTotals() {
         assertEquals(
-            listOf("Connected to your PC.", "Orbit can ask to look inside 2 shared folders, read-only."),
+            listOf("Connected to your PC.", "Pagoda can ask to look inside 2 shared folders, read-only."),
             CompanionStatusText.summary(paired = true, health = snapshot(roots = 2))
         )
         assertEquals(
-            listOf("Connected to your PC.", "Orbit can ask to look inside 2147483647 shared folders, read-only."),
+            listOf("Connected to your PC.", "Pagoda can ask to look inside 2147483647 shared folders, read-only."),
             CompanionStatusText.summary(paired = true, health = snapshot(roots = Int.MAX_VALUE))
         )
     }

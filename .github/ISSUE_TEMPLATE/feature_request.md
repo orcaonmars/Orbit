@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Describe one task Orbit could make easier
+about: Describe one task Pagoda could make easier
 labels: enhancement
 ---
 

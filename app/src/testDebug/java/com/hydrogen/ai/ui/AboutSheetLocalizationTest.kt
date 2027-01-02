@@ -33,13 +33,13 @@ class AboutSheetLocalizationTest {
         privacy = "Privacy and data",
         licenses = "Open source licenses",
         backup = "Back up your chats from time to time.",
-        attribution = "Orbit itself is free software under the GNU Affero General Public License 3.0 (AGPL-3.0).",
-        intro = "Orbit is built on these open source libraries. Thank you to the people who make them.",
+        attribution = "Pagoda itself is free software under the GNU Affero General Public License 3.0 (AGPL-3.0).",
+        intro = "Pagoda is built on these open source libraries. Thank you to the people who make them.",
         fonts = "Typefaces",
-        readOrbitLicense = "Read Orbit’s license, AGPL-3.0",
+        readOrbitLicense = "Read Pagoda’s license, AGPL-3.0",
         readFontLicense = "Read the SIL Open Font License 1.1",
         readLicense = "Read the Apache License 2.0",
-        back = "Back to About Orbit"
+        back = "Back to About Pagoda"
     )
 
     @Test
@@ -51,13 +51,13 @@ class AboutSheetLocalizationTest {
         privacy = "隐私与数据",
         licenses = "开源许可证",
         backup = "记得定期备份对话。",
-        attribution = "Orbit 是采用 GNU Affero 通用公共许可证 3.0 版（AGPL-3.0）发布的自由软件。",
-        intro = "Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。",
+        attribution = "Pagoda 是采用 GNU Affero 通用公共许可证 3.0 版（AGPL-3.0）发布的自由软件。",
+        intro = "Pagoda 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。",
         fonts = "字体",
-        readOrbitLicense = "查看 Orbit 的许可证 AGPL-3.0",
+        readOrbitLicense = "查看 Pagoda 的许可证 AGPL-3.0",
         readFontLicense = "查看 SIL 开放字体许可证 1.1",
         readLicense = "查看 Apache 许可证 2.0",
-        back = "返回“关于 Orbit”"
+        back = "返回“关于 Pagoda”"
     )
 
     private fun assertAboutAndLicenses(

@@ -1,12 +1,12 @@
-# Pair Orbit with Orbit Desktop
+# Pair Pagoda with Pagoda Desktop
 
-Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and the [latest Orbit release](INSTALL.md) on your phone. **Orbit PC Companion** is the older, separate Python tool. The app no longer offers it to new users; an existing pairing with it still works and appears as **PC file sharing**.
+Use [Pagoda Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and the [latest Pagoda release](INSTALL.md) on your phone. **Pagoda PC Companion** is the older, separate Python tool. The app no longer offers it to new users; an existing pairing with it still works and appears as **PC file sharing**.
 
 ## Pair a PC
 
-1. In **Phone** on the PC, turn on **Let paired phones connect**. Keep Orbit Desktop open.
+1. In **Phone** on the PC, turn on **Let paired phones connect**. Keep Pagoda Desktop open.
 2. Use the same trusted local network, or connect both devices to your own Tailscale network. For Tailscale, open **Network and task access** and turn on **Also accept phones on my Tailscale network**. Don’t forward a port on your router.
-3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Orbit Desktop**. Use **Photograph QR code** with a camera app you trust. Or choose **Copy as text** on the PC, transfer the code privately, paste it on the phone and tap **Review code**. The code works once and expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
+3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Pagoda Desktop**. Use **Photograph QR code** with a camera app you trust. Or choose **Copy as text** on the PC, transfer the code privately, paste it on the phone and tap **Review code**. The code works once and expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
 4. Compare the PC fingerprint on both screens. Cancel if it differs. After a pasted code or a chosen image, also enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
 5. Check the phone fingerprint against the device list on your PC. Revoke any phone you don’t recognize.
 
@@ -14,20 +14,20 @@ If a code expires, choose **Show pairing code** again.
 
 ## Chat with the PC's models
 
-1. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. It is off by default and needs an Orbit
+1. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. It is off by default and needs a Pagoda
    Desktop version that has it.
 2. Open Ollama, or open LM Studio and turn on its local server.
 3. On Android, tap the model name at the top of a chat and choose a model under your PC’s name.
 
-The chat travels over the encrypted pairing and Orbit keeps no copy on the PC. The model gets text only: no photos, files or tools. Older photos
+The chat travels over the encrypted pairing and Pagoda keeps no copy on the PC. The model gets text only: no photos, files or tools. Older photos
 in the same chat become a short note with their names. A new message with a photo is refused. Stopping
 a reply or losing the connection also stops the model. If the model goes silent, the reply ends after two minutes, or after five if it hasn’t written
-anything yet. The PC must be awake with Orbit open.
+anything yet. The PC must be awake with Pagoda open.
 
 **Away from home**, connect both devices to your Tailscale network. The phone uses the address you chose when you paired, so
 pair with the PC’s Tailscale address. That address also works at home while Tailscale is on.
 
-**Local model server** on the Orbit Desktop screen is a different way: it suggests the PC’s home Wi-Fi address for a direct connection
+**Local model server** on the Pagoda Desktop screen is a different way: it suggests the PC’s home Wi-Fi address for a direct connection
 that you [set up yourself](OLLAMA.md). The pairing does not protect plain HTTP requests to that address.
 
 ## Manage Fleet
@@ -37,13 +37,13 @@ On Android, open **Fleet** to check progress or start a text task. Starting a ta
 
 ### Start a Fleet goal
 
-With an Orbit Desktop version that can take a goal from the phone, Fleet shows **New goal**. Write the goal, or hold
+With a Pagoda Desktop version that can take a goal from the phone, Fleet shows **New goal**. Write the goal, or hold
 **Hold to talk** and speak. Your phone turns the speech into text. Letting go puts the words in the field, where you can
 change them. The PC never gets the audio, and speech never sends anything.
 
 Choose a project and a spending cap. The page shows the models you last chose for that project on the PC.
 For a project without a choice of its own it says **Uses your PC’s default models**: the ones you last used for any goal
-on that PC. An older Orbit Desktop doesn’t offer them, so start a project’s first goal on the PC there. If a finished run left copies whose changes never joined the result, the page lists them and
+on that PC. An older Pagoda Desktop doesn’t offer them, so start a project’s first goal on the PC there. If a finished run left copies whose changes never joined the result, the page lists them and
 asks you before a new goal deletes them. **Draft a plan** sends the goal once. Making the plan can cost money, within the
 cap. No worker starts until you approve the plan.
 
@@ -55,8 +55,8 @@ model that reads it. Your PC gets a smaller copy without the original’s hidden
 **Draft a plan**. Check that it shows nothing private first. The plan then shows what the model saw. Approve it, and review
 and apply the finished changes as below.
 
-If the connection drops while the goal is on its way, Orbit reads the current run after reconnecting and says whether the
-goal arrived. It doesn’t send the goal again by itself. What you wrote stays until you close Orbit or remove the PC.
+If the connection drops while the goal is on its way, Pagoda reads the current run after reconnecting and says whether the
+goal arrived. It doesn’t send the goal again by itself. What you wrote stays until you close Pagoda or remove the PC.
 
 ### Review a Fleet lead run
 
@@ -76,11 +76,11 @@ default. Then open **Review changes** to read every change, tap a line to commen
 checks, they must pass on the PC first. If the run also changed files those checks rely on, such as tests, the phone
 lists them next to the pass, so read those changes yourself. If part of the change can’t be shown on the phone, approve it on the PC. Approving
 sensitive edits and turning on Full autonomy always stay on the PC.
-This needs an Orbit Desktop version with the Fleet lead.
+This needs a Pagoda Desktop version with the Fleet lead.
 
 ## Answer a settings change
 
-With an Orbit Desktop version that lets your phone answer its settings agent, a waiting change appears above your projects
+With a Pagoda Desktop version that lets your phone answer its settings agent, a waiting change appears above your projects
 and Fleet tasks. Choose **Review the change** to see each setting now and after, then **Approve** or **Decline**. A high-risk
 change needs a second yes. If the phone can’t show a change in full, or only the PC may allow it, approve it on the PC. That is so for
 Full autonomy, phone access, more apps for Drive and fewer blocked commands.
@@ -90,7 +90,7 @@ You can only ask for a change, or edit one, on the PC. Tap refresh on **Projects
 
 ## See and allow work on pull requests
 
-With an Orbit Desktop version that works on GitHub pull requests, **Fleet** shows that work for folders you share for Fleet: merges that wait
+With a Pagoda Desktop version that works on GitHub pull requests, **Fleet** shows that work for folders you share for Fleet: merges that wait
 for checks, fixes of failed checks and lists merged in order. You can see the current step and why something stopped.
 
 To answer from the phone, turn on **Allow pushes and merges from my paired phone** on the PC’s **Phone** page. It is off by default.
@@ -111,19 +111,19 @@ shortened previews, unexpected kinds or hidden control characters must be approv
 request cancellation.
 
 Leaving the screen closes its connection. The PC keeps working. If the connection drops
-while the task screen is open, Orbit can reopen the task after authenticating with the same paired PC and fetching a
+while the task screen is open, Pagoda can reopen the task after authenticating with the same paired PC and fetching a
 fresh snapshot; after restarting the Android app, choose the task again from the current list or request a fresh view
 with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
 
 ## Follow a running task
 
-Choose **Follow on phone** on a running Fleet or project task. Orbit follows one task at a time for up to an
+Choose **Follow on phone** on a running Fleet or project task. Pagoda follows one task at a time for up to an
 hour, even after you leave the screen. Tap the quiet notification to open that task. The timer starts when
 you tap Follow. Fleet also shows its turn count. Task names, file names and commands stay out of the notification.
 On Android 16 and later, Android decides whether to show it as a Live Update.
 
-Choose **Stop following** in Orbit or in the notification to leave the task running on the PC. Following also
+Choose **Stop following** in Pagoda or in the notification to leave the task running on the PC. Following also
 ends when the task stops running, the pairing changes or the phone loses contact after retries. To follow again,
 tap **Follow on phone**.
 
@@ -137,10 +137,10 @@ you arrives about a minute after the last input. This needs a PC that can tell; 
 ## Sync chosen chats
 
 1. On the PC, open **Phone** and turn on **Sync the chats I choose**.
-2. On Android, open **Orbit Desktop** and turn on **Sync chosen chats with this PC**.
+2. On Android, open **Pagoda Desktop** and turn on **Sync chosen chats with this PC**.
 3. Open the menu next to a chat and choose **Sync with PC**, or tick the chat on the PC.
 
-The chosen chats sync while Orbit is open on the phone and the PC is reachable. Choose a model the first time you write in a chat
+The chosen chats sync while Pagoda is open on the phone and the PC is reachable. Choose a model the first time you write in a chat
 that came from the PC.
 
 A rename and a message edit can sync together. If both devices rename a chat differently, or syncing would replace your edits,

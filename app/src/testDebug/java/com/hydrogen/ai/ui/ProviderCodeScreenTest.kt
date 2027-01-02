@@ -83,7 +83,7 @@ class ProviderCodeScreenTest {
         press("Cancel")
         paste("""${ProviderCode.PREFIX}{"url":"https://llm.example.com/v1","name":"Team","models":["small","large"],"format":"openai-responses"}""")
         compose.onNodeWithText("https://llm.example.com").assertExists()
-        assertTrue(shown("Orbit doesn’t know this address"))
+        assertTrue(shown("Pagoda doesn’t know this address"))
         compose.onNodeWithText("The key is mine, use it").assertDoesNotExist()
         keep("review")
         tap("large")
@@ -126,7 +126,7 @@ class ProviderCodeScreenTest {
     @Test fun aCodeForSomethingElseChangesNothing() {
         show()
         paste("https://example.com/menu")
-        assertTrue(shown("This isn’t an Orbit provider code."))
+        assertTrue(shown("This isn’t a Pagoda provider code."))
         keep("refused")
         press("Cancel")
         assertTrue(shown("Choose a provider"))

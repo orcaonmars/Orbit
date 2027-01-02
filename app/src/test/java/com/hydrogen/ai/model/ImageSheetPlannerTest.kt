@@ -168,7 +168,7 @@ class ImageSheetPlannerTest {
     }
 
     @Test fun noteSpellsOutEveryRangeExactly() {
-        val expected = "[Orbit note: Photos 1 to 7 are attached as they are. The other photos are combined into " +
+        val expected = "[Pagoda note: Photos 1 to 7 are attached as they are. The other photos are combined into " +
             "numbered grid images, to stay within this service's image limit: photos 8 to 9. Each grid tile shows " +
             "its photo number in the corner.]"
         assertEquals(expected, ImageSheetPlanner.note(totalPhotos = 9, singles = 7, sheetSizes = listOf(2), droppedCount = 0))
@@ -176,21 +176,21 @@ class ImageSheetPlannerTest {
 
     @Test fun aOnePhotoSheetIsNamedInTheSingular() {
         val note = ImageSheetPlanner.note(totalPhotos = 3, singles = 1, sheetSizes = listOf(1, 1), droppedCount = 0)
-        assertTrue(note, note.startsWith("[Orbit note: Photo 1 is attached as it is. "))
+        assertTrue(note, note.startsWith("[Pagoda note: Photo 1 is attached as it is. "))
         assertTrue(note, note.contains("image limit: photo 2; photo 3. Each grid tile"))
     }
 
     @Test fun withNoSinglesTheNoteStartsWithTheGrids() {
-        val expected = "[Orbit note: The other photos are combined into numbered grid images, to stay within this " +
+        val expected = "[Pagoda note: The other photos are combined into numbered grid images, to stay within this " +
             "service's image limit: photos 11 to 14; photos 15 to 17. Each grid tile shows its photo number in " +
             "the corner.]"
         assertEquals(expected, ImageSheetPlanner.note(30, 0, listOf(4, 3), 0, firstNumber = 11))
     }
 
     @Test fun aNoteForOnlyLeftOutPhotosSaysHowMany() {
-        assertEquals("[Orbit note: 28 more of the 100 photos could not be included.]",
+        assertEquals("[Pagoda note: 28 more of the 100 photos could not be included.]",
             ImageSheetPlanner.note(totalPhotos = 100, singles = 8, sheetSizes = emptyList(), droppedCount = 28))
-        assertEquals("[Orbit note: The last 3 of the 10 photos aren't attached again; the notes above cover them.]",
+        assertEquals("[Pagoda note: The last 3 of the 10 photos aren't attached again; the notes above cover them.]",
             ImageSheetPlanner.note(10, 7, emptyList(), 3, notesCoverAll = true))
     }
 
@@ -198,6 +198,6 @@ class ImageSheetPlannerTest {
         val note = ImageSheetPlanner.note(100, 0, listOf(9), 3, notesCoverAll = true)
         assertTrue(note, note.endsWith(
             "in the corner. The last 3 of the 100 photos aren't attached again; the notes above cover them.]"))
-        assertEquals(1, Regex("""\[Orbit note:""").findAll(note).count())
+        assertEquals(1, Regex("""\[Pagoda note:""").findAll(note).count())
     }
 }

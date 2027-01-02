@@ -175,7 +175,7 @@ class DraftRecoverySafetyTest {
             assertTrue(store.load().isEmpty())
             assertTrue("Changed newer schema must stay read-only", runCatching { store.save(replacement) }.exceptionOrNull() is IOException)
             assertProtected(store, primary, bytes)
-            assertTrue(store.lastLoadNotice().orEmpty().contains("newer Orbit"))
+            assertTrue(store.lastLoadNotice().orEmpty().contains("newer Pagoda"))
             assertEquals(1, root.listFiles().orEmpty().size)
         }
     }

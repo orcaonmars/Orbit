@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * Anthropic refuses a request with more than 20 images if any of them is over 3,000 pixels on either side. Every
- * photo and grid Orbit sends is shrunk to its sending edge first, so these lock that edge under the limit.
+ * photo and grid Pagoda sends is shrunk to its sending edge first, so these lock that edge under the limit.
  * (A photo whose size can't be read isn't sent at all; ImagePayloadLoaderTest covers that.)
  */
 class ManyPhotoRequestSizeTest {

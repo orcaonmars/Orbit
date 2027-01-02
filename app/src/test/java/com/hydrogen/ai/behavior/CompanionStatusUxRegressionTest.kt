@@ -55,7 +55,7 @@ class CompanionStatusUxRegressionTest {
         val health = snapshot("paired", roots = 2, caps = caps)
 
         assertEquals(
-            listOf("Connected to your PC.", "Orbit can ask to look inside 2 shared folders, read-only."),
+            listOf("Connected to your PC.", "Pagoda can ask to look inside 2 shared folders, read-only."),
             CompanionStatusText.summary(paired = true, health = health)
         )
         assertEquals(note, CompanionStatusText.safetyNote(health))

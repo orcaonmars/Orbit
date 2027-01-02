@@ -224,12 +224,12 @@ class LocalAttachmentStorage(
     }
 
     /**
-     * Deletes photos that nothing points to any more, left behind when Orbit was closed in the middle of something. Runs at
+     * Deletes photos that nothing points to any more, left behind when Pagoda was closed in the middle of something. Runs at
      * most once for each start, and leaves everything alone when anything at all is uncertain:
      * - only files this class named itself, and only after [STRAY_AGE_MS];
      * - never while the chats file is missing, or while a chats or drafts file that couldn't be read is kept. Its owner may
      *   still get those chats back, and they would need their photos;
-     * - never a photo whose id appears anywhere in Orbit's saved files, also in a part this version doesn't know;
+     * - never a photo whose id appears anywhere in Pagoda's saved files, also in a part this version doesn't know;
      * - never a photo in [inUse], which is asked first and again at the very end. Null means it can't tell, and keeps everything.
      */
     fun sweepStray(nowMs: Long = System.currentTimeMillis(), inUse: () -> Collection<AttachmentManifestItem>?): Int {

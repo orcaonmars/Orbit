@@ -56,7 +56,7 @@ internal suspend fun importDocuments(
     }
     var importedCount = 0
     for (uri in chosen) {
-        // Page images no longer have to fit the service's per-message limit: past it, Orbit reads a
+        // Page images no longer have to fit the service's per-message limit: past it, Pagoda reads a
         // message's pictures in parts before answering. Each PDF still renders at most its page limit.
         val remainingImages = com.hydrogen.ai.model.FileAttachPolicy.MAX_PDF_PAGES
         when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {

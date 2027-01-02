@@ -54,7 +54,7 @@ class DeskApprovalLooksTest {
         RuntimeEnvironment.setFontScale(scale)
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
-                DeskStepPanel(step, valid = true, heading = "Orbit Desktop", about = "clock-app", busy = false, withNote = true,
+                DeskStepPanel(step, valid = true, heading = "Pagoda Desktop", about = "clock-app", busy = false, withNote = true,
                     dismiss = { left++ }) { yes, risk, note -> answers += Triple(yes, risk, note) }
                 val density = LocalDensity.current
                 SideEffect { textScale = density.fontScale }
@@ -106,8 +106,8 @@ class DeskApprovalLooksTest {
     @Test fun aNoCanSayWhatToDoInstead() {
         show(edit)
         compose.onNodeWithText("Don't edit").performClick()
-        compose.onNodeWithText("Tell Orbit what to do instead (optional)").assertIsDisplayed()
-        compose.onNodeWithText("Tell Orbit what to do instead (optional)").performTextInput("Use a setting")
+        compose.onNodeWithText("Tell Pagoda what to do instead (optional)").assertIsDisplayed()
+        compose.onNodeWithText("Tell Pagoda what to do instead (optional)").performTextInput("Use a setting")
         compose.onNodeWithText("Don't edit").performClick()
         compose.runOnIdle { assertEquals(listOf(Triple(false, false, "Use a setting")), answers) }
     }
