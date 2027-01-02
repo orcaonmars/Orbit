@@ -12,15 +12,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 30, n: 0, mode: taps, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 1, mode: taps, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 2, mode: taps, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 3, mode: taps, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 4, mode: taps, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 35, n: 0, mode: setup, image: 'system-images;android-35;google_apis;x86_64' }
-          - { api: 35, n: 1, mode: setup, image: 'system-images;android-35;google_apis;x86_64' }
-          - { api: 35, n: 2, mode: setup, image: 'system-images;android-35;google_apis;x86_64' }
-          - { api: 35, n: 3, mode: setup, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 30, n: 0, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 1, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 2, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 3, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 4, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 0, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 1, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 2, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 0, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 1, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 2, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 3, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 4, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,7 +86,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
           "$ANDROID_HOME/emulator/emulator" -list-avds
           nohup "$ANDROID_HOME/emulator/emulator" -avd orbit -no-window -no-audio -no-boot-anim -no-snapshot \
-            -accel on -gpu swiftshader_indirect -camera-back none -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -accel on -cores ${{ matrix.cores }} -gpu swiftshader_indirect -camera-back none -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           booted=no
           for _ in $(seq 1 120); do
             if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = "1" ]; then booted=yes; break; fi
@@ -106,35 +110,3 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           ORBIT_RESULTS="$PWD/diag-results" bash .maestro/diag.sh "$PWD/app/build/outputs/apk/debug/app-debug.apk" ${{ matrix.mode }} ${{ matrix.n }}
-  jvm:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          # The exact build in docs/BUILDING.md. Change every workflow and that page together.
-          java-version: '21.0.13+9.0.LTS'
-          cache: gradle
-
-      - name: Verify Wrapper bootstrap
-        shell: bash
-        run: |
-          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          # The runner image ships sdkmanager in the SDK but not on PATH.
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' < /dev/null
-
-      - name: Run the scroll test
-        shell: bash
-        run: bash gradlew --console=plain --max-workers=2 :app:testDebugUnitTest --tests '*ScrollPerformanceBudgetTest' -i | grep -vE '^(Gradle Test Executor|Skipping|Caching|Build cache|file or dir)' | tail -400

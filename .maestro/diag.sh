@@ -18,10 +18,12 @@ else
     seed=20270101; [ "$i" = 1 ] || seed=$((20270101 + n * 10 + i))
     adb shell am force-stop "$app"; adb shell rm -f '/data/anr/*'
     maestro --device "$device" test 06-before-random.yaml 2>&1 | grep -v COMPLETED
-    adb logcat -c
-    adb shell monkey -p "$app" -s "$seed" --throttle 50 --pct-syskeys 0 --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/m$i.txt" 2>&1
+    target="$app"; [ "$mode" = control ] && target=com.android.settings
+    adb shell nproc; adb logcat -c
+    adb shell monkey -p "$target" -s "$seed" --throttle 50 --pct-syskeys 0 --ignore-crashes --ignore-timeouts --ignore-native-crashes -v 5000 > "$results/m$i.txt" 2>&1
     echo "######## seed $seed"; grep -E "NOT RESP|CRASH|Events inj" "$results/m$i.txt" | sort | uniq -c
     adb logcat -d | grep -E "Skipped [0-9]{2,} frames|ANR in|Davey|Slow (Looper|dispatch)|Process: $app" | cut -c1-260 | tail -45
+    pid=$(adb shell pidof "$target" | tr -d '\r'); echo "pid $pid $(adb shell cat /proc/${pid%% *}/schedstat)"
     for f in $(adb shell ls /data/anr | tr -d '\r'); do
       echo "---- trace $f"; adb shell cat "/data/anr/$f" > "$results/t.txt"
       grep -m1 -A3 "Cmd line: $app" "$results/t.txt"; awk '/^"main"/{p=1} p{print} p&&/^$/{exit}' "$results/t.txt" | cut -c1-200 | head -120
