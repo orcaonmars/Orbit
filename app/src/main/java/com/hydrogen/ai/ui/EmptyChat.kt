@@ -140,7 +140,7 @@ private fun PcModelSheet(onDesktop: () -> Unit, onLocalPreset: (ProviderPreset) 
         Column {
             OrbitPanelTitle(uiResources.getString(R.string.setup_pc), uiResources.getString(R.string.ui_close), onDismiss)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = OrbitTheme.space.l)) {
-                OrbitListRow("Orbit Desktop", { pick(onDesktop) }, leadingIcon = OrbitIcons.Computer, showChevron = true,
+                OrbitListRow("Pagoda Desktop", { pick(onDesktop) }, leadingIcon = OrbitIcons.Computer, showChevron = true,
                     subtitle = uiResources.getString(R.string.first_pc_desktop_hint))
                 OrbitListRow("LM Studio", { pick { onLocalPreset(ProviderPreset.LM_STUDIO) } }, leadingIcon = OrbitIcons.Computer,
                     showChevron = true, subtitle = uiResources.getString(R.string.first_pc_lm_hint))
@@ -312,7 +312,7 @@ internal fun EmptyChatPlaceholder(
     recentChats: List<Conversation> = emptyList(),
     onOpenChat: ((String) -> Unit)? = null,
     onPickImages: (() -> Unit)? = null,
-    /** How many photos the chosen service gets in one request before Orbit reads them in parts; 0 hides the line. */
+    /** How many photos the chosen service gets in one request before Pagoda reads them in parts; 0 hides the line. */
     photosPerRequest: Int = 0,
     /** Set while this screen still offers to pair a PC. Hiding the row moves it to the chat list. */
     onHidePairing: (() -> Unit)? = null,
@@ -439,7 +439,7 @@ internal fun EmptyChatPlaceholder(
             EmptyChatTitle(
                 title = when {
                     !configured -> uiResources.getString(R.string.ui_welcome_to_orbit)
-                    else -> ModelDisplayName.friendly(modelId).ifBlank { "Orbit" }
+                    else -> ModelDisplayName.friendly(modelId).ifBlank { "Pagoda" }
                 },
                 contextTitle = contextTitle,
                 heroSize = layout.heroSizeDp.dp

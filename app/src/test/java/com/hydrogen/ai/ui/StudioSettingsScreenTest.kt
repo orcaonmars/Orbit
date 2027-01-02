@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Source-contract regression checks for StudioSettingsScreen hierarchy and Orbit components. */
+/** Source-contract regression checks for StudioSettingsScreen hierarchy and Pagoda components. */
 class StudioSettingsScreenTest {
     private val source = String(
         Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/StudioSettingsScreen.kt")),
@@ -58,7 +58,7 @@ class StudioSettingsScreenTest {
 
         val desktopKeywords = StudioSettingsSearchKeywords.DESKTOP.toTypedArray()
         for (word in listOf("fleet", "qr", "approvals", "tasks", "pair", "PC file sharing", "browse files", "PC folders", "local server address")) {
-            assertTrue(SettingsSearch.matches(word, "Orbit Desktop", *desktopKeywords))
+            assertTrue(SettingsSearch.matches(word, "Pagoda Desktop", *desktopKeywords))
         }
         val exportKeywords = StudioSettingsSearchKeywords.EXPORT.toTypedArray()
         assertTrue(SettingsSearch.matches("markdown", "Data", "Export", *exportKeywords))

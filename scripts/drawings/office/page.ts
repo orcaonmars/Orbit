@@ -3,7 +3,7 @@ import { asMarkdown, readSpec, SpecError, type OfficeKind } from './spec';
 import { toBase64 } from './zip';
 
 // Makes a PowerPoint or an Excel file from the JSON a model wrote (OfficeExport.kt). The page has no network and nothing
-// of the JSON runs here. Every other file in this folder is the same as in Orbit Desktop, in src/office.
+// of the JSON runs here. Every other file in this folder is the same as in Pagoda Desktop, in src/office.
 interface Job { kind: OfficeKind; text: string; title: string; asianFont: string; chart: string }
 
 async function answer({ kind, text, title, asianFont, chart }: Job): Promise<object> {

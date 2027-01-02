@@ -109,7 +109,7 @@ class RetryAfterPolicyTest {
     fun aLongWaitIsAddedToTheMessageOnce() {
         val busy = RetryAfterPolicy.withWaitExplained(error(529, ProviderErrorCategory.OVERLOADED), 120)
         assertEquals(
-            "The server is busy right now. The server asked Orbit to wait about 2 minutes before trying again.",
+            "The server is busy right now. The server asked Pagoda to wait about 2 minutes before trying again.",
             busy.userMessage
         )
         assertEquals(120, busy.retryAfterSeconds)

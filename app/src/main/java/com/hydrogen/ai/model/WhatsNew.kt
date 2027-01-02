@@ -1,7 +1,7 @@
 package com.hydrogen.ai.model
 
 /**
- * The "What's new" sheet shown once after updating from an older Orbit. A fresh install has nothing to compare with,
+ * The "What's new" sheet shown once after updating from an older Pagoda. A fresh install has nothing to compare with,
  * so it never sees the sheet; the version is simply recorded. Copy follows the house rules: plain words, short lines,
  * no exclamation marks, no em dashes. Rewrite [TITLE] and [ITEMS] whenever versionCode goes up, or the next update
  * would show these notes again.
@@ -10,19 +10,19 @@ object WhatsNew {
     enum class Topic { DESKTOP, REVIEW, FLEET }
     data class Item(val topic: Topic, val title: String, val body: String)
 
-    const val TITLE = "What's new in Orbit 1.2"
+    const val TITLE = "What's new in Pagoda 1.2"
     const val SUBTITLE = "Your chats, notes and settings stay as they were."
     const val DONE = "Start chatting"
 
     val ITEMS: List<Item> = listOf(
-        Item(Topic.DESKTOP, "Orbit Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
+        Item(Topic.DESKTOP, "Pagoda Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
         Item(Topic.REVIEW, "Review on the go", "Start a plan in a shared folder, read the diff and approve or reject changes from your phone."),
         Item(Topic.FLEET, "Fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
     )
 
     /**
-     * True when this phone last ran an older Orbit. [lastSeenVersion] is 0 when no version was ever recorded, which
-     * is either a fresh install or Orbit 0.1 (it recorded none); [hadSavedData] tells them apart.
+     * True when this phone last ran an older Pagoda. [lastSeenVersion] is 0 when no version was ever recorded, which
+     * is either a fresh install or Pagoda 0.1 (it recorded none); [hadSavedData] tells them apart.
      */
     fun shouldShow(lastSeenVersion: Int, currentVersion: Int, hadSavedData: Boolean): Boolean =
         lastSeenVersion < currentVersion && (lastSeenVersion > 0 || hadSavedData)

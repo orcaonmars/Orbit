@@ -200,7 +200,7 @@ class ImageOverflowTest {
         assertTrue(note.contains("Photos 1 to 7 are attached as they are"))
         assertTrue(note.contains("photos 8 to 9"))
         assertEquals("", ImageSheetPlanner.note(3, 3, emptyList(), 0))
-        assertTrue(ImageSheetPlanner.note(4, 1, listOf(3), 0).startsWith("[Orbit note: Photo 1 is attached as it is."))
+        assertTrue(ImageSheetPlanner.note(4, 1, listOf(3), 0).startsWith("[Pagoda note: Photo 1 is attached as it is."))
     }
 
     @Test fun aPartOfALargerSetIsNumberedFromWhereItStarts() {
@@ -277,7 +277,7 @@ class ImageOverflowTest {
         val sent = packed.request.messages.single()
         assertEquals(listOf("p1", "p2", "p3", "p4", "p5", "p6", "p7", "sheet1"), sent.attachments.map { it.id })
         assertEquals(listOf(listOf("p8", "p9", "p10") to 8), composer.made)
-        assertTrue(sent.content.startsWith("Compare these\n\n[Orbit note:"))
+        assertTrue(sent.content.startsWith("Compare these\n\n[Pagoda note:"))
         assertTrue(sent.content.contains("photos 8 to 10."))
         assertEquals(sent.attachments.map { it.id }, packed.request.attachments.map { it.id })
         assertTrue(packed.request.omittedAttachmentIds.isEmpty())
@@ -314,7 +314,7 @@ class ImageOverflowTest {
         val packed = DispatchImagePacker(failing).pack(request(listOf(user("u", "", (1..9).map(::image)))), 8)
         val sent = packed.request.messages.single()
         assertEquals((1..7).map { "p$it" }, sent.attachments.map { it.id })
-        assertEquals("[Orbit note: photos 8 to 9 could not be attached. Do not guess at missing photos.]", sent.content)
+        assertEquals("[Pagoda note: photos 8 to 9 could not be attached. Do not guess at missing photos.]", sent.content)
         assertEquals(setOf("p8", "p9"), packed.request.omittedAttachmentIds)
     }
 

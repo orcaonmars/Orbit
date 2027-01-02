@@ -11,7 +11,7 @@ object HydrogenDefaults {
     /** Anthropic's official Messages API host. Keys for the Anthropic card are only ever sent here. */
     const val ANTHROPIC_BASE_URL = "https://api.anthropic.com"
     const val DEFAULT_CONTEXT_BUDGET_TOKENS = 120_000
-    /** The smallest context budget Orbit stores. Settings asks for at least this rather than raising a smaller entry. */
+    /** The smallest context budget Pagoda stores. Settings asks for at least this rather than raising a smaller entry. */
     const val MIN_CONTEXT_BUDGET_TOKENS = 4_000
     const val DEFAULT_MAX_IMAGES_PER_REQUEST = 8
     /** Photos are shrunk before sending, so this only rules out files too big to read; it matches import. */
@@ -75,7 +75,7 @@ data class ProviderReadiness(
     val tools: VerificationState = VerificationState.UNKNOWN,
     val workMode: VerificationState = VerificationState.UNAVAILABLE,
     val lastVerifiedAtEpochMs: Long? = null,
-    val statusDetail: String = "Orbit isn't connected to an AI yet."
+    val statusDetail: String = "Pagoda isn't connected to an AI yet."
 )
 
 @Serializable
@@ -128,7 +128,7 @@ data class RelayConfig(
             supportsThinking = true,
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this),
-            sharedQuotaNote = "Limits and billing come from your account with this provider. Orbit never pays for anything."
+            sharedQuotaNote = "Limits and billing come from your account with this provider. Pagoda never pays for anything."
         )
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> ProviderCapabilities(
             supportsText = true,
@@ -208,7 +208,7 @@ data class ToolCallRecord(
     val thoughtSignature: String? = null,
     /** Saved before a tool is started, so it means "ran, or may have run". */
     val executed: Boolean = false,
-    /** Orbit gave the model an answer for this request, by running the tool or by saying no. */
+    /** Pagoda gave the model an answer for this request, by running the tool or by saying no. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val answered: Boolean = false,

@@ -3,7 +3,7 @@ package com.hydrogen.ai.model
 /**
  * Lets one message carry far more photos than a service takes in a request, without squeezing them into tiny grid
  * tiles or leaving any out. Up to [perRequest] photos go in one request as usual (as they are, then in 2 by 2 grids).
- * Past that, Orbit first reads the photos in rounds: each round is its own ordinary request with a share of the
+ * Past that, Pagoda first reads the photos in rounds: each round is its own ordinary request with a share of the
  * photos, and asks the model for short numbered notes on each one. The final request then carries every note, plus
  * a smaller overview of the photos, and the model answers from both. Each round stays within the service's own
  * per-request limit; the cost is one extra request per round.
@@ -39,7 +39,7 @@ object PhotoReadingPlan {
         else -> cap
     }
 
-    /** True when the photos are more than one request can carry readably, so Orbit reads them in rounds first. */
+    /** True when the photos are more than one request can carry readably, so Pagoda reads them in rounds first. */
     fun needsReading(photoCount: Int, cap: Int, canCombine: Boolean = true): Boolean {
         val per = perRequest(cap, canCombine)
         return per > 0 && photoCount > per
@@ -109,17 +109,17 @@ object PhotoReadingPlan {
             "Some photos couldn't be read. Only rely on the overview images for numbers actually present. " +
                 "Do not infer the contents of missing photos."
         }
-        val lead = "[Orbit note: this message has $total photos, more than this service can look at closely at " +
-            "once, so Orbit read them in ${rounds.size} parts first. The notes below cover the photos by number, " +
+        val lead = "[Pagoda note: this message has $total photos, more than this service can look at closely at " +
+            "once, so Pagoda read them in ${rounds.size} parts first. The notes below cover the photos by number, " +
             "in the order they were attached. $overview]"
         val sections = rounds.map { round ->
             val range = if (round.first == round.last) "Photo ${round.first}" else "Photos ${round.first} to ${round.last}"
             val body = round.notes?.let(::boundedNotes) ?: "These couldn't be read this time."
             val gaps = if (round.notes != null && round.missing.isNotEmpty())
-                "\n[Orbit note: missing from this part: ${round.missing.joinToString()}.]" else ""
+                "\n[Pagoda note: missing from this part: ${round.missing.joinToString()}.]" else ""
             "$range:\n$body$gaps"
         }
-        return (listOf(lead) + sections + "[End of Orbit's photo notes]").joinToString("\n\n")
+        return (listOf(lead) + sections + "[End of Pagoda's photo notes]").joinToString("\n\n")
     }
 
     /** The line under the reply while a round is being read. */
@@ -140,7 +140,7 @@ object PhotoReadingPlan {
 
     /** The warning shown with the message once it's sent. */
     fun sendNote(total: Int, rounds: Int): String =
-        "$total photos are more than fit clearly in one request. Orbit reads them in $rounds parts, then answers."
+        "$total photos are more than fit clearly in one request. Pagoda reads them in $rounds parts, then answers."
 
     /** Apply the limit before retaining notes in memory as well as when formatting a request. */
     internal fun boundedNotes(text: String): String {

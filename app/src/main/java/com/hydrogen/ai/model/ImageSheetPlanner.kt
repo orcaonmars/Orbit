@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  */
 object ImageSheetPlanner {
 
-    /** The longest edge, in pixels, of a sheet and of any photo Orbit sends. */
+    /** The longest edge, in pixels, of a sheet and of any photo Pagoda sends. */
     const val MAX_EDGE_PX = 1568
 
     /** Tiles per sheet, tried in order. */
@@ -98,7 +98,7 @@ object ImageSheetPlanner {
      * The note added to the copy of the message that is sent, so the model knows which grid holds which photo.
      * [sheetSizes] is the tile count of each sheet, in order after the [singles]. [firstNumber] is the number of the
      * first photo in this request, which is more than 1 when a large set is read in parts. With [notesCoverAll], the
-     * message already carries Orbit's notes on every photo, so photos left out here are not lost.
+     * message already carries Pagoda's notes on every photo, so photos left out here are not lost.
      */
     fun note(
         totalPhotos: Int,
@@ -133,7 +133,7 @@ object ImageSheetPlanner {
                 "$droppedCount more of the $totalPhotos photos could not be included."
             }
         }
-        return "[Orbit note: " + parts.joinToString(" ") + "]"
+        return "[Pagoda note: " + parts.joinToString(" ") + "]"
     }
 
     /** "3, 5 to 8 and 12" from ascending photo numbers. */

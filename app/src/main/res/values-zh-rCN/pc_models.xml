@@ -7,10 +7,10 @@
     <string name="pc_models_show_all">显示全部 %1$d 个模型</string>
     <string name="pc_models_none_running">请在电脑上打开 LM Studio 或 Ollama，然后重新查找。使用 LM Studio 时，请开启本地服务器。</string>
     <string name="pc_models_none_installed">未找到对话模型。请在电脑上的 LM Studio 或 Ollama 中下载一个。</string>
-    <string name="pc_models_not_paired">尚未配对电脑。请先在侧边栏的个人菜单中打开 Orbit Desktop 并配对电脑。</string>
-    <string name="pc_models_unreachable">无法连接电脑。请唤醒电脑并打开 Orbit。不在家时，两台设备都需要连接 Tailscale，并使用电脑的 Tailscale 地址配对。</string>
+    <string name="pc_models_not_paired">尚未配对电脑。请先在侧边栏的个人菜单中打开 Pagoda Desktop 并配对电脑。</string>
+    <string name="pc_models_unreachable">无法连接电脑。请唤醒电脑并打开 Pagoda。不在家时，两台设备都需要连接 Tailscale，并使用电脑的 Tailscale 地址配对。</string>
     <string name="pc_models_turned_off">与这台电脑上的模型对话已关闭。请在电脑上打开“手机”，然后开启“允许已配对的手机与这些模型聊天”。</string>
-    <string name="pc_models_update">请更新电脑上的 Orbit Desktop，才能在这部手机上与电脑上的模型对话。</string>
+    <string name="pc_models_update">请更新电脑上的 Pagoda Desktop，才能在这部手机上与电脑上的模型对话。</string>
     <string name="pc_models_gone">电脑找不到这个模型。请确认电脑上已打开 LM Studio 或 Ollama，或选择其他模型。</string>
     <string name="pc_models_busy">电脑上的模型正在处理其他回复。请稍后重试。</string>
     <string name="pc_models_text_only">通过此连接，电脑上的模型只能接收文字。请移除照片和文件，或新建对话。</string>
@@ -23,10 +23,10 @@
     <string name="pc_models_stopped">电脑上的模型出错并已停止。请在电脑上检查后重试。</string>
     <string name="pc_models_lost">与电脑的连接已断开，模型已停止。已显示的文字会保留。</string>
     <string name="pc_models_failed">电脑未能回应，请稍后重试。</string>
-    <string name="pc_models_link">无法与电脑建立安全连接。请更新两台设备上的 Orbit，或重新配对。</string>
+    <string name="pc_models_link">无法与电脑建立安全连接。请更新两台设备上的 Pagoda，或重新配对。</string>
     <string name="pc_models_desk_hint">要通过此加密连接对话，请在对话中打开模型菜单，然后在这台电脑的名称下选择模型。不在家时，也可以通过 Tailscale 使用。</string>
-    <string name="pc_models_step_awake">确认电脑已唤醒，并且已打开 Orbit 以及 LM Studio 或 Ollama。</string>
-    <string name="pc_models_step_switch">在电脑上的 Orbit 中打开“手机”，确认已开启“允许已配对的手机与这些模型聊天”。</string>
+    <string name="pc_models_step_awake">确认电脑已唤醒，并且已打开 Pagoda 以及 LM Studio 或 Ollama。</string>
+    <string name="pc_models_step_switch">在电脑上的 Pagoda 中打开“手机”，确认已开启“允许已配对的手机与这些模型聊天”。</string>
     <string name="pc_models_step_away">不在家时，请将两台设备连接到 Tailscale，并使用电脑的 Tailscale 地址配对。</string>
-    <string name="privacy_card_dest_pc">消息会通过加密连接发送到已配对的电脑，由 LM Studio 或 Ollama 中的模型在电脑上回答。Orbit 不会在电脑上保留副本。</string>
+    <string name="privacy_card_dest_pc">消息会通过加密连接发送到已配对的电脑，由 LM Studio 或 Ollama 中的模型在电脑上回答。Pagoda 不会在电脑上保留副本。</string>
 </resources>

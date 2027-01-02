@@ -101,7 +101,7 @@ class PromptLibraryWorkflowTest {
 
         val future = code.replace(PromptPackCodec.PREFIX, "orbit-prompts:v2:")
         val (afterFuture, futureMessage) = importPasted(library, future, "imp-b")
-        assertEquals("This prompt pack is from a newer Orbit version.", futureMessage)
+        assertEquals("This prompt pack is from a newer Pagoda version.", futureMessage)
         assertSame(library, afterFuture)
 
         val (afterIntact, intactMessage) = importPasted(library, "here: $code", "imp-c")

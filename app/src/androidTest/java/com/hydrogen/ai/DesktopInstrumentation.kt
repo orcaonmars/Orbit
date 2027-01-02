@@ -208,7 +208,7 @@ class DesktopInstrumentation : Instrumentation() {
                 val compact = entry.contentDescription?.toString() == menu
                 if (compact) ui.click(menu)
                 ui.click(profile)
-                ui.click("Orbit Desktop")
+                ui.click("Pagoda Desktop")
                 stage = "pair and verify"
                 ui.waitFor("On your computer")
                 screen("pair")

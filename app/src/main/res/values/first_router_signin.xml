@@ -1,6 +1,6 @@
 <resources>
     <string name="first_router_sign_in">Sign in with OpenRouter</string>
-    <string name="first_router_instructions">Keep the $1 limit in OpenRouter and authorize Orbit. Then paste the one-time code here.</string>
+    <string name="first_router_instructions">Keep the $1 limit in OpenRouter and authorize Pagoda. Then paste the one-time code here.</string>
     <string name="first_router_no_browser">The sign-in page couldn’t open. Check that a browser is available and try again.</string>
     <string name="first_router_save_failed">The key couldn’t be saved for this setup. Sign in again to retry.</string>
     <string name="first_router_unavailable">Couldn’t confirm access with OpenRouter. Check your connection and try again.</string>
@@ -12,7 +12,7 @@
     <string name="first_router_code">One-time code</string>
     <string name="first_router_connect">Connect OpenRouter</string>
     <string name="first_router_intro">Sign in to use free models with your own account. Keep the $1 limit, so this key can never spend more than that before it resets.</string>
-    <string name="first_router_waiting">Finish in the browser. Orbit connects by itself when you come back.</string>
+    <string name="first_router_waiting">Finish in the browser. Pagoda connects by itself when you come back.</string>
     <string name="first_router_paste_key">Paste a key instead</string>
     <string name="first_router_open_again">Open the sign-in page again</string>
     <string name="first_router_use_code">Use a one-time code instead</string>

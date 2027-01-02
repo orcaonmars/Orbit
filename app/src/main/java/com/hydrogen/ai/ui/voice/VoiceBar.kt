@@ -45,7 +45,7 @@ private val RingSize = 40.dp
 private const val CAPTION_LINES = 3
 
 /**
- * Voice chat in the place of the message box, so the chat stays readable while you talk. The ring shows what Orbit is
+ * Voice chat in the place of the message box, so the chat stays readable while you talk. The ring shows what Pagoda is
  * doing and takes the same taps as on the full screen; [caption] is what is not in the chat yet.
  */
 @Composable

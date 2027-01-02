@@ -37,7 +37,7 @@ def release_notes(template, version, checksums, text):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Use a version such as 1.2.3.")
     row = checksums.strip()
-    if not re.fullmatch(r"[a-f0-9]{64}  Orbit-Android-" + re.escape(version) + r"\.apk", row):
+    if not re.fullmatch(r"[a-f0-9]{64}  Pagoda-Android-" + re.escape(version) + r"\.apk", row):
         raise ValueError("The checksum list must name exactly this version's APK.")
     english, chinese = changes(text, version)
     values = {"VERSION": version, "SHA256SUMS": row, "CHANGES": english, "CHANGES_ZH": chinese}

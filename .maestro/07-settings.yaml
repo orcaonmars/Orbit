@@ -13,7 +13,7 @@ name: A setting and the provider are kept after a restart
       - text: "Always light"
 - stopApp
 - launchApp
-- assertVisible: "Orbit Test Model"
+- assertVisible: "Pagoda Test Model"
 - tapOn: "Open conversations"
 - tapOn: "Profile and settings"
 - tapOn: "Appearance"

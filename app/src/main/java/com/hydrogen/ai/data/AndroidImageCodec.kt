@@ -24,7 +24,7 @@ internal object AndroidImageCodec {
         class Failed(val reason: String) : Read
     }
 
-    /** The file's bytes, from Orbit's own attachment folder (file:) or a content: address. */
+    /** The file's bytes, from Pagoda's own attachment folder (file:) or a content: address. */
     fun read(context: Context, localUri: String, expectedMimeType: String, maxBytes: Long): Read {
         val parsed = URI.create(localUri)
         if (parsed.scheme == "file") {

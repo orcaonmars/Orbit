@@ -6,7 +6,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Settings → Error log. Device-local only; never sent anywhere by Orbit. */
+/** Settings → Error log. Device-local only; never sent anywhere by Pagoda. */
 interface ErrorLogStore {
     suspend fun load(): List<ErrorLogEntry>
     suspend fun readForDisplay(): List<ErrorLogEntry> = load()

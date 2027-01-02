@@ -65,7 +65,7 @@ internal class WorkWakeUp(private val context: Context, private val now: () -> L
 }
 
 internal class SavedScheduleConnection(private val context: Context) : ScheduleConnection {
-    /** Only a key that is kept on the phone counts. One that lives in memory is gone when Orbit runs in the background. */
+    /** Only a key that is kept on the phone counts. One that lives in memory is gone when Pagoda runs in the background. */
     override fun config(chosen: ChatConnectionPreference): RelayConfig? = chosen.applyTo(SharedPrefsRelayConfigStore(context).loadConfig())
     override fun key(config: RelayConfig): String? =
         if (config.rememberTokenInKeystore) runCatching { AndroidKeystoreCredentialStore(context).getToken(config) }.getOrNull() else null

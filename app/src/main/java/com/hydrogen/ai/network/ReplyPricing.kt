@@ -66,7 +66,7 @@ internal object ReplyPricing {
 
     /**
      * The ordinary input and output rates, in billionths of a USD per token, for the chosen model before a request
-     * goes out, or null when Orbit has no published rate for it. Used only for estimates shown ahead of a send.
+     * goes out, or null when Pagoda has no published rate for it. Used only for estimates shown ahead of a send.
      */
     fun rates(config: RelayConfig, nowMs: Long): Pair<Long, Long>? =
         rate(serviceFor(config), config.modelId, nowMs)?.let { it.ordinary to it.output }

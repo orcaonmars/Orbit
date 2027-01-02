@@ -54,7 +54,7 @@ class PersonaShareCodecTest {
 
     @Test
     fun missingOrNewerPrefixFails() {
-        assertEquals("No Orbit assistant code found.", message(PersonaShareCodec.decode("hello")))
+        assertEquals("No Pagoda assistant code found.", message(PersonaShareCodec.decode("hello")))
         val v2 = PersonaShareCodec.encode(chef).replace(":v1:", ":v2:")
         assertTrue(message(PersonaShareCodec.decode(v2)).contains("newer"))
     }

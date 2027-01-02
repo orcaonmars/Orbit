@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-/** The limits in Orbit Desktop's docs/PROTOCOL.md, "Syncing chosen chats". */
+/** The limits in Pagoda Desktop's docs/PROTOCOL.md, "Syncing chosen chats". */
 internal const val SYNC_CHATS = 50
 private const val SYNC_MESSAGES = 2_000
 private const val SYNC_TEXT = 200_000
@@ -76,7 +76,7 @@ internal data class ChatMerge(val current: Conversation, val conflict: Conversat
 internal object ChatSyncRules {
     private val finished = setOf(MessageStatus.COMPLETED, MessageStatus.FAILED, MessageStatus.CANCELLED)
 
-    /** Files never travel. Their names do, in the form an Orbit chat backup uses on the PC. */
+    /** Files never travel. Their names do, in the form a Pagoda chat backup uses on the PC. */
     private fun files(message: ChatMessage) =
         (message.attachments + message.missingFiles).joinToString("\n\n") { "[file: ${it.displayName}]" }
 

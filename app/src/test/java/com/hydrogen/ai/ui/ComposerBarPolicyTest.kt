@@ -5,7 +5,7 @@ import java.nio.file.Paths
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Static regression guard for ComposerBar Orbit tokens, focus, 48dp touch targets and reduced motion. */
+/** Static regression guard for ComposerBar Pagoda tokens, focus, 48dp touch targets and reduced motion. */
 class ComposerBarPolicyTest {
     private val chatScreen = Paths.get("src/main/java/com/hydrogen/ai/ui/ChatScreen.kt")
     private fun source(): String = String(Files.readAllBytes(chatScreen), Charsets.UTF_8)

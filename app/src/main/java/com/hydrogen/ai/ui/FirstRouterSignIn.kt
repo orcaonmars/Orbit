@@ -72,7 +72,7 @@ internal fun FirstRouterSignIn(onPasteKey: () -> Unit, content: @Composable (() 
     // All session state, including the masked one-time code, dies with this screen.
     var shown by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf<OpenRouterSignIn?>(null) }
-    // The browser shows a code to paste back instead of returning to Orbit.
+    // The browser shows a code to paste back instead of returning to Pagoda.
     var pasting by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var settings by remember { mutableStateOf<String?>(null) }

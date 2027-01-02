@@ -95,9 +95,9 @@ class SettingsLayoutTest {
         compose.onNodeWithContentDescription("Clear settings search").assertIsDisplayed().performClick()
         compose.onNodeWithText("PC file sharing").assertDoesNotExist()
         compose.runOnIdle { query.value = TextFieldValue("PC file sharing") }
-        fits("Orbit Desktop")
+        fits("Pagoda Desktop")
         fits("PC pairing, tasks, PC files and local servers")
-        compose.onNodeWithText("Orbit Desktop").performScrollTo().assertHasClickAction().performClick()
+        compose.onNodeWithText("Pagoda Desktop").performScrollTo().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }
 

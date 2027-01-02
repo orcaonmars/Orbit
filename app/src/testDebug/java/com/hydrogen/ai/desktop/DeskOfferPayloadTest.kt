@@ -74,14 +74,14 @@ class DeskOfferPayloadTest {
             encode("{\"v\":2,\"future\":true}", "orbit-desk:2:"),
             payload(mapOf("v" to "2")),
             payload(mapOf("v" to "2", "k" to null, "h" to null))
-        )) assertTrue(raw, failure(raw).description.contains("Update Orbit"))
+        )) assertTrue(raw, failure(raw).description.contains("Update Pagoda"))
         // Unknown fields from a compatible desktop are ignored.
         val extended = payload(mapOf("tailscale" to "true", "extra" to "{\"a\":[1]}"))
         assertEquals(18813, DeskOffer.read(extended, TEST_NOW).target(DeskAddress.parse("192.168.1.2")!!).port)
     }
 
     @Test fun deviceNameIsCleanedForDisplay() {
-        assertEquals("Orbit Desktop", DeskOffer.read(payload(mapOf("n" to "\"\\u200b \\u0007\"")), TEST_NOW).name)
+        assertEquals("Pagoda Desktop", DeskOffer.read(payload(mapOf("n" to "\"\\u200b \\u0007\"")), TEST_NOW).name)
         assertEquals("Studio", DeskOffer.read(payload(mapOf("n" to "\"\\u202eStudio\\u001b\"")), TEST_NOW).name)
         assertEquals(80, DeskOffer.read(payload(mapOf("n" to "\"${"a".repeat(200)}\"")), TEST_NOW).name.length)
     }

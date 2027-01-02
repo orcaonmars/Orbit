@@ -4,7 +4,7 @@
   font-weight: 400 900;
   font-display: swap;
 }
-/* Schibsted Grotesk throughout, like the app. Signal marks the one primary action, and the colors are the app’s dark theme. Matches the Orbit Desktop page. */
+/* Schibsted Grotesk throughout, like the app. Signal marks the one primary action, and the colors are the app’s dark theme. Matches the Pagoda Desktop page. */
 :root {
   color-scheme: dark;
   --bg: #111315;

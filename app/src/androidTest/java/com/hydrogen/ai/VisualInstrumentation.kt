@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit
  * Interactive visuals in the phone's real WebView, on a disposable debug emulator. It checks:
  * 1. the three samples run offline, a slider changes them, and only one runs at a time;
  * 2. a message from a visual is shown word for word and goes no further than the message box;
- * 3. a visual that tries every way out reaches neither Orbit nor two servers on the device itself, TCP and UDP,
+ * 3. a visual that tries every way out reaches neither Pagoda nor two servers on the device itself, TCP and UDP,
  *    that an ordinary WebView does reach;
  * 4. a mistake is shown with its line, and a visual that never finishes is stopped.
  *

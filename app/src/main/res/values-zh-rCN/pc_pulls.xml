@@ -34,7 +34,7 @@
     <string name="pc_pulls_push_question">推送到 %1$s？</string>
     <string name="pc_pulls_merge_question">将 #%1$d 合并到 %2$s？</string>
     <string name="pc_pulls_push_help">电脑会立即将这项更改原样推送到 GitHub，不会在电脑上再次询问。随后会重新运行检查。</string>
-    <string name="pc_pulls_merge_help">电脑会立即在 GitHub 上合并这个提交，不会在电脑上再次询问。Orbit 无法撤销合并。</string>
+    <string name="pc_pulls_merge_help">电脑会立即在 GitHub 上合并这个提交，不会在电脑上再次询问。Pagoda 无法撤销合并。</string>
     <string name="pc_pulls_push_now">推送</string>
     <string name="pc_pulls_merge_now">合并</string>
     <string name="pc_pulls_allowed">电脑已收到你的回答。</string>

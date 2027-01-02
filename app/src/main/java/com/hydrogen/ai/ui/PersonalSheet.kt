@@ -41,7 +41,7 @@ import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * Settings → Personal: what Orbit calls you, what it should know about you and how it should reply. Nothing is
+ * Settings → Personal: what Pagoda calls you, what it should know about you and how it should reply. Nothing is
  * saved until Save, so backing out of the sheet leaves the old profile as it was.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

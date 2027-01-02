@@ -34,7 +34,7 @@ class WhatsNewTest {
         // Fails when versionName goes up without new notes, so an update never shows the last release's list.
         // Patch releases name their full number (0.2.1); a .0 release names just major.minor (0.2).
         val version = BuildConfig.VERSION_NAME.substringBefore('-').removeSuffix(".0")
-        assertTrue(WhatsNew.TITLE, WhatsNew.TITLE.endsWith("Orbit $version"))
+        assertTrue(WhatsNew.TITLE, WhatsNew.TITLE.endsWith("Pagoda $version"))
     }
 
     @Test fun copyFollowsTheHouseRules() {

@@ -2,7 +2,7 @@ appId: io.github.orcaonmars.orbit.debug
 name: A wrong pairing code is refused in plain words
 ---
 - runFlow: steps/connect.yaml
-- tapOn: "Pair Orbit Desktop"
+- tapOn: "Pair Pagoda Desktop"
 - scrollUntilVisible:
     element: "Pairing code"
 - tapOn: "Pairing code"

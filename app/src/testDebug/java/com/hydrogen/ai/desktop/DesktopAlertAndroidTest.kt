@@ -79,7 +79,7 @@ class DesktopAlertAndroidTest {
         val notice = posted()
         assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
         assertEquals("A desktop task has a question", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
-        assertEquals("Open Orbit to review on your phone.", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals("Open Pagoda to review on your phone.", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals(0, notice.actions.orEmpty().size)
         assertTrue(notice.contentIntent.isImmutable)
         notice.contentIntent.send()
@@ -124,14 +124,14 @@ class DesktopAlertAndroidTest {
 
     @Test fun anEnglishProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "A desktop task needs review",
-        "Open Orbit to review on your phone.",
+        "Open Pagoda to review on your phone.",
         "Needs you"
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     @Test fun aChineseProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "有一项电脑任务待审核",
-        "打开手机上的 Orbit 查看详情。",
+        "打开手机上的 Pagoda 查看详情。",
         "等你处理"
     )
 
@@ -141,7 +141,7 @@ class DesktopAlertAndroidTest {
         post(store)
         val notice = posted()
         assertEquals("桌面任务需要你的回答", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
-        assertEquals("打开手机上的 Orbit 查看详情。", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals("打开手机上的 Pagoda 查看详情。", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals("已完成", notifications.getNotificationChannel(FINISHED_CHANNEL).name)
         assertEquals("正在跟踪桌面任务", notifications.getNotificationChannel(DESKTOP_WATCH_CHANNEL).name)
         assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
@@ -354,7 +354,7 @@ class DesktopAlertAndroidTest {
                     onStart = { started++ }, onStop = {}, onAllow = {}, onSettings = { opened++ })
             }
         }
-        compose.onNodeWithText("Allow Orbit notifications to get desktop task alerts.", useUnmergedTree = true)
+        compose.onNodeWithText("Allow Pagoda notifications to get desktop task alerts.", useUnmergedTree = true)
             .performScrollTo().assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("Open notification settings").performScrollTo()
             .assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
@@ -369,7 +369,7 @@ class DesktopAlertAndroidTest {
                     onStart = { error("Not starting") }, onStop = { stopped++ }, onAllow = {}, onSettings = {})
             }
         }
-        compose.onNodeWithText("The PC went offline. Orbit will try to reconnect.", useUnmergedTree = true)
+        compose.onNodeWithText("The PC went offline. Pagoda will try to reconnect.", useUnmergedTree = true)
             .performScrollTo().assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("Stop watching").performScrollTo().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, stopped) }

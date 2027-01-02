@@ -49,7 +49,7 @@ class LeftoverCopyLayoutTest {
             CompareModelsDialog(ModelListUiState(isLoading = true), emptySet(),
                 onLoadModels = { requests++ }, onDismiss = {}, onAsk = { requests++ })
         }
-        fits("Orbit 会把同一个问题发给你选的模型，并在第一个回答下方显示它的回答。")
+        fits("Pagoda 会把同一个问题发给你选的模型，并在第一个回答下方显示它的回答。")
         details("之后的消息会接着第一个回答继续。")
         compose.runOnIdle { assertEquals(0, requests) }
     }
@@ -60,7 +60,7 @@ class LeftoverCopyLayoutTest {
                 onUpdate = { _, _ -> false }, onRemove = {}, onSetPinned = { _, _ -> },
                 onClearAll = {}, onDismiss = {})
         }
-        fits("Orbit 会把这些笔记加入每个对话，你不用反复说明。")
+        fits("Pagoda 会把这些笔记加入每个对话，你不用反复说明。")
         details("笔记保存在此手机上，只发送给当前对话使用的模型。要添加笔记，可以在对话中输入「remember that …」。")
     }
 
@@ -147,8 +147,8 @@ class LeftoverCopyLayoutTest {
         fits("只会发送当前对话，不会发送其他对话。")
         fits("已保存的对话在不使用网页搜索时会附上你的 2 条记忆笔记。")
         fits("在已保存的对话中，个人资料也会发送到那里。网页搜索不包含它，临时对话默认也不包含。")
-        fits("未配对电脑，因此 Orbit 不会与任何电脑通信。")
-        fits("Orbit 没有分析统计或广告，也不会自行向开发者发送任何内容。崩溃报告会留在手机上，直到你发送或删除。")
+        fits("未配对电脑，因此 Pagoda 不会与任何电脑通信。")
+        fits("Pagoda 没有分析统计或广告，也不会自行向开发者发送任何内容。崩溃报告会留在手机上，直到你发送或删除。")
         compose.onNodeWithText("public-demo", substring = true).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, deletes) }
     }

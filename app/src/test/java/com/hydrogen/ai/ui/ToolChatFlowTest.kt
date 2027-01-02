@@ -117,7 +117,7 @@ class ToolChatFlowTest {
         assertEquals("Looking.\n\nDone", last.content)
         assertEquals(MessageStatus.COMPLETED, last.status)
         assertEquals(1, fake.calls().size)
-        // Both requests are counted, and priced: Orbit's own tools cost nothing extra at the service.
+        // Both requests are counted, and priced: Pagoda's own tools cost nothing extra at the service.
         assertEquals(2, last.spend.size)
         assertTrue(last.spend.all { it.estimatedNanoUsd != null })
         // The next question doesn't carry the tool request along.
@@ -190,7 +190,7 @@ class ToolChatFlowTest {
         send("Look it up")
         idle()
         assertEquals(MessageStatus.FAILED, last.status)
-        assertEquals("This chat reached its spending cap, so Orbit stopped before the next step.", last.error!!.userMessage)
+        assertEquals("This chat reached its spending cap, so Pagoda stopped before the next step.", last.error!!.userMessage)
         assertTrue(fake.calls().isEmpty())
 
         act { vm.retryMessage(last.id) }

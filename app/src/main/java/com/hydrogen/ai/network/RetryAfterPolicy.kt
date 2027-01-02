@@ -26,7 +26,7 @@ object RetryAfterPolicy {
         /** Ask again once, after [waitSeconds]. */
         data class Retry(val waitSeconds: Int) : Decision
 
-        /** Worth asking again, but the server wants longer than Orbit waits on its own. */
+        /** Worth asking again, but the server wants longer than Pagoda waits on its own. */
         data class WaitTooLong(val waitSeconds: Int) : Decision
 
         /** Not a busy or rate-limit answer, a limit that won't clear soon, or the reply had already started. */
@@ -85,13 +85,13 @@ object RetryAfterPolicy {
      */
     fun withWaitExplained(error: ProviderError, waitSeconds: Int): ProviderError {
         if (error.userMessage.contains("$waitSeconds second")) return error.copy(retryAfterSeconds = waitSeconds)
-        val sentence = "The server asked Orbit to wait ${describeWait(waitSeconds)} before trying again."
+        val sentence = "The server asked Pagoda to wait ${describeWait(waitSeconds)} before trying again."
         val message = error.userMessage.trimEnd()
         val joined = if (message.isEmpty()) sentence else "$message $sentence"
         return error.copy(userMessage = joined, retryAfterSeconds = waitSeconds)
     }
 
-    /** [error] from the second attempt, noting for Copy details that Orbit already asked again once. */
+    /** [error] from the second attempt, noting for Copy details that Pagoda already asked again once. */
     fun afterRetry(error: ProviderError, waitedSeconds: Int): ProviderError {
         val note = "Retried once after ${waitedSeconds}s."
         val detail = error.technicalDetail.trimEnd()

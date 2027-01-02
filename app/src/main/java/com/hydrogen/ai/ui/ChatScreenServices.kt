@@ -47,7 +47,7 @@ internal fun rememberSchedule(viewModel: ChatViewModel, state: ChatUiState): Sch
     val schedule = (LocalContext.current.applicationContext as? com.hydrogen.ai.OrbitApp)?.scheduledPrompts
     val waiting = schedule?.state?.collectAsStateWithLifecycle()?.value?.waiting
     LaunchedEffect(schedule) { schedule?.load() }
-    // Answers that came while Orbit was closed become chats once the chats are open and nothing else is changing them.
+    // Answers that came while Pagoda was closed become chats once the chats are open and nothing else is changing them.
     LaunchedEffect(schedule, waiting, state.isLoading, state.isSending) {
         while (schedule != null && schedule.state.value.waiting > 0 && !state.isLoading) {
             schedule.deliver(viewModel.syncChats)

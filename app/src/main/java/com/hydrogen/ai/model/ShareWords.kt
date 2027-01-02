@@ -1,12 +1,12 @@
 package com.hydrogen.ai.model
 
-/** The words Orbit adds around a chat or answer that is shared or saved. The defaults are the English copy. */
+/** The words Pagoda adds around a chat or answer that is shared or saved. The defaults are the English copy. */
 data class ShareWords(
     val question: String = "Q: ",
     val answer: String = "A: ",
     val shortened: String = "… (shortened)",
-    val untitled: String = "Orbit chat",
-    val exported: String = "Exported from Orbit, model: ",
+    val untitled: String = "Pagoda chat",
+    val exported: String = "Exported from Pagoda, model: ",
     val you: String = "You",
     val assistant: String = "Assistant",
     val attachments: String = "Attachments: ",

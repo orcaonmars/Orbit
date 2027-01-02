@@ -54,7 +54,7 @@ class PreflightValidatorTest {
         assertEquals(40, result.includedImages.size)
         assertTrue(result.omittedImages.isEmpty())
         assertEquals(
-            "40 photos are more than fit clearly in one request. Orbit reads them in 2 parts, then answers.",
+            "40 photos are more than fit clearly in one request. Pagoda reads them in 2 parts, then answers.",
             result.currentPhotosNote
         )
         assertFalse(result.warnings.single().contains("will not be sent"))

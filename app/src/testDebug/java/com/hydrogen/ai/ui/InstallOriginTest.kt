@@ -30,7 +30,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** About Orbit says which store this copy came from and whether Orbit's release key signed it. */
+/** About Pagoda says which store this copy came from and whether Pagoda's release key signed it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w360dp-h740dp-xhdpi")
@@ -60,7 +60,7 @@ class InstallOriginTest {
         val origin = signedWith(certificate)
         assertEquals(expected, origin.certificate)
         assertFalse(origin.signedByOrbit)
-        // Two signers are not Orbit's single one, whichever they are.
+        // Two signers are not Pagoda's single one, whichever they are.
         assertNull(signedWith(certificate, byteArrayOf(4)).certificate)
         assertTrue(InstallOrigin(null, InstallOrigin.RELEASE_CERTIFICATE).signedByOrbit)
     }
@@ -77,7 +77,7 @@ class InstallOriginTest {
     @Test fun aboutShowsAReleaseCopy() {
         show(InstallOrigin("F-Droid", InstallOrigin.RELEASE_CERTIFICATE))
         compose.onNodeWithText("Installed from F-Droid.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Signed with Orbit’s release key.").assertExists()
+        compose.onNodeWithText("Signed with Pagoda’s release key.").assertExists()
         compose.onNodeWithText(InstallOrigin.RELEASE_CERTIFICATE).assertDoesNotExist()
         compose.onNodeWithText("Details").performScrollTo().performClick()
         compose.onNodeWithText(InstallOrigin.RELEASE_CERTIFICATE).performScrollTo().assertIsDisplayed()
@@ -87,8 +87,8 @@ class InstallOriginTest {
     @Test @Config(qualifiers = "en-rUS-w360dp-h740dp-notnight-xhdpi") fun aboutWarnsAboutAnotherKey() {
         show(InstallOrigin(null, "0".repeat(64)), dark = false)
         compose.onNodeWithText("Installed from an APK file.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Signed with Orbit’s release key.").assertDoesNotExist()
-        compose.onNodeWithText("Not signed with Orbit’s release key.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Signed with Pagoda’s release key.").assertDoesNotExist()
+        compose.onNodeWithText("Not signed with Pagoda’s release key.", substring = true).performScrollTo().assertIsDisplayed()
         capture("other")
     }
 

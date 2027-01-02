@@ -59,7 +59,7 @@ import kotlinx.coroutines.runBlocking
  * 1. diagrams and charts are drawn in the light and dark colours, and broken ones give no picture;
  * 2. diagrams written to reach a server, and scripts forced into the page that try every way out, make no connection to a
  *    server on the device's loopback that an ordinary WebView does reach;
- * 3. a page that hangs is stopped at the time limit, and one whose process dies doesn't take Orbit with it;
+ * 3. a page that hangs is stopped at the time limit, and one whose process dies doesn't take Pagoda with it;
  * 4. a reply shows them, a tap opens one full screen, and a chat with ten of them keeps one page.
  *
  * Run it with `gradlew :app:diagramDeviceTest` (see docs/BUILDING.md). The Gradle task clears the debug app's data
@@ -153,7 +153,7 @@ class DiagramInstrumentation : Instrumentation() {
             }.apply { isDaemon = true }.start()
             val address = "http://127.0.0.1:${server.localPort}"
 
-            // The server works and a WebView without Orbit's rules gets through to it.
+            // The server works and a WebView without Pagoda's rules gets through to it.
             var ordinary: WebView? = null
             runOnMainSync { ordinary = WebView(targetContext).apply { settings.javaScriptEnabled = true; loadUrl("$address/control") } }
             waitUntil("the ordinary WebView to reach the server") { hits.get() > 0 }
@@ -185,7 +185,7 @@ class DiagramInstrumentation : Instrumentation() {
             check(url == DiagramFiles.PAGE) { "The page moved to $url" }
             val scripted = CountDownLatch(1)
             var bridge = ""
-            // The page can reach nothing of Orbit: there is no JavaScript interface, only the message port.
+            // The page can reach nothing of Pagoda: there is no JavaScript interface, only the message port.
             runOnMainSync {
                 page.web.evaluateJavascript("Object.getOwnPropertyNames(window).filter(n => /android|orbit|bridge/i.test(n)).join()") {
                     bridge = it

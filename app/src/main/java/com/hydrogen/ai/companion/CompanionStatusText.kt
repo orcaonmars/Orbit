@@ -38,8 +38,8 @@ object CompanionStatusText {
         return listOf(
             copy(resources, R.string.locale_connected_to_your_pc, "Connected to your PC."),
             if (health.workEnabled) {
-                if (health.allowlistRootCount == 1) copy(resources, R.string.locale_orbit_can_ask_to_look_inside_1_shared, "Orbit can ask to look inside 1 shared folder, read-only.")
-                else copy(resources, R.string.locale_orbit_can_ask_to_look_inside_shared_folders, "Orbit can ask to look inside %1\$d shared folders, read-only.", health.allowlistRootCount)
+                if (health.allowlistRootCount == 1) copy(resources, R.string.locale_orbit_can_ask_to_look_inside_1_shared, "Pagoda can ask to look inside 1 shared folder, read-only.")
+                else copy(resources, R.string.locale_orbit_can_ask_to_look_inside_shared_folders, "Pagoda can ask to look inside %1\$d shared folders, read-only.", health.allowlistRootCount)
             } else if (health.allowlistRootCount > 0) {
                 copy(resources, R.string.locale_file_sharing_is_off_on_your_pc_turn, "File sharing is off on your PC. Turn it on there.")
             } else {
@@ -48,7 +48,7 @@ object CompanionStatusText {
         )
     }
 
-    /** What the PC promises, or null when it does not report the protections Orbit relies on (see [safetyWarning]). */
+    /** What the PC promises, or null when it does not report the protections Pagoda relies on (see [safetyWarning]). */
     fun safetyNote(health: CompanionHealthSnapshot?, resources: Resources? = null): String? =
         if (health != null && isProtected(health)) {
             copy(resources, R.string.locale_encrypted_end_to_end_every_request_needs_your, "Encrypted end to end. Every request needs your approval on the PC.")

@@ -330,7 +330,7 @@ object RelayErrorClassifier {
                 error(
                     ProviderErrorCategory.FORBIDDEN_403,
                     "Your ${svc ?: "provider"} key isn't allowed to chat. " +
-                        "On its website, make a key with the inference scope, then paste it in Orbit.",
+                        "On its website, make a key with the inference scope, then paste it in Pagoda.",
                     LAYER_KEY
                 )
             } else if (keyWords) {
@@ -370,9 +370,9 @@ object RelayErrorClassifier {
             else -> error(
                 ProviderErrorCategory.UNKNOWN_PROTOCOL,
                 if (svc != null) {
-                    "$svc sent a reply Orbit didn't expect. Try again, or pick another model."
+                    "$svc sent a reply Pagoda didn't expect. Try again, or pick another model."
                 } else {
-                    "The server sent a reply Orbit didn't expect. Check the server address in Set up."
+                    "The server sent a reply Pagoda didn't expect. Check the server address in Set up."
                 },
                 "relay"
             )

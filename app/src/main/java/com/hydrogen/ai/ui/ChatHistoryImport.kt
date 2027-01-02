@@ -123,7 +123,7 @@ internal class ChatHistoryImport(
         }
     }
 
-    /** A share code copied in Orbit Desktop, read from the clipboard. Only the code itself is read, never the rest. */
+    /** A share code copied in Pagoda Desktop, read from the clipboard. Only the code itself is read, never the rest. */
     fun pasted(text: String?) {
         if (active) return
         val start = text?.indexOf("orbit-chat:") ?: -1

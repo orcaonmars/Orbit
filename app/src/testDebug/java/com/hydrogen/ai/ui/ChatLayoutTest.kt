@@ -158,14 +158,14 @@ class ChatLayoutTest {
                 )
             }
         }
-        compose.onNodeWithText("Welcome to Orbit").assertTextFits()
+        compose.onNodeWithText("Welcome to Pagoda").assertTextFits()
         for (title in listOf("Get a free Gemini key", "More providers", "OpenRouter free models", "A model on your PC")) {
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
             compose.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp)
                 .assertHasClickAction().performClick()
             when (title) {
                 "OpenRouter free models" -> compose.onNodeWithText("Paste a key instead").performScrollTo().performClick()
-                "A model on your PC" -> compose.onNodeWithText("Orbit Desktop").performScrollTo().performClick()
+                "A model on your PC" -> compose.onNodeWithText("Pagoda Desktop").performScrollTo().performClick()
             }
         }
         compose.runOnIdle { assertEquals(listOf("GOOGLE_GEMINI", "settings", "OPENROUTER", "desktop"), events) }

@@ -93,7 +93,7 @@ class ChatSyncScreenTest {
         says(SyncState.ON, "No chats chosen yet")
         says(SyncState.ON, "1 chat stays the same", "a")
         says(SyncState.OFF_ON_PC, "turn on Sync the chats I choose", "a")
-        says(SyncState.UPDATE_PC, "Update Orbit on your PC", "a")
+        says(SyncState.UPDATE_PC, "Update Pagoda on your PC", "a")
         says(SyncState.OFFLINE, "Can’t reach your PC", "a")
         refused = listOf("Winter field notes")
         says(SyncState.ON, "2 chats stay the same", "a", "b", "Winter field notes")

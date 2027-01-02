@@ -39,7 +39,7 @@ private fun photoRanges(numbers: List<Int>): String = buildList {
     }
 }.joinToString()
 
-/** Orbit's coverage stays separate from the provider's answer, including for screen readers. */
+/** Pagoda's coverage stays separate from the provider's answer, including for screen readers. */
 @Composable
 internal fun PhotoCoverageNotice(coverage: PhotoCoverage, canRetry: Boolean, sending: Boolean, onRetry: () -> Unit) {
     val res = LocalResources.current

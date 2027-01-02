@@ -34,7 +34,7 @@
     <string name="pc_pulls_push_question">Push to %1$s?</string>
     <string name="pc_pulls_merge_question">Merge #%1$d into %2$s?</string>
     <string name="pc_pulls_push_help">Your PC pushes exactly this change to GitHub now, without asking there. Its checks then run again.</string>
-    <string name="pc_pulls_merge_help">Your PC merges exactly this commit on GitHub now, without asking there. Orbit can’t undo a merge.</string>
+    <string name="pc_pulls_merge_help">Your PC merges exactly this commit on GitHub now, without asking there. Pagoda can’t undo a merge.</string>
     <string name="pc_pulls_push_now">Push</string>
     <string name="pc_pulls_merge_now">Merge</string>
     <string name="pc_pulls_allowed">Your PC took your answer.</string>

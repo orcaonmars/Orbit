@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Settings → Personal: what Orbit calls you, what it should know about you and how it should reply. Kept on this
+ * Settings → Personal: what Pagoda calls you, what it should know about you and how it should reply. Kept on this
  * device. Web search leaves it out; a temporary chat only uses it with explicit consent.
  */
 @Serializable
@@ -21,9 +21,9 @@ object Personal {
     const val MAX_NAME = 40
     const val MAX_FIELD = 1_500
 
-    const val NAME_LABEL = "What should Orbit call you?"
-    const val ABOUT_LABEL = "What should Orbit know about you?"
-    const val STYLE_LABEL = "How should Orbit reply?"
+    const val NAME_LABEL = "What should Pagoda call you?"
+    const val ABOUT_LABEL = "What should Pagoda know about you?"
+    const val STYLE_LABEL = "How should Pagoda reply?"
 
     private val json = Json {
         ignoreUnknownKeys = true

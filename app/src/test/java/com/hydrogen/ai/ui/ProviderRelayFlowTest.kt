@@ -189,8 +189,8 @@ class ProviderRelayFlowTest {
         assertEquals(2, backend.calls.size)
         for (call in backend.calls) {
             val text = call.request.messages.joinToString("\n") { it.content }
-            assertTrue(call.host, text.contains("What is the total?\n\n[Orbit note:"))
-            assertEquals(call.host, 1, text.split("[Orbit note:").size - 1)
+            assertTrue(call.host, text.contains("What is the total?\n\n[Pagoda note:"))
+            assertEquals(call.host, 1, text.split("[Pagoda note:").size - 1)
             assertTrue(call.host, !text.contains("receipt.jpg"))
         }
         assertEquals("The review shows exactly what is sent", backend.calls[1].request.messages.map { it.content }, shown)

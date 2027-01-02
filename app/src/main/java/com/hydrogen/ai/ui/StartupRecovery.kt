@@ -25,12 +25,12 @@ internal fun reconcileInterruptedConversations(
                     error = ProviderError(
                         category = ProviderErrorCategory.NETWORK_TIMEOUT,
                         userMessage = if (msg.requestProfile?.providerLabel == "Local server") {
-                            "Orbit closed before this reply finished. Tap Try again to resend it."
+                            "Pagoda closed before this reply finished. Tap Try again to resend it."
                         } else {
-                            "Orbit closed before this reply finished. The provider may still count it. Tap Try again to send it again."
+                            "Pagoda closed before this reply finished. The provider may still count it. Tap Try again to send it again."
                         },
-                        technicalDetail = if (msg.content.isBlank()) "The reply stopped when Orbit closed. None of it had arrived."
-                            else "The reply stopped when Orbit closed. The text above is what arrived.",
+                        technicalDetail = if (msg.content.isBlank()) "The reply stopped when Pagoda closed. None of it had arrived."
+                            else "The reply stopped when Pagoda closed. The text above is what arrived.",
                         sourceLayer = "local_lifecycle"
                     )
                 )

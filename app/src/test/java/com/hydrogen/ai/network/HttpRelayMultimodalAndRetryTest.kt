@@ -173,7 +173,7 @@ class HttpRelayMultimodalAndRetryTest {
             val req = Json.parseToJsonElement(ex.requestBody.bufferedReader().readText()).jsonObject
             lastStream = req["stream"]?.jsonPrimitive?.booleanOrNull == true
             val messages = req["messages"]!!.jsonArray.map { it.jsonObject }
-            // Orbit's system message (default reply style) always leads; the user's turn with the image follows.
+            // Pagoda's system message (default reply style) always leads; the user's turn with the image follows.
             lastSystemFirst = messages.first()["role"]?.jsonPrimitive?.contentOrNull == "system"
             val parts = messages.first { it["role"]?.jsonPrimitive?.contentOrNull == "user" }["content"] as JsonArray
             lastImages = parts.count {

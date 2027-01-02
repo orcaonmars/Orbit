@@ -114,7 +114,7 @@ class DeskViewFieldsTest {
         fun info(protocol: Int = 1, device: String = "phone-1", folders: String = """[{"id":"f1","name":"‮Site\u0007"}]""") =
             """{"protocol":$protocol,"desk":{"name":"  ","version":"${"9".repeat(60)}"},"device":{"id":"$device"},"folders":$folders}""".obj()
         val ok = info().info("phone-1")
-        assertEquals("Orbit Desktop", ok.name)
+        assertEquals("Pagoda Desktop", ok.name)
         assertEquals(40, ok.version.length)
         assertEquals("Site", ok.folders.single().name)
         throws { info(protocol = 2).info("phone-1") }

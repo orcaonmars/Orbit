@@ -80,7 +80,7 @@ internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
     if (this is ChatDispatchResult.Failure) {
         val started = steps.status in 200..299
         val worded = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted)
-        // A busy error inside a hosted reply that had begun is not sent again by Orbit, and Try again may be charged too.
+        // A busy error inside a hosted reply that had begun is not sent again by Pagoda, and Try again may be charged too.
         val mayBeCharged = steps.mayBeCharged() && !steps.clearlyRefused(this)
         val counts = mayBeCharged && started && error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
         copy(error = if (counts) worded.copy(userMessage = worded.userMessage.trimEnd() + NetworkErrorClassifier.MAY_COUNT_IT) else worded,

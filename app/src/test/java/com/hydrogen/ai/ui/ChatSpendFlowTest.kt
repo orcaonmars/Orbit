@@ -381,7 +381,7 @@ class ChatSpendFlowTest {
     }
 
     @Test fun everyKindOfSendSaysWhichEarlierMessageLostItsFilesAndNothingSavedChanges() = runTest(dispatcher) {
-        val note = "[Orbit note: one or more photos or files from this message are not available. " +
+        val note = "[Pagoda note: one or more photos or files from this message are not available. " +
             "Do not guess what they contained.]"
         val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
         val restored = listOf(
@@ -416,7 +416,7 @@ class ChatSpendFlowTest {
             assertTrue(requests.all { it.attachments.isEmpty() })
             for (messages in listOf(active(vm).messages, saved.single().messages)) {
                 assertEquals(name, restored, messages.take(2))
-                assertTrue(name, messages.none { it.content.contains("Orbit note") })
+                assertTrue(name, messages.none { it.content.contains("Pagoda note") })
             }
         }
     }
@@ -434,8 +434,8 @@ class ChatSpendFlowTest {
             vm.confirmPhotoJob()
             advanceUntilIdle()
             val sent = requests.single().messages.last()
-            assertTrue(sent.content.startsWith("What is the total?\n\n[Orbit note:"))
-            assertEquals(1, sent.content.split("[Orbit note:").size - 1)
+            assertTrue(sent.content.startsWith("What is the total?\n\n[Pagoda note:"))
+            assertEquals(1, sent.content.split("[Pagoda note:").size - 1)
             assertEquals(question, active(vm).messages.first())
         }
     }

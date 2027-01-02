@@ -67,7 +67,7 @@ import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * About Orbit: the app mark as it looks on the home screen, the version, what Orbit promises and the way to What's
+ * About Pagoda: the app mark as it looks on the home screen, the version, what Pagoda promises and the way to What's
  * new, Privacy & data and the open source licenses. Display labels come from the current locale.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,7 +180,7 @@ internal fun AboutSheet(
 }
 
 /**
- * Open source licenses: who made each library Orbit ships, and the full texts of Orbit's own license, the Apache
+ * Open source licenses: who made each library Pagoda ships, and the full texts of Pagoda's own license, the Apache
  * License 2.0 and the SIL Open Font License, reflowed so they read like a page instead of a fixed-width file. Back returns to About.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -343,7 +343,7 @@ private fun LicenseText(title: String, read: () -> List<String>) {
     }
 }
 
-/** Where this copy came from and whether Orbit's release key signed it, with the certificate to compare behind Details. */
+/** Where this copy came from and whether Pagoda's release key signed it, with the certificate to compare behind Details. */
 @Composable
 private fun InstallNote(origin: InstallOrigin) {
     val type = OrbitTheme.type

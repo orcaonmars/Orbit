@@ -36,7 +36,7 @@ import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * Orbit's text field: filled, with an outline that reaches 3:1 and turns accent while you type.
+ * Pagoda's text field: filled, with an outline that reaches 3:1 and turns accent while you type.
  *
  * - The caller owns [value] and receives every edit through [onValueChange].
  * - [label] stays inside the fill and names the field for screen readers. Pass null only with a content description.

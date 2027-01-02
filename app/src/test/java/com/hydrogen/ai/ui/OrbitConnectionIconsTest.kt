@@ -15,7 +15,7 @@ import org.junit.Test
 
 /**
  * Source guard for the connection switcher icon migration. The sheet is the first mixed-family screen moved to the
- * original Orbit outline set: cloud/computer server labels, key, rename, delete, in-use check and manage connections.
+ * original Pagoda outline set: cloud/computer server labels, key, rename, delete, in-use check and manage connections.
  */
 class OrbitConnectionIconsTest {
     @Test

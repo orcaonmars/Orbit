@@ -112,14 +112,14 @@ data class ChatUiState(
     val draftBeforeEdit: ParkedChatDraft? = null,
     /** Unsent edits by chat, without the one in the message box. Read them with [editsOf]. */
     val unsentEdits: Map<String, ChatEdits> = emptyMap(),
-    /** Notes the user asked Orbit to remember; stored only on this device and added to the system message. */
+    /** Notes the user asked Pagoda to remember; stored only on this device and added to the system message. */
     val memoryItems: List<MemoryItem> = emptyList(),
     val memoryEnabled: Boolean = true,
     /** A short one-off notice (for example "Saved to memory"), shown once and then cleared. */
     val notice: String? = null,
-    /** Show the one-time "What's new" sheet: this phone last ran an older Orbit (see WhatsNew.shouldShow). */
+    /** Show the one-time "What's new" sheet: this phone last ran an older Pagoda (see WhatsNew.shouldShow). */
     val whatsNew: Boolean = false,
-    /** Settings → Personal: your name, what Orbit should know about you and how it should reply. */
+    /** Settings → Personal: your name, what Pagoda should know about you and how it should reply. */
     val personal: PersonalProfile = PersonalProfile(),
     /** Projects: chats that share instructions and files. Device-local. */
     val projects: List<com.hydrogen.ai.model.Project> = emptyList(),
@@ -130,7 +130,7 @@ data class ChatUiState(
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null,
-    /** Set while Orbit asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
+    /** Set while Pagoda asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
     val photoJobPrompt: PhotoJobPrompt? = null,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
@@ -156,7 +156,7 @@ data class ChatUiState(
         get() = com.hydrogen.ai.model.Projects.projectOf(activeConversation, projects)
 
     /**
-     * The open chat's saved service and model when they can't be restored, for example an address Orbit no longer
+     * The open chat's saved service and model when they can't be restored, for example an address Pagoda no longer
      * accepts. The next message would go to [relayConfig] instead, so the chat says so. Choosing a model clears it.
      */
     val unavailableConnection: com.hydrogen.ai.model.ChatConnectionPreference?

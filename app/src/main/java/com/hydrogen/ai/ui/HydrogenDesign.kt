@@ -66,7 +66,7 @@ internal fun TypingIndicator(modifier: Modifier = Modifier, label: String? = nul
     val status = label ?: if (waited < WAIT_SHOWN_AFTER_S) "" else thinkingWords(uiResources, waited)
     Text(
         text = status,
-        // "Orbit is thinking" for the plain state; a full sentence, such as a wait before retrying, reads as is.
+        // "Pagoda is thinking" for the plain state; a full sentence, such as a wait before retrying, reads as is.
         modifier = modifier.clearAndSetSemantics {
             if (status.isEmpty()) return@clearAndSetSemantics
             if (label == null) {

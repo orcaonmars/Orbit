@@ -95,7 +95,7 @@ internal fun OfficeCardBody(part: ReplyPart.Office, title: String, state: Office
     val slides = part.kind == OfficeKind.SLIDES
     val made = (state as? OfficeState.Ready)?.made
     var showContents by rememberSaveable { mutableStateOf(false) }
-    // Kept with the screen, because Android may end Orbit while the file picker is open.
+    // Kept with the screen, because Android may end Pagoda while the file picker is open.
     var savePath by rememberSaveable { mutableStateOf<String?>(null) }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(part.kind.mime)) { uri ->
         val file = savePath?.let(::File)

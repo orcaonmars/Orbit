@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Orbit never reads messages or other apps. A library can add to the manifest too, so this looks at the merged one. */
+/** Pagoda never reads messages or other apps. A library can add to the manifest too, so this looks at the merged one. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ManifestPermissionsTest {

@@ -35,16 +35,16 @@ class ShareTextTest {
 
     @Test fun englishWordsMatchTheDefaults() {
         assertEquals(ShareWords(), shareWords(app.resources))
-        assertTrue(promptPackShareText(app.resources, prompts.take(1)).startsWith("Here is 1 prompt for Orbit: open Saved prompts, tap \"Import pack\""))
-        assertTrue(personaShareText(app.resources, persona)!!.startsWith("My Orbit assistant \"Demo 100%\"."))
+        assertTrue(promptPackShareText(app.resources, prompts.take(1)).startsWith("Here is 1 prompt for Pagoda: open Saved prompts, tap \"Import pack\""))
+        assertTrue(personaShareText(app.resources, persona)!!.startsWith("My Pagoda assistant \"Demo 100%\"."))
     }
 
     @Test @Config(qualifiers = "zh-rCN") fun chineseInstructionsStillImportAsOneMessage() {
         val assistant = personaShareText(app.resources, persona)!!
-        assertTrue(assistant, assistant.startsWith("我的 Orbit 助手“Demo 100%”。"))
+        assertTrue(assistant, assistant.startsWith("我的 Pagoda 助手“Demo 100%”。"))
         assertEquals("Answer briefly.", PersonaShareCodec.decode(assistant).getOrThrow().instructions)
         val pack = promptPackShareText(app.resources, prompts)
-        assertTrue(pack, pack.startsWith("这里有 2 条 Orbit 提示词："))
+        assertTrue(pack, pack.startsWith("这里有 2 条 Pagoda 提示词："))
         assertEquals(prompts, PromptPackCodec.decode(pack).getOrThrow())
     }
 
@@ -55,7 +55,7 @@ class ShareTextTest {
         assertTrue(long.endsWith("\n\n……（已截短）"))
         assertTrue(long.length <= ShareAnswer.MAX_TOTAL)
         val chat = Conversation("chat", "Museum", 1, 2, modelId = "demo-model", messages = messages)
-        val expected = "# Museum\n\n_从 Orbit 导出，模型：demo-model_\n\n## 你\n\n附件：a.jpg、附件\n\nHello\n" +
+        val expected = "# Museum\n\n_从 Pagoda 导出，模型：demo-model_\n\n## 你\n\n附件：a.jpg、附件\n\nHello\n" +
             "\n## 助手 (demo-model)\n\nHi there\n\n## 助手 (demo-model)\n\nHalf\n\n_（已停止，内容不完整）_\n"
         assertEquals(expected, ChatShare.prepare(app, chat)!!.getStringExtra(Intent.EXTRA_TEXT))
         val file = ByteArrayOutputStream()

@@ -8,7 +8,7 @@ internal object FleetSpendCap {
     const val MIN_USD = 0.01
     const val MAX_USD = 1000.0
 
-    /** True when the field is empty (no cap) or holds an amount Orbit Desktop accepts. */
+    /** True when the field is empty (no cap) or holds an amount Pagoda Desktop accepts. */
     fun valid(text: String): Boolean = text.isBlank() || parse(text) != null
 
     /** The cap to send, or null for an empty or unusable field. */

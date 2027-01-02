@@ -72,7 +72,7 @@ class EmptyChatActionsTest {
         }
         val order = listOf(
             "Gemini 2.5 Flash", action, "Recent", "Chat one", "Chat two", limit(32),
-            "Choose an assistant", "Pair Orbit Desktop"
+            "Choose an assistant", "Pair Pagoda Desktop"
         ).map(::top)
         assertEquals(order.sorted(), order)
         compose.onNodeWithText(limit(32)).performScrollTo().assertTextFits()
@@ -146,7 +146,7 @@ class EmptyChatActionsTest {
         compose.atLargeType {
             EmptyChatPlaceholder(configured = true, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
         }
-        compose.onNodeWithText("Pair Orbit Desktop").assertDoesNotExist()
+        compose.onNodeWithText("Pair Pagoda Desktop").assertDoesNotExist()
     }
 
     @Test fun theReminderShowsOnlyBeforeAModelIsSetUp() {

@@ -1,8 +1,8 @@
-Orbit Desktop preview libraries
+Pagoda Desktop preview libraries
 
 ZXing core 3.5.3, ZXing authors
 https://github.com/zxing/zxing
-Apache License 2.0. The full text is available in About Orbit, Open source licenses.
+Apache License 2.0. The full text is available in About Pagoda, Open source licenses.
 
 Noise-Java 0.1.1, Signal fork
 https://github.com/signalapp/noise-java

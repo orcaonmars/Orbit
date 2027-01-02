@@ -153,7 +153,7 @@ class ChatViewModelMemoryTest {
 
         val system = systemOf(backend.requests.single())
         assertEquals(MessageRole.SYSTEM, system?.role)
-        // Orbit's default style leads; memory follows it in the same message.
+        // Pagoda's default style leads; memory follows it in the same message.
         assertTrue(system!!.content.startsWith(OrbitInstructions.DEFAULT_STYLE))
         assertTrue(system.content.contains(UserMemory.HEADER))
         assertTrue(system.content.contains("- Call me Sam"))

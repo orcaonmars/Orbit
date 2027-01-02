@@ -25,10 +25,10 @@ internal object TinyPhoneWeights {
         fun array(name: String, type: Int, size: Int, body: (Int) -> Unit) {
             key(name, 9); keys.int(type); keys.long(size.toLong()); repeat(size, body)
         }
-        // Orbit doesn't save a speed measured over less than a millisecond. The first answer is a single word, so its model
+        // Pagoda doesn't save a speed measured over less than a millisecond. The first answer is a single word, so its model
         // needs enough arithmetic, all of it with zeros, to take longer than that on any computer.
         val feedForward = if (finite) 262_144 else 16
-        str("general.architecture", "llama"); str("general.name", "Orbit ChatML fixture")
+        str("general.architecture", "llama"); str("general.name", "Pagoda ChatML fixture")
         uint("general.file_type", 0); uint("llama.context_length", 4096); uint("llama.embedding_length", 8)
         uint("llama.block_count", 1); uint("llama.feed_forward_length", feedForward); uint("llama.attention.head_count", 1)
         uint("llama.attention.head_count_kv", 1); uint("llama.rope.dimension_count", 8)

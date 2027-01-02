@@ -7,7 +7,7 @@ import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.PromptPackCodec
 import com.hydrogen.ai.model.ShareWords
 
-/** What Orbit writes around shared chats and answers, in the phone's language. */
+/** What Pagoda writes around shared chats and answers, in the phone's language. */
 internal fun shareWords(resources: Resources) = ShareWords(
     question = resources.getString(R.string.share_question),
     answer = resources.getString(R.string.share_answer),

@@ -29,7 +29,7 @@ class FirstPcChoiceTest {
         compose.runOnIdle { assertEquals(0, pairs) }
         compose.onNodeWithText("A model on your PC").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("The sheet only lists the three ways", 0, pairs) }
-        compose.onNodeWithText("Orbit Desktop").performClick()
+        compose.onNodeWithText("Pagoda Desktop").performClick()
         compose.runOnIdle { assertEquals(1, pairs) }
     }
 
@@ -78,7 +78,7 @@ class FirstPcChoiceTest {
         }
         val choices = listOf("OpenRouter free models", "A model on your PC", "More providers")
         for (row in choices) compose.onNodeWithText(row).assertExists()
-        for (older in listOf("LM Studio", "Ollama", "Orbit Desktop")) compose.onNodeWithText(older).assertDoesNotExist()
+        for (older in listOf("LM Studio", "Ollama", "Pagoda Desktop")) compose.onNodeWithText(older).assertDoesNotExist()
         val ways = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { node ->
             node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString(" ")
         }

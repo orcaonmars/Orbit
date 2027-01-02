@@ -24,7 +24,7 @@
          while the recording bar or voice chat is on screen, and the audio is never saved. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Lets Orbit find the phone's speech recognizer service (Android 11+ package visibility). -->
+    <!-- Lets Pagoda find the phone's speech recognizer service (Android 11+ package visibility). -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -55,7 +55,7 @@
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
             tools:node="remove" />
-        <!-- Android's WebView draws diagrams from files inside Orbit. It must not report usage or look up addresses. -->
+        <!-- Android's WebView draws diagrams from files inside Pagoda. It must not report usage or look up addresses. -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <activity
@@ -67,7 +67,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Share text, images or documents into Orbit. Shared content is only placed in the composer. -->
+            <!-- Share text, images or documents into Pagoda. Shared content is only placed in the composer. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -94,8 +94,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
-            <!-- Lets the user choose Orbit as the phone's digital assistant (Settings > Default apps).
-                 The assist gesture only opens a fresh chat; Orbit never reads the screen. -->
+            <!-- Lets the user choose Pagoda as the phone's digital assistant (Settings > Default apps).
+                 The assist gesture only opens a fresh chat; Pagoda never reads the screen. -->
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -143,7 +143,7 @@
                 <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
-        <!-- "Ask Orbit" in the menu of selected text. The words only go into the message box. -->
+        <!-- "Ask Pagoda" in the menu of selected text. The words only go into the message box. -->
         <activity
             android:name=".ProcessTextActivity"
             android:exported="true"
@@ -157,7 +157,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <!-- "Ask Orbit" Quick Settings tile; it only opens a new chat in the app. -->
+        <!-- "Ask Pagoda" Quick Settings tile; it only opens a new chat in the app. -->
         <service
             android:name=".QuickChatTileService"
             android:exported="true"
@@ -168,7 +168,7 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <!-- "Ask Orbit" home-screen widget; its buttons only open the app (same actions as the shortcuts). -->
+        <!-- "Ask Pagoda" home-screen widget; its buttons only open the app (same actions as the shortcuts). -->
         <receiver
             android:name=".AskWidgetProvider"
             android:exported="false"
@@ -194,7 +194,7 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="true" />
-        <!-- WorkManager starts when a scheduled prompt needs it (OrbitApp), not with every start of Orbit. -->
+        <!-- WorkManager starts when a scheduled prompt needs it (OrbitApp), not with every start of Pagoda. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -206,7 +206,7 @@
                 tools:node="remove" />
         </provider>
         <!-- Hands the phone's camera app one temporary file to save a photo into ("Camera" in the
-             attach menu). Orbit never opens the camera itself, so it needs no CAMERA permission. -->
+             attach menu). Pagoda never opens the camera itself, so it needs no CAMERA permission. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

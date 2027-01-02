@@ -106,7 +106,7 @@ object AskPcProposals {
         SUGGESTIONS_FULL("too_many_pending_assistant_proposals", "3 suggestions are already waiting on your PC. Approve or deny those first."),
         REQUESTS_FULL("too_many_pending_approvals", "5 requests are already waiting on your PC. Approve or deny those first."),
         ACTION_NOT_ALLOWED("assistant_action_not_allowed", "Your PC only lets AI suggestions preview a file or list a folder."),
-        PAUSED("approvals_paused", "Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray."),
+        PAUSED("approvals_paused", "Your PC has paused new requests. Resume them from the Pagoda icon in the Windows tray."),
         OFFLINE("network_error", "Couldn't reach your PC. Check that your PC is on and sharing files, then try again."),
     }
 

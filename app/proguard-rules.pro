@@ -1,6 +1,6 @@
-# Orbit release build rules for R8 (shrink and optimize).
+# Pagoda release build rules for R8 (shrink and optimize).
 #
-# Orbit is open source, so renaming classes protects nothing and only makes crash reports harder to read.
+# Pagoda is open source, so renaming classes protects nothing and only makes crash reports harder to read.
 # Keep names and line numbers; R8 still removes unused code and resources and optimizes the rest.
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable

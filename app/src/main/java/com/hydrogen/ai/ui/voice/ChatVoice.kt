@@ -46,8 +46,8 @@ import com.hydrogen.ai.ui.rememberMessageSpeaker
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
- * Dictation and voice chat for the chat screen. Voice runs inside Orbit with the phone's own recognizer (on-device when
- * the phone can do it). No system popup. Orbit gets text back from the recognizer and never stores audio.
+ * Dictation and voice chat for the chat screen. Voice runs inside Pagoda with the phone's own recognizer (on-device when
+ * the phone can do it). No system popup. Pagoda gets text back from the recognizer and never stores audio.
  */
 internal class ChatVoice(
     private val context: Context,
@@ -337,7 +337,7 @@ internal class ChatVoice(
             onLive = if (live.offered.isEmpty()) null else ::chooseLive)
         if (live.choosing) LiveVoiceDialog(live.offered, onStart = ::startLive, onDismiss = { live.choosing = false })
         SideEffect { speaker.onFinished = { _, finished -> spokenReplyEnded(finished) } }
-        // The caption keeps Orbit's last spoken sentence after it stops talking.
+        // The caption keeps Pagoda's last spoken sentence after it stops talking.
         LaunchedEffect(speaker.caption) {
             val said = speaker.caption ?: return@LaunchedEffect
             if (chatting) { spoken = said; spokenInChat = true }

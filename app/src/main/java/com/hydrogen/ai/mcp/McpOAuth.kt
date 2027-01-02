@@ -48,7 +48,7 @@ internal data class McpSignIn(
     val expiresAt: Long? = null
 )
 
-/** A sign-in waiting for the browser. It is saved, because Android may end Orbit while the browser is open. */
+/** A sign-in waiting for the browser. It is saved, because Android may end Pagoda while the browser is open. */
 @Serializable
 internal data class PendingSignIn(
     val serverId: String,
@@ -65,7 +65,7 @@ enum class SignInTrouble { UNREACHABLE, NOT_OFFERED, NO_PKCE, REFUSED, CANCELLED
 class SignInProblem(val trouble: SignInTrouble) : IOException(trouble.name)
 
 /**
- * OAuth for a remote MCP server, as the MCP authorization spec describes it: find the sign-in server, register Orbit
+ * OAuth for a remote MCP server, as the MCP authorization spec describes it: find the sign-in server, register Pagoda
  * as a public client, then the authorization code flow in the browser. The browser comes back through an address any app
  * could claim, so the answer alone is worth nothing: PKCE and the state value tie it to this sign-in.
  */
@@ -77,7 +77,7 @@ internal class McpOAuth(private val redirect: String, private val now: () -> Lon
         val client = post(
             places.register ?: throw SignInProblem(SignInTrouble.NOT_OFFERED), "application/json",
             buildJsonObject {
-                put("client_name", "Orbit")
+                put("client_name", "Pagoda")
                 putJsonArray("redirect_uris") { add(redirect) }
                 putJsonArray("grant_types") { add("authorization_code"); add("refresh_token") }
                 putJsonArray("response_types") { add("code") }
@@ -202,7 +202,7 @@ internal class McpOAuth(private val redirect: String, private val now: () -> Lon
                 connection.readTimeout = TIMEOUT_MS
                 connection.instanceFollowRedirects = false
                 connection.setRequestProperty("Accept", "application/json")
-                connection.setRequestProperty("User-Agent", "Orbit")
+                connection.setRequestProperty("User-Agent", "Pagoda")
                 use(connection)
             }
         } finally {

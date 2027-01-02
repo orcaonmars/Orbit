@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Screens use Orbit's own dialogs, fields, notices, indicators, choices and icon sizes. Only `ui/components` and `ui/theme` build on the stock ones. */
+/** Screens use Pagoda's own dialogs, fields, notices, indicators, choices and icon sizes. Only `ui/components` and `ui/theme` build on the stock ones. */
 class SharedComponentsSourceTest {
     private val stock = mapOf(
         Regex("""\bAlertDialog\(""") to "OrbitDialog",

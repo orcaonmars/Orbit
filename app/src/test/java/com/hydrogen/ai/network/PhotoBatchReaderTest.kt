@@ -112,7 +112,7 @@ class PhotoBatchReaderTest {
         assertEquals(listOf(0f, 0.5f), progress.map { it.fraction })
 
         val sent = ready.request.messages.single()
-        assertTrue(sent.content.startsWith("Which receipt is biggest?\n\n[Orbit note: this message has 40 photos"))
+        assertTrue(sent.content.startsWith("Which receipt is biggest?\n\n[Pagoda note: this message has 40 photos"))
         assertTrue(sent.content.contains("Photos 1 to 20:\nPhoto 1: receipt, \$12."))
         assertTrue(sent.content.contains("Photos 21 to 40:\nPhoto 21: receipt, \$40."))
         // The answer request still carries every original photo; the packer makes its overview from them.
@@ -134,7 +134,7 @@ class PhotoBatchReaderTest {
         val packed = packer.pack(ready.request, 8, notesCoverAll = true)
         val final = packed.request.messages.single()
         assertEquals(8, final.attachments.size)
-        assertTrue(final.content.contains("[End of Orbit's photo notes]"))
+        assertTrue(final.content.contains("[End of Pagoda's photo notes]"))
         assertTrue(final.content, final.content.contains("aren't attached again; the notes above cover them."))
         assertFalse(final.content.contains("could not be included"))
     }
@@ -282,7 +282,7 @@ class PhotoBatchReaderTest {
                 assertEquals(name, listOf(1, 2), parts(service))
                 val message = (first as PhotoBatchReader.Outcome.Failed).failure.error.userMessage
                 assertTrue(message, message.endsWith("The provider may still count requests that didn't finish." +
-                    " This happened while Orbit was reading photos 21 to 40 of 60."))
+                    " This happened while Pagoda was reading photos 21 to 40 of 60."))
             } else {
                 assertEquals(name, listOf(1, 2, 3), parts(service))
                 val ready = first as PhotoBatchReader.Outcome.Ready
@@ -399,7 +399,7 @@ class PhotoBatchReaderTest {
         assertTrue(outcome is PhotoBatchReader.Outcome.Failed)
         val error = (outcome as PhotoBatchReader.Outcome.Failed).failure.error
         assertEquals(ProviderErrorCategory.OUT_OF_CREDITS, error.category)
-        assertTrue(error.userMessage, error.userMessage.endsWith("while Orbit was reading photos 21 to 40 of 60."))
+        assertTrue(error.userMessage, error.userMessage.endsWith("while Pagoda was reading photos 21 to 40 of 60."))
         assertEquals(2, service.sent.size)
     }
 

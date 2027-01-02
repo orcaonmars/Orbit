@@ -110,7 +110,7 @@ class PhoneEngineInstrumentation : Instrumentation() {
                     check(refusal is PhoneFailure && refusal.issue == PhoneIssue.FORMAT)
                 }
                 session.load(aliasedModel.absolutePath, 512)
-                check(session.metadata().first.contains("Orbit"))
+                check(session.metadata().first.contains("Pagoda"))
                 check(session.count("hello") > 0)
                 val six = StringBuilder()
                 session.generate("hello", 6) { six.append(it) }

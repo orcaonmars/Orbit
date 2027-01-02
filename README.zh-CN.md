@@ -1,11 +1,11 @@
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Pagoda" src="docs/brand/logo-on-light.svg"></picture>
 </p>
 
 <p align="center"><b>开源的 Android 聊天应用，可以使用任何模型，包括你电脑或手机上的模型。</b></p>
 
 <p align="center">
-  <a href="https://github.com/orcaonmars/Orbit/releases/latest">下载</a> · <a href="docs/INSTALL.md">安装指南（英文）</a> · <a href="docs/README.md">使用文档（英文）</a> · <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/README.zh-CN.md">Orbit Desktop</a> · <a href="README.md">English</a>
+  <a href="https://github.com/orcaonmars/Orbit/releases/latest">下载</a> · <a href="docs/INSTALL.md">安装指南（英文）</a> · <a href="docs/README.md">使用文档（英文）</a> · <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/README.zh-CN.md">Pagoda Desktop</a> · <a href="README.md">English</a>
 </p>
 
 <p align="center">
@@ -21,11 +21,11 @@
   <a href="docs/screenshots/readme/hero-4-models.png"><img width="24%" alt="选择服务商：Google Gemini、Anthropic、OpenAI、OpenRouter、Groq 和 Mistral" src="docs/screenshots/readme/hero-4-models.png"></a>
 </p>
 
-Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Gemini 密钥](https://aistudio.google.com/apikey)、OpenRouter 上的免费模型，或[电脑上的 LM Studio 或 Ollama（英文）](docs/OLLAMA.md)开始。也支持[许多其他服务商（英文）](docs/PROVIDERS.md)和你自己的服务器；不用设置，就能先看一个虚构的示例。没有 Orbit 账号，也没有遥测：对话保存在手机上，只会发送给你选择的服务。
+Pagoda（原名 Orbit）是一款聊天应用，模型由你选择。可以从免费的 [Google Gemini 密钥](https://aistudio.google.com/apikey)、OpenRouter 上的免费模型，或[电脑上的 LM Studio 或 Ollama（英文）](docs/OLLAMA.md)开始。也支持[许多其他服务商（英文）](docs/PROVIDERS.md)和你自己的服务器；不用设置，就能先看一个虚构的示例。没有 Pagoda 账号，也没有遥测：对话保存在手机上，只会发送给你选择的服务。
 
 ## 下载
 
-在 Android 8.0 或更高版本的手机上打开[最新版本](https://github.com/orcaonmars/Orbit/releases/latest)，下载并打开 `.apk` 文件。想收到更新提醒，可以改用 [Obtainium（英文）](docs/INSTALL.md#with-obtainium)添加 Orbit。如果 Android 阻止安装，请看[安装指南（英文）](docs/INSTALL.md)。
+在 Android 8.0 或更高版本的手机上打开[最新版本](https://github.com/orcaonmars/Orbit/releases/latest)，下载并打开 `.apk` 文件。想收到更新提醒，可以改用 [Obtainium（英文）](docs/INSTALL.md#with-obtainium)添加 Pagoda。如果 Android 阻止安装，请看[安装指南（英文）](docs/INSTALL.md)。
 
 想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/Orbit`。其他校验方法见[安全说明（英文）](SECURITY.md#verify-a-download)。
 
@@ -34,11 +34,11 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 - **一条消息读取 200 张截图。** 点按回答中的 **photo 37**，就能打开那张照片核对。
 - **比较回答。** 在同一个对话里询问最多四个模型。
 - **把收据整理成表格。** 对照照片核对，再保存为 CSV。
-- **在电脑上运行 Fleet。** [配对 Orbit Desktop（英文）](docs/PAIRING.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
+- **在电脑上运行 Fleet。** [配对 Pagoda Desktop（英文）](docs/PAIRING.md#pair-a-pc)，发起任务、批准计划，并查看完成的工作。
 - **不联网也能用**，[在手机上运行模型（英文）](docs/PHONE-MODELS.md)，公式和图表也在手机上绘制。
-- **带上已有的对话**，可从 ChatGPT、Claude、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入。
+- **带上已有的对话**，可从 ChatGPT、Claude、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Pagoda Desktop 导入。
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Pagoda 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
 
 *画面来自真实应用，票价为虚构，回复为模拟，省略了部分等待时间。*
 
@@ -46,7 +46,7 @@ Orbit 是一款聊天应用，模型由你选择。可以从免费的 [Google Ge
 
 <p align="center">
   <a href="docs/screenshots/readme/receipts.png"><img width="24%" alt="三张收据整理成的表格和总额，每行都链接到对应的照片" src="docs/screenshots/readme/receipts.png"></a>
-  <a href="docs/screenshots/readme/import.png"><img width="24%" alt="设置中的导入对话，可从 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Orbit Desktop 导入" src="docs/screenshots/readme/import.png"></a>
+  <a href="docs/screenshots/readme/import.png"><img width="24%" alt="设置中的导入对话，可从 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 或 Pagoda Desktop 导入" src="docs/screenshots/readme/import.png"></a>
   <a href="docs/screenshots/readme/fleet-remote.png"><img width="24%" alt="已配对电脑上完成的 Fleet 运行：两项任务，2.00 美元用了 0.31 美元，可查看改动" src="docs/screenshots/readme/fleet-remote.png"></a>
   <a href="docs/screenshots/readme/light.png"><img width="24%" alt="浅色主题：比较两个手机套餐的回答" src="docs/screenshots/readme/light.png"></a>
 </p>

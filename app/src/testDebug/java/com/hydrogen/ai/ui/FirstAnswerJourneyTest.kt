@@ -330,7 +330,7 @@ class FirstAnswerJourneyTest {
         val authPage = pages.last()
         assertFalse("A code to paste has no address to return to", authPage.contains("callback_url"))
         assertTrue(authPage.startsWith("https://openrouter.ai/auth?"))
-        assertTrue(authPage.contains("key_label=Orbit"))
+        assertTrue(authPage.contains("key_label=Pagoda"))
         enterCode(ONE_TIME_CODE)
         shown(hasText("Check the limit again"))
         assertEquals(listOf(ONE_TIME_CODE), exchanges.toList())

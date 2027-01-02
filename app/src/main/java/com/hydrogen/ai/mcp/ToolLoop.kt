@@ -41,7 +41,7 @@ internal class ToolLoop(
     private val mayGoOn: () -> Boolean = { true },
     /** An earlier attempt at this reply ran a tool: ask about every one, even those always allowed. */
     private val askAll: Boolean = false,
-    /** Models that turned tools down since Orbit started, so they aren't asked twice. */
+    /** Models that turned tools down since Pagoda started, so they aren't asked twice. */
     private val without: MutableSet<String> = mutableSetOf(),
     private val turnedDown: () -> Unit = {}
 ) {
@@ -70,7 +70,7 @@ internal class ToolLoop(
                 val words = if (delta.textDelta.isNotEmpty() && !said) { said = true; gap(text) + delta.textDelta } else delta.textDelta
                 val thoughts = if (delta.thinkingDelta.isNotEmpty() && !thought) { thought = true; gap(thinking) + delta.thinkingDelta }
                     else delta.thinkingDelta
-                // Requests for tools are shown once Orbit has decided on them. Services reuse their IDs, and the chat merges by ID.
+                // Requests for tools are shown once Pagoda has decided on them. Services reuse their IDs, and the chat merges by ID.
                 onDelta(delta.copy(textDelta = words, thinkingDelta = thoughts, toolCalls = emptyList()))
             }
             if (result is ChatDispatchResult.Failure) {
@@ -157,9 +157,9 @@ internal class ToolLoop(
             if (now == null || now.first.url != server.url || now.second.choice == ToolChoice.DENY ||
                 now.second.copy(choice = tool.choice) != tool) return refuse("This tool changed while the person was asked.")
         }
-        // Saved as used before it is: if Orbit closes halfway, the next attempt knows to ask.
+        // Saved as used before it is: if Pagoda closes halfway, the next attempt knows to ask.
         note(executed = true)
-        if (!keep()) return refuse("Orbit couldn't save the chat.")
+        if (!keep()) return refuse("Pagoda couldn't save the chat.")
         onDelta(StreamDelta(notice = "Running the tool ${tool.name}"))
         return try {
             val result = servers.call(server.id, tool.name, arguments)
@@ -192,10 +192,10 @@ internal class ToolLoop(
         private const val MAX_NAME = 64
         private const val MAX_DESCRIPTION = 1_000
         private const val MAY_HAVE_RUN = "It may have run anyway. Don't use it again for the same thing without asking the person."
-        internal const val CAP_REACHED = "This chat reached its spending cap, so Orbit stopped before the next step."
+        internal const val CAP_REACHED = "This chat reached its spending cap, so Pagoda stopped before the next step."
         internal const val NEVER_ANSWERED = "The model kept asking for tools and never answered. Tap Try again, or ask for something smaller."
 
-        /** Stands for a server's ID in Orbit's own tool. */
+        /** Stands for a server's ID in Pagoda's own tool. */
         private const val OWN = ""
 
         private fun visualProblem(argumentsJson: String): String? = try {
@@ -230,7 +230,7 @@ internal class ToolLoop(
             (error.httpStatus == null || error.httpStatus in 400..499) && noTools.containsMatchIn(error.technicalDetail + "\n" + error.userMessage)
 
         internal fun shortened(text: String): String = whole(text, MAX_ANSWER).let {
-            if (it.length == text.length) it else "$it\n\n(Orbit left out the rest: ${text.length - it.length} more characters.)"
+            if (it.length == text.length) it else "$it\n\n(Pagoda left out the rest: ${text.length - it.length} more characters.)"
         }
 
         /** Never ends on half an emoji. */

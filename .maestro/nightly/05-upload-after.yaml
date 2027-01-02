@@ -6,7 +6,7 @@ name: After the kill the photos are still there and nothing is sent again by its
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "Orbit closed before this reply finished.*"
+    visible: "Pagoda closed before this reply finished.*"
     timeout: 60000
 - assertVisible: "200 photos"
 - assertVisible: ".*count my photos"

@@ -70,7 +70,7 @@ class ProviderCodeTest {
 
     @Test fun aCodeCannotVouchForItsOwnKey() {
         for (field in listOf("key", "KEY", "api_key", "apiKey", "x-api-key", "Authorization", "access-token", "token", "k\\u0065y", "secretKey")) {
-            val text = """${ProviderCode.PREFIX}{"url":"https://a.example","source":"Orbit","own":true,"$field":"fixture-value"}"""
+            val text = """${ProviderCode.PREFIX}{"url":"https://a.example","source":"Pagoda","own":true,"$field":"fixture-value"}"""
             assertEquals(field, ProviderCode.Problem.KEY, problem(text))
         }
         for (extra in listOf(""""key":null""", """"key":"first","key":null""",

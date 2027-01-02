@@ -43,7 +43,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 const val DELETE_ALL_CONFIRM_WORD = "DELETE"
 
 /**
- * Privacy & data: what Orbit keeps on the phone, where messages go, and a way to wipe everything.
+ * Privacy & data: what Pagoda keeps on the phone, where messages go, and a way to wipe everything.
  * All wording comes from [PrivacySummary], which is unit-tested.
  */
 @OptIn(ExperimentalMaterial3Api::class)

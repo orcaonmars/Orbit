@@ -153,7 +153,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         } else {
             // A grid or tile failed. Don't describe the planned ranges as complete; name the gaps instead.
             val gaps = images.indices.filter { images[it].id in notSent }.map { firstPhotoNumber + it }
-            "[Orbit note: ${if (gaps.size == 1) "photo" else "photos"} ${ImageSheetPlanner.numberList(gaps)} could not be " +
+            "[Pagoda note: ${if (gaps.size == 1) "photo" else "photos"} ${ImageSheetPlanner.numberList(gaps)} could not be " +
                 "attached" + (if (notesCoverAll) "; see the notes above.]" else ". Do not guess at missing photos.]")
         }
         val sentAttachments = plan.singles.filterNot { it.id in unreadable } + sheets

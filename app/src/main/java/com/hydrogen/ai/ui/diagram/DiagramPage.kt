@@ -67,7 +67,7 @@ internal object DiagramFiles {
     }
 }
 
-/** For the pages Orbit makes itself: scripts run, and the network, files, content providers, storage and pop-ups are off. */
+/** For the pages Pagoda makes itself: scripts run, and the network, files, content providers, storage and pop-ups are off. */
 @SuppressLint("SetJavaScriptEnabled")
 internal fun WebSettings.closeOff() {
     javaScriptEnabled = true
@@ -92,7 +92,7 @@ internal fun WebSettings.closeOff() {
 }
 
 /**
- * The page that turns Mermaid text or a Vega-Lite chart into a picture. It holds only Orbit's bundled files: the network,
+ * The page that turns Mermaid text or a Vega-Lite chart into a picture. It holds only Pagoda's bundled files: the network,
  * files, content providers, storage and navigation are all off, and every request but the known ones is refused. The
  * drawing goes in as data through a message port, and only "it worked" and a size come back. It is hidden, unless
  * [onScreen] is set: then [show] puts one drawing on it for the reader to zoom.
@@ -133,7 +133,7 @@ internal class DiagramPage(context: Context, onScreen: Boolean = false) {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 gone = true
                 answer?.complete(null)
-                // True keeps Orbit running: only the diagram is lost.
+                // True keeps Pagoda running: only the diagram is lost.
                 return true
             }
         }

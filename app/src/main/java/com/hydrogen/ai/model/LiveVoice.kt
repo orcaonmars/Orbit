@@ -17,7 +17,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The speech models Orbit can talk to live, with OpenAI's published rates (read on 2026-12-23).
+ * The speech models Pagoda can talk to live, with OpenAI's published rates (read on 2026-12-23).
  * Rates are billionths of a USD per token.
  */
 enum class LiveModel(
@@ -46,7 +46,7 @@ enum class LiveModel(
     }
 }
 
-/** What the service charged for one spoken answer. [nanoUsd] is Orbit's estimate at the published rates. */
+/** What the service charged for one spoken answer. [nanoUsd] is Pagoda's estimate at the published rates. */
 data class LiveCost(val input: Int?, val output: Int?, val cached: Int?, val nanoUsd: Long?)
 
 sealed interface LiveEvent {
@@ -65,7 +65,7 @@ sealed interface LiveEvent {
     data object Other : LiveEvent
 }
 
-/** The messages of OpenAI's Realtime API that Orbit uses. No network and no audio, so tests cover all of it. */
+/** The messages of OpenAI's Realtime API that Pagoda uses. No network and no audio, so tests cover all of it. */
 object LiveProtocol {
     const val SAMPLE_RATE = 24_000
     const val TRANSCRIBER = "gpt-transcribe"

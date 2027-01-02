@@ -54,8 +54,8 @@ private typealias Operation = suspend DeskClient.() -> Unit
 // Three foreground retries per explicit connection, well below the v1 handshake limits.
 private val reconnectDelays = listOf(2_000L, 6_000L, 18_000L)
 private const val CHECK_TASK = "Your last action may have reached the PC. Check the task before sending again."
-private const val STALE_PAIR = "This pairing changed. Reopen Orbit Desktop on your phone to check it."
-private const val OFFLINE = "Can't reach your PC. Wake it, open Orbit Desktop and check Wi-Fi or Tailscale."
+private const val STALE_PAIR = "This pairing changed. Reopen Pagoda Desktop on your phone to check it."
+private const val OFFLINE = "Can't reach your PC. Wake it, open Pagoda Desktop and check Wi-Fi or Tailscale."
 
 private fun Exception.isNetworkLoss() = when (this) {
     is DeskRefusal -> false
@@ -265,7 +265,7 @@ internal class DeskController(
                                 error is DeskRefusal -> error.reason
                                 error is DeskFailure && !error.network -> error.description
                                 network -> OFFLINE
-                                else -> "Orbit couldn't verify your PC. Check the pairing there."
+                                else -> "Pagoda couldn't verify your PC. Check the pairing there."
                             }
                             problem = if (interrupted) "$reason $CHECK_TASK" else reason
                             break
@@ -645,10 +645,10 @@ internal class DeskController(
                 reads.read()
             } catch (refusal: DeskRefusal) {
                 val message = when (refusal.code) {
-                    "denied" -> "Your PC didn’t share that item. Check that Orbit is open and the folder is still shared."
+                    "denied" -> "Your PC didn’t share that item. Check that Pagoda is open and the folder is still shared."
                     "not-found" -> "This request expired or sharing changed. Choose a folder again."
                     "busy", "rate-limited" -> "Your PC is busy. Wait a few seconds and try again."
-                    "unsupported" -> "Update Orbit Desktop to review files."
+                    "unsupported" -> "Update Pagoda Desktop to review files."
                     "" -> refusal.reason
                     else -> "Your PC couldn’t return that item. Try a fresh request."
                 }

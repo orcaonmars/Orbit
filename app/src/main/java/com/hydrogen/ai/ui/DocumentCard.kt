@@ -117,7 +117,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         }
     }
     var makingWord by remember { mutableStateOf(false) }
-    // Kept with the screen, because Android may end Orbit while the file picker is open.
+    // Kept with the screen, because Android may end Pagoda while the file picker is open.
     var wordPath by rememberSaveable { mutableStateOf<String?>(null) }
     val wordLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WordExport.MIME)) { uri ->
         val file = wordPath?.let(::File)

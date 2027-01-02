@@ -205,7 +205,7 @@ class PromptLibraryContractTest {
         val truncated = PromptPackCodec.PREFIX + token.take(token.length / 2)
         assertEquals("The prompt pack is damaged.", packError(truncated))
 
-        assertEquals("This prompt pack is from a newer Orbit version.", packError("orbit-prompts:v2:abc"))
+        assertEquals("This prompt pack is from a newer Pagoda version.", packError("orbit-prompts:v2:abc"))
 
         val mixed = rawPack("{\"prompts\":[{\"title\":\"Ok\",\"text\":\"Fine\"},{\"title\":\"Empty\",\"text\":\"    \"}]}")
         val result = PromptPackCodec.decode(mixed)

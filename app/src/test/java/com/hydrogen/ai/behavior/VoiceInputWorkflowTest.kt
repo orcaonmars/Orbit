@@ -87,7 +87,7 @@ class VoiceInputWorkflowTest {
             draft = VoiceInputPolicy.mergeIntoDraft(draft, VoiceInputPolicy.bestTranscript(listOf(piece))!!)
         }
         assertEquals("我想订一张机票", draft)
-        assertEquals("我想订一张机票 Orbit", VoiceInputPolicy.mergeIntoDraft(draft, "Orbit"))
+        assertEquals("我想订一张机票 Pagoda", VoiceInputPolicy.mergeIntoDraft(draft, "Pagoda"))
         assertEquals("きょうはカレー", VoiceInputPolicy.mergeIntoDraft("きょうは", "カレー"))
         assertEquals("예약 해줘", VoiceInputPolicy.mergeIntoDraft("예약", "해줘"))
         assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))

@@ -71,7 +71,7 @@ internal class DeskTestPeer : AutoCloseable {
                 val body = ByteArray(frame.size)
                 val count = state.readMessage(frame, 0, frame.size, body, 0)
                 val payload = parseDeskJson(body.copyOf(count))
-                check(payload.number("v") == 1L && payload.string("device") == "Orbit Android")
+                check(payload.number("v") == 1L && payload.string("device") == "Pagoda Android")
                 check(!payload.toString().contains(code))
                 if (hangUp) return
                 val phone = ByteArray(32).also { state.remotePublicKey.getPublicKey(it, 0) }
@@ -113,7 +113,7 @@ internal class DeskTestPeer : AutoCloseable {
                     val chats = (if (chatSync) ""","chatSync":true""" else "") + (if (settingsApprovals) ""","settingsApprovals":true""" else "") + (if (pcModels) ""","pcModels":true""" else "") + if (pullRequests) ""","pullRequests":true""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
                     val programs = if (programReview) ""","fleetLeadProgramReview":true""" else ""
-                    val result = """{"protocol":1$programs$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
+                    val result = """{"protocol":1$programs$page$files$lead$start$decide$chats,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Pagoda Android"},"folders":$folders}"""
                     if (fixtureLeadTimelineAvailability == null) endpoint.reply(result)
                     else endpoint.reply(JsonObject(Json.parseToJsonElement(result).jsonObject +
                         ("fleetLeadTimeline" to fixtureLeadTimelineAvailability)))

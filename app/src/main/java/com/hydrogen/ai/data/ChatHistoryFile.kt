@@ -17,7 +17,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.PriorityQueue
 
-/** A foreign archive is not an Orbit backup. Only explicitly selected text fields enter a new chat. */
+/** A foreign archive is not a Pagoda backup. Only explicitly selected text fields enter a new chat. */
 internal object ChatHistoryFile {
     /**
      * [files] and [steps] are what the new chats had and a text import leaves behind: attachments and tool steps.
@@ -32,12 +32,12 @@ internal object ChatHistoryFile {
     private class ChatTooLong : IOException()
     /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
     class CutShort(cause: Throwable) : IOException(cause)
-    /** A share code from Orbit Desktop that is incomplete or changed. */
+    /** A share code from Pagoda Desktop that is incomplete or changed. */
     class DamagedCode : IOException()
-    /** A share code from a newer Orbit Desktop than this phone can read. */
+    /** A share code from a newer Pagoda Desktop than this phone can read. */
     class NewerCode : IOException()
 
-    /** Orbit Desktop's "Copy share code": this prefix, then an Orbit chat backup as base64url JSON. */
+    /** Pagoda Desktop's "Copy share code": this prefix, then a Pagoda chat backup as base64url JSON. */
     const val CODE_PREFIX = "orbit-chat:v1:"
     private const val MAX_CODE = 27_000_000
 
@@ -122,7 +122,7 @@ internal object ChatHistoryFile {
 
     private fun read(reader: JsonReader, found: Found, now: Long, checkActive: () -> Unit) {
         if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-            // Orbit Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
+            // Pagoda Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
             // Chatbox and Cherry Studio also write one object, with names of their own.
             reader.objectChats(found, now, checkActive)
         } else {
@@ -317,7 +317,7 @@ internal object ChatHistoryFile {
     }
 
     /**
-     * Orbit Desktop's "Export as JSON": {format: "orbit-chat-export", version: 1, title, updated (ms), messages: [{role, text}]},
+     * Pagoda Desktop's "Export as JSON": {format: "orbit-chat-export", version: 1, title, updated (ms), messages: [{role, text}]},
      * or the backup inside its share code: {format: "hydrogen-chat-backup", version: 1,
      * conversations: [{id, title, updatedAtEpochMs, messages: [{role, content, status}]}]}. A null entry had nothing readable.
      */

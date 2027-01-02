@@ -128,7 +128,7 @@ class ChatViewModelReadinessTest {
     @Test
     fun aSavedServiceThatCannotBeRestoredIsReportedUntilThePersonChooses() = runTest(testDispatcher) {
         val current = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = "https://second.example", modelId = "second-model")
-        // Plain http to a public address: older data can hold it, Orbit no longer connects to it.
+        // Plain http to a public address: older data can hold it, Pagoda no longer connects to it.
         val stale = com.hydrogen.ai.model.ChatConnectionPreference(
             ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://first.example", "first-model")
         val good = com.hydrogen.ai.model.ChatConnectionPreference.capture(current)!!

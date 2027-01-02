@@ -79,7 +79,7 @@ internal fun JsonObject.syncEvent(): Result<List<SyncedChat>?>? =
 
 private const val PC_OFF = "denied"
 
-/** Keeps chosen chats the same on this phone and one paired PC while Orbit is open. */
+/** Keeps chosen chats the same on this phone and one paired PC while Pagoda is open. */
 internal class ChatSync(
     private val chats: SyncChats,
     private val store: ChatSyncStore,
@@ -192,7 +192,7 @@ internal class ChatSync(
                     }
                     if (!active(session)) return@connect
                     failures = 0
-                    if (!info.chatSync) throw DeskRefusal("Update Orbit on your PC to sync chats.", "unsupported")
+                    if (!info.chatSync) throw DeskRefusal("Update Pagoda on your PC to sync chats.", "unsupported")
                     serve(link, events)
                 }
             } catch (cancelled: CancellationException) {

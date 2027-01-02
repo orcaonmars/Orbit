@@ -1,6 +1,5 @@
-- Use Orbit Desktop from your phone: start a Fleet task, answer its questions, approve a plan and review finished work.
+- Orbit is now called Pagoda, and you can use it in Simplified Chinese. Your chats, keys and settings stay as they were.
+- Use Pagoda Desktop from your phone: start a Fleet task, answer its questions, approve a plan and review finished work.
 - See formulas and diagrams drawn in a reply. They are drawn on the phone and need no internet.
 - Turn a batch of receipt photos into a table, check it, and save it as CSV.
-- Bring your chats over from ChatGPT or Orbit Desktop.
-- Use the app in Simplified Chinese.
-- A chat is no longer sent a second time after a server error.
+- Bring your chats over from ChatGPT or Pagoda Desktop.

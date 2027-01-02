@@ -52,7 +52,7 @@ class AboutOrbitTest {
         assertTrue("found no dependencies in build.gradle.kts", shipped.size >= 5)
         val credited = AboutOrbit.LIBRARIES.flatMap { it.modules }.toSet()
         assertEquals("Add a credit in AboutOrbit.LIBRARIES", emptySet<String>(), shipped - credited)
-        assertEquals("Remove credits for libraries Orbit no longer ships", emptySet<String>(), credited - shipped)
+        assertEquals("Remove credits for libraries Pagoda no longer ships", emptySet<String>(), credited - shipped)
     }
 
     @Test fun theAppLicenseMatchesTheRepositoryLicense() {
@@ -60,7 +60,7 @@ class AboutOrbitTest {
         assertTrue(repositoryLicense.startsWith("Copyright (c) 2026 Orcaonmars\n"))
         assertTrue(Regex("GNU AFFERO GENERAL PUBLIC LICENSE\\s+Version 3,").containsMatchIn(repositoryLicense))
         assertEquals("The app must ship the same text", repositoryLicense, File("src/main/res/raw/agpl_3_0.txt").readText().replace("\r\n", "\n"))
-        assertEquals("Orbit itself is free software under the ${AboutOrbit.AGPL_3}.", AboutOrbit.ORBIT_LICENSE_LINE)
+        assertEquals("Pagoda itself is free software under the ${AboutOrbit.AGPL_3}.", AboutOrbit.ORBIT_LICENSE_LINE)
         val strings = File("src/main/res/values/strings.xml").readText()
         assertTrue(strings.contains("<string name=\"about_app_license\">${AboutOrbit.ORBIT_LICENSE_LINE}</string>"))
         assertEquals(AboutOrbit.MIT, AboutOrbit.LIBRARIES.single { "noise" in it.modules }.license)
@@ -92,7 +92,7 @@ class AboutOrbitTest {
         assertTrue(notice.contains("THE SOFTWARE IS PROVIDED"))
     }
 
-    /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */
+    /** The code package keeps the app's first name, which nobody using or installing Pagoda should meet. */
     @Test fun theFirstNameIsNotShownAnywhere() {
         val text = setOf("xml", "txt", "md", "html")
         val files = listOf("src/main/res", "src/main/assets", "src/debug/res", "../docs", "../fastlane")

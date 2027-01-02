@@ -2,7 +2,7 @@ package com.hydrogen.ai.model
 
 /**
  * What TalkBack says for one chat message: who said it, when, and what it contains, e.g.
- * "Orbit, 2 minutes ago, 1 code block: Here is the fix…". Markdown symbols are stripped by
+ * "Pagoda, 2 minutes ago, 1 code block: Here is the fix…". Markdown symbols are stripped by
  * [SpeakableText] so nobody hears "asterisk asterisk".
  */
 object MessageA11y {
@@ -37,7 +37,7 @@ object MessageA11y {
     object English : Words {
         override fun speaker(role: MessageRole): String = when (role) {
             MessageRole.USER -> "You"
-            MessageRole.ASSISTANT -> "Orbit"
+            MessageRole.ASSISTANT -> "Pagoda"
             MessageRole.SYSTEM -> "Instructions"
         }
         override val error = "error"
@@ -113,7 +113,7 @@ object MessageA11y {
             .withLocale(java.util.Locale.getDefault())
             .format(java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()))
 
-    /** "Orbit, 2 minutes ago, 1 code block, 2 attachments" — everything except the message text. */
+    /** "Pagoda, 2 minutes ago, 1 code block, 2 attachments" — everything except the message text. */
     fun header(
         role: MessageRole,
         content: String,

@@ -77,11 +77,11 @@ class PhotoLabelsTest {
     @Test fun gapsAreNamedInsteadOfOnlyCounted() = runTest {
         val tile = DispatchImagePacker(Grids(unreadable = setOf("p3"))).pack(request(user("u", photos(8))), 2)
         assertTrue(tile.request.messages.single().content.endsWith(
-            "[Orbit note: photo 3 could not be attached. Do not guess at missing photos.]"))
+            "[Pagoda note: photo 3 could not be attached. Do not guess at missing photos.]"))
         val grid = DispatchImagePacker(Grids(unreadable = setOf("p1"), failFrom = 5))
             .pack(request(user("u", photos(8))), 2, notesCoverAll = true)
         assertTrue(grid.request.messages.single().content.endsWith(
-            "[Orbit note: photos 1 and 5 to 8 could not be attached; see the notes above.]"))
+            "[Pagoda note: photos 1 and 5 to 8 could not be attached; see the notes above.]"))
         assertEquals(listOf("Photos 1 to 4:" to "grid1"), labels(grid.request))
     }
 

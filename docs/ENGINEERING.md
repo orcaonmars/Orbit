@@ -1,8 +1,8 @@
 # What happened after Send?
 
-Suppose someone sends a note from Orbit on Android: “Check for duplicate refunds.” Wi-Fi drops before the phone receives a reply. Did Orbit Desktop get the note?
+Suppose someone sends a note from Pagoda on Android: “Check for duplicate refunds.” Wi-Fi drops before the phone receives a reply. Did Pagoda Desktop get the note?
 
-The phone cannot tell. That uncertainty shaped four decisions in Orbit.
+The phone cannot tell. That uncertainty shaped four decisions in Pagoda.
 
 ## Phone steering: leave an uncertain action alone
 
@@ -10,7 +10,7 @@ The phone and PC pair directly over an [encrypted connection](https://github.com
 
 ## Fleet: preserve both numbers
 
-How can a task run six turns with a five-turn limit? Someone authorized a follow-up. Rejecting that row would hide valid work; raising the displayed limit would rewrite the decision. Orbit shows **6 turns · limit 5**. The JVM test `DeskFleetTest` checks that case alongside malformed counts and duplicate task IDs.
+How can a task run six turns with a five-turn limit? Someone authorized a follow-up. Rejecting that row would hide valid work; raising the displayed limit would rewrite the decision. Pagoda shows **6 turns · limit 5**. The JVM test `DeskFleetTest` checks that case alongside malformed counts and duplicate task IDs.
 
 ## Drive: keep control on the PC
 
@@ -18,6 +18,6 @@ Sending a suggestion does not grant control of a Windows app. A Fleet question a
 
 ## Streaming: keep what arrived
 
-Preserving order matters even before a reply starts. At 32 photos per round, Orbit reads 40 photos in two equal groups of 20. The final request combines numbered notes with an overview. During a streamed reply, a timeout preserves accepted text and marks the interruption. An unfinished trailing event stays out. `PhotoReadingPlanTest` checks coverage and order; `SseStreamRecoveryTest` splits text into single bytes and cancels a blocked read.
+Preserving order matters even before a reply starts. At 32 photos per round, Pagoda reads 40 photos in two equal groups of 20. The final request combines numbered notes with an overview. During a streamed reply, a timeout preserves accepted text and marks the interruption. An unfinished trailing event stays out. `PhotoReadingPlanTest` checks coverage and order; `SseStreamRecoveryTest` splits text into single bytes and cancels a blocked read.
 
 The practical distinction is direction. Preserve what someone has already received. Don’t silently repeat what they tried to send.

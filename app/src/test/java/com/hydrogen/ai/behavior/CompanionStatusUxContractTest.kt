@@ -63,7 +63,7 @@ class CompanionStatusUxContractTest {
 
         val checked = snapshot(status = "paired", workEnabled = true, roots = 2, pairedPhones = 1)
         assertEquals(
-            listOf("Connected to your PC.", "Orbit can ask to look inside 2 shared folders, read-only."),
+            listOf("Connected to your PC.", "Pagoda can ask to look inside 2 shared folders, read-only."),
             CompanionStatusText.summary(true, checked)
         )
         assertEquals(safeNote, CompanionStatusText.safetyNote(checked))
@@ -91,7 +91,7 @@ class CompanionStatusUxContractTest {
 
     @Test
     fun pairedHealthStatusIsMatchedRegardlessOfLetterCase() {
-        val expected = listOf("Connected to your PC.", "Orbit can ask to look inside 1 shared folder, read-only.")
+        val expected = listOf("Connected to your PC.", "Pagoda can ask to look inside 1 shared folder, read-only.")
         for (status in listOf("paired", "PAIRED", "Paired")) {
             val health = snapshot(status = status, workEnabled = true, roots = 1, pairedPhones = 1)
             assertEquals(status, expected, CompanionStatusText.summary(true, health))

@@ -82,7 +82,7 @@ class StartupRecoveryAllocationTest {
         fun detail(text: String) = reconcileInterruptedConversations(listOf(com.hydrogen.ai.model.Conversation("c", "C", 1L, 1L, messages = listOf(
             com.hydrogen.ai.model.ChatMessage("m", "m", com.hydrogen.ai.model.MessageRole.ASSISTANT, text, 1L,
                 status = com.hydrogen.ai.model.MessageStatus.STREAMING)))), 2L).first.single().messages.single().error?.technicalDetail
-        org.junit.Assert.assertEquals("The reply stopped when Orbit closed. The text above is what arrived.", detail("Half"))
-        org.junit.Assert.assertEquals("The reply stopped when Orbit closed. None of it had arrived.", detail(""))
+        org.junit.Assert.assertEquals("The reply stopped when Pagoda closed. The text above is what arrived.", detail("Half"))
+        org.junit.Assert.assertEquals("The reply stopped when Pagoda closed. None of it had arrived.", detail(""))
     }
 }

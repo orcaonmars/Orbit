@@ -176,7 +176,7 @@ internal class PcModelBackend(
     }
 
     companion object {
-        // The PC's own limits, see "Chatting with the PC's models" in Orbit Desktop's docs/PROTOCOL.md.
+        // The PC's own limits, see "Chatting with the PC's models" in Pagoda Desktop's docs/PROTOCOL.md.
         private const val MAX_TURNS = 1_000
         private const val MAX_TEXT = 1_000_000
         private const val MAX_SYSTEM = 100_000

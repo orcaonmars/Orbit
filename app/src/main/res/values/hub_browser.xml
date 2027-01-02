@@ -26,7 +26,7 @@
     <string name="hub_browser_licence">View %1$s licence</string>
     <string name="hub_browser_licence_check">Check licence on Hugging Face</string>
     <string name="hub_browser_download">Download %1$s</string>
-    <string name="privacy_card_model_browser">When you browse Hugging Face models in Orbit, the app contacts only huggingface.co.</string>
+    <string name="privacy_card_model_browser">When you browse Hugging Face models in Pagoda, the app contacts only huggingface.co.</string>
     <string name="hub_browser_browse">Browse Hugging Face</string>
     <string name="hub_browser_browse_hint">Find GGUF models to use on this phone.</string>
     <string name="hub_browser_search">Search or paste a model link</string>

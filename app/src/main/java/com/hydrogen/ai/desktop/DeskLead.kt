@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** The longest note Orbit Desktop takes with a request for a new plan. */
+/** The longest note Pagoda Desktop takes with a request for a new plan. */
 internal const val LEAD_NOTE_LIMIT = 500
 internal const val LEAD_CHANGED = "This run changed. Review its latest plan or status."
 internal const val LEAD_DENIED = "Your PC didn’t accept this. Refresh, then review the latest plan or check the run there."

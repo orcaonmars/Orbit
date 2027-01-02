@@ -35,7 +35,7 @@ class UpdateCheckTest {
     private val shown = mutableListOf<String>()
     private var canShow = true
 
-    /** A new one each time, as after Orbit was closed. */
+    /** A new one each time, as after Pagoda was closed. */
     private fun updates() = UpdateCheck(prefs, "1.2.0", { now }, { calls++; reply() }) { if (canShow) shown += it; canShow }
 
     @Test fun nothingIsAskedOfGitHubBeforeAYesOrAfterANo() = runBlocking {
@@ -153,7 +153,7 @@ class UpdateCheckTest {
         assertEquals("v1.3.0", tag)
         assertEquals("GET /latest HTTP/1.1", sent.first())
         val headers = sent.drop(1).associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
-        assertEquals("Orbit", headers["user-agent"])
+        assertEquals("Pagoda", headers["user-agent"])
         assertEquals("application/vnd.github+json", headers["accept"])
         assertEquals(setOf("user-agent", "accept", "host", "connection"), headers.keys)
     }
@@ -210,7 +210,7 @@ class UpdateCheckTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         assertTrue(UpdateNotification(app).show("1.3.0"))
         val notice = manager.activeNotifications.single().notification
-        assertEquals("Orbit 1.3.0 is available", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals("Pagoda 1.3.0 is available", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertTrue(notice.contentIntent.isImmutable)
         notice.contentIntent.send()
         val opened = shadowOf(app).nextStartedActivity

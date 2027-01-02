@@ -149,8 +149,8 @@ jobs:
             exit 1
           fi
           mkdir -p release-files
-          cp "$apk" "release-files/Orbit-Android-$VERSION.apk"
-          (cd release-files && sha256sum "Orbit-Android-$VERSION.apk" > SHA256SUMS.txt)
+          cp "$apk" "release-files/Pagoda-Android-$VERSION.apk"
+          (cd release-files && sha256sum "Pagoda-Android-$VERSION.apk" > SHA256SUMS.txt)
           echo "Signing certificate SHA-256: $certificate" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the release files
@@ -229,5 +229,5 @@ jobs:
           python3 .github/scripts/release_notes.py "$VERSION" release-files/SHA256SUMS.txt > "$RUNNER_TEMP/notes.md"
           cd release-files
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Orbit for Android $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            "Orbit-Android-$VERSION.apk" SHA256SUMS.txt
+            --title "Pagoda for Android $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "Pagoda-Android-$VERSION.apk" SHA256SUMS.txt

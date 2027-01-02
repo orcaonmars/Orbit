@@ -54,7 +54,7 @@ object LocalServerPresets {
 
     /**
      * On the home Wi-Fi: plain http to a private IPv4 address (e.g. http://192.168.1.20:1234). Chats there are not
-     * encrypted on the local network, and Orbit never sends an access key to it.
+     * encrypted on the local network, and Pagoda never sends an access key to it.
      */
     fun isWifiServer(baseUrl: String): Boolean =
         safeHttpUrl(baseUrl)?.let { HttpGeminiHydrogenRelayBackend.isWifiModelHost(it) } == true

@@ -3,8 +3,8 @@
 On a new install, tap **Get a free Gemini key** on the first screen. Google’s key page opens; copy the key, come back and
 tap **Paste key**. A phone that can run a model itself offers that download instead; the Gemini key is then under **More providers**.
 
-**OpenRouter free models** signs you in through the browser, which brings you back to Orbit. If it doesn’t, choose **Use a
-one-time code instead**. Orbit only saves the key when its limit is $1 or less.
+**OpenRouter free models** signs you in through the browser, which brings you back to Pagoda. If it doesn’t, choose **Use a
+one-time code instead**. Pagoda only saves the key when its limit is $1 or less.
 
 For any other provider, use the steps below.
 
@@ -15,7 +15,7 @@ For any other provider, use the steps below.
    never in a message, address or issue. The built-in online cards set the server
    address for you. The **Get a key** link opens that provider’s website.
 3. Choose a chat model from the list or enter its exact **Model ID**. For photos,
-   check that this model accepts images. Choose **Save and test**. Orbit sends the
+   check that this model accepts images. Choose **Save and test**. Pagoda sends the
    model one short message with room for one token of reply. Nothing from your chats goes along. A server without a key is
    only asked for its model list.
 4. Return to chat and send a short, non-sensitive question. A successful connection
@@ -54,7 +54,7 @@ web dashboard. Check it before entering a key.
 ## Set up from a QR code
 
 In **Models and providers → All providers**, tap **Scan a provider code**. Take a
-photo of the code, choose a picture of it or paste it as text. Orbit shows the
+photo of the code, choose a picture of it or paste it as text. Pagoda shows the
 address and the models, then fills in the page. Nothing is saved or sent until
 you save there.
 
@@ -72,7 +72,7 @@ orbit-provider:v1:{"url":"https://llm.example.com","name":"Team server","models"
 | `models` | Optional, up to 40 model IDs. |
 | `format` | Optional: `openai` (the default), `openai-responses` or `anthropic`. |
 
-Version 1 cannot verify who made a code. Orbit refuses codes with a key or
+Version 1 cannot verify who made a code. Pagoda refuses codes with a key or
 authorization field, even if the code claims you made it. Use a code without
 credentials, check the address, then enter your key in the provider settings.
 The same rules apply to camera scans, saved images and pasted text.
@@ -85,7 +85,7 @@ in that list. To take one out without losing it, open its **⋯** menu and choos
 them back into view, and search always finds them. The model in use is always
 listed. A favorite you hide stops being a favorite.
 
-## What Orbit tests offline
+## What Pagoda tests offline
 
 | Chat format | Connections covered by the tests |
 | --- | --- |
@@ -93,7 +93,7 @@ listed. A favorite you hide stops being a favorite.
 | Gemini Generate Content | Google Gemini |
 | Messages | Anthropic and custom Anthropic-compatible |
 
-The tests feed simulated replies through Orbit’s three chat readers. They check
+The tests feed simulated replies through Pagoda’s three chat readers. They check
 streamed text and whether the reply includes token counts. They also check that
 canceling a reply closes the stream and that a rate-limit error preserves text already shown.
 

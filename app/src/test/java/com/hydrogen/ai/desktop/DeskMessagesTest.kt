@@ -66,7 +66,7 @@ class DeskMessagesTest {
         val folders = Json.parseToJsonElement(
             """[{"id":"f1","name":"  Repo\u0007 "},{"id":"f2","name":""}]"""
         ).folders()
-        assertEquals(listOf(DeskFolder("f1", "Repo"), DeskFolder("f2", "Orbit Desktop")), folders)
+        assertEquals(listOf(DeskFolder("f1", "Repo"), DeskFolder("f2", "Pagoda Desktop")), folders)
         assertTrue(Json.parseToJsonElement("[]").folders().isEmpty())
         assertThrows(IllegalArgumentException::class.java) {
             Json.parseToJsonElement("""[{"id":"f1","name":"A"},{"id":"f1","name":"B"}]""").folders()

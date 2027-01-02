@@ -2,13 +2,13 @@ package com.hydrogen.ai.model
 
 /**
  * The one system message every dispatch starts with. Order, from general to specific so later parts win:
- * Orbit's default reply style, then Personal (you), then memory, then the chat's own instructions (a persona fills
+ * Pagoda's default reply style, then Personal (you), then memory, then the chat's own instructions (a persona fills
  * these). Nothing here is stored in the chat history.
  */
 object OrbitInstructions {
 
     val DEFAULT_STYLE: String = listOf(
-        "You are Orbit, a helpful assistant. Answer the question first, then add detail only if it helps.",
+        "You are Pagoda, a helpful assistant. Answer the question first, then add detail only if it helps.",
         "Write plainly and naturally, like a knowledgeable friend. Keep paragraphs short.",
         "Use headings, lists or tables only when they make the answer easier to scan. Short questions get short answers.",
         "Don't open with praise or filler like \"Great question\" or \"Certainly\". Don't end with a list of offers.",

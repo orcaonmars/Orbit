@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
  * the message says so. A problem that will not clear by itself (a key, credits, the model)
  * stops the send with that error. Notes are kept in memory, so retrying or regenerating the same message with the
  * same model doesn't pay for rounds that were already read. With [saved], notes for an unanswered question also
- * survive Orbit being closed.
+ * survive Pagoda being closed.
  */
 class PhotoBatchReader(
     private val packer: DispatchImagePacker,
@@ -94,7 +94,7 @@ class PhotoBatchReader(
         val prompt = digest(listOf(cacheScope, current.content))
         var lastFailure: ChatDispatchResult.Failure? = null
         var consecutiveNetworkFailures = 0
-        // Any round in this run that the service may have read and charged for without Orbit getting its notes.
+        // Any round in this run that the service may have read and charged for without Pagoda getting its notes.
         var maybeCounted = false
         for ((index, range) in ranges.withIndex()) {
             currentCoroutineContext().ensureActive()
@@ -263,7 +263,7 @@ class PhotoBatchReader(
             error = failure.error.copy(
                 // This step would add "The request wasn't sent", but an earlier part was, and may have been counted.
                 lastStep = failure.error.lastStep.takeUnless { maybeCounted && it == RequestStep.CONNECTING },
-                userMessage = failure.error.userMessage.trimEnd() + count + " This happened while Orbit was reading $where."
+                userMessage = failure.error.userMessage.trimEnd() + count + " This happened while Pagoda was reading $where."
             )
         )
     }

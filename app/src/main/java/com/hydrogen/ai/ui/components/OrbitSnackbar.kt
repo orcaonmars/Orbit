@@ -57,7 +57,7 @@ internal class OrbitNotice(val text: String?, @StringRes val textId: Int, val ac
 }
 
 /**
- * Short messages that need no answer, one at a time. Any thread may add one. They wait while Orbit is in the
+ * Short messages that need no answer, one at a time. Any thread may add one. They wait while Pagoda is in the
  * background, so a save that ends there is still reported on the way back.
  */
 object OrbitNotices {

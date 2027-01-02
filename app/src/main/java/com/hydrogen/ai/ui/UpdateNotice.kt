@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * Checks when Orbit comes to the front or the user says yes. Saying no stops a request that is still running. The first
+ * Checks when Pagoda comes to the front or the user says yes. Saying no stops a request that is still running. The first
  * new version is also when Android is asked for notifications: before that there is nothing to notify about.
  */
 @Composable

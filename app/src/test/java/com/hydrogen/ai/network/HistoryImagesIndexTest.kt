@@ -43,7 +43,7 @@ class HistoryImagesIndexTest {
     }
 
     @Test fun leftOutNoteIsABracketedOrbitNote() {
-        assertTrue(HistoryImages.LEFT_OUT_NOTE.startsWith("[Orbit note:"))
+        assertTrue(HistoryImages.LEFT_OUT_NOTE.startsWith("[Pagoda note:"))
         assertTrue(HistoryImages.LEFT_OUT_NOTE.endsWith("]"))
         assertTrue(HistoryImages.LEFT_OUT_NOTE.contains("left out"))
     }

@@ -30,7 +30,7 @@ import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/** A consistent, accessible 48dp icon target across Orbit screens. */
+/** A consistent, accessible 48dp icon target across Pagoda screens. */
 @Composable
 fun OrbitIconButton(
     icon: ImageVector,

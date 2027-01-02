@@ -28,7 +28,7 @@ import org.junit.Test
 
 /**
  * Local chat templates without a system role (Gemma 2 in LM Studio, older Mistral) refuse the whole request.
- * Orbit always sends one system message now, so the relay must fold it into the first user turn for them.
+ * Pagoda always sends one system message now, so the relay must fold it into the first user turn for them.
  */
 class RelaySystemRoleFallbackTest {
 

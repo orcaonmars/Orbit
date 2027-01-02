@@ -225,7 +225,7 @@ class ChatDraftPersistenceTest {
         }
         val vm = model(root, failed); advanceUntilIdle(); vm.updateDraft("new unsent text"); advanceUntilIdle()
         assertEquals("A failed load must not erase an unknown original", 0, writes)
-        assertEquals("Couldn't restore unsent drafts. Restart Orbit before saving new drafts.", vm.uiState.value.notice)
+        assertEquals("Couldn't restore unsent drafts. Restart Pagoda before saving new drafts.", vm.uiState.value.notice)
         assertEquals("new unsent text", vm.uiState.value.draftText)
     }
     @Test fun unmatchedDraftSurvivesWhenItsHistoryIsTemporarilyUnavailable() = runTest(dispatcher) {
@@ -354,7 +354,7 @@ class ChatDraftPersistenceTest {
         val file = File(root, "orbit_drafts.json").apply { writeBytes(bytes) }
         val vm = model(root); advanceUntilIdle(); vm.updateDraft("NEW_IN_MEMORY_INPUT"); advanceUntilIdle()
         assertArrayEquals(bytes, file.readBytes())
-        assertTrue(vm.uiState.value.notice.orEmpty().contains("newer Orbit"))
+        assertTrue(vm.uiState.value.notice.orEmpty().contains("newer Pagoda"))
         assertEquals("NEW_IN_MEMORY_INPUT", vm.uiState.value.draftText)
         vm.viewModelScope.cancel(); advanceUntilIdle(); assertArrayEquals(bytes, file.readBytes())
         assertFalse(root.listFiles().orEmpty().any { it.name.startsWith("orbit_drafts.unreadable-") })

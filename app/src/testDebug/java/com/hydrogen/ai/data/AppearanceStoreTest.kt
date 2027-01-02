@@ -45,7 +45,7 @@ class AppearanceStoreTest {
 
     @Test fun aPhoneUpdatedFromAnOlderVersionKeepsItsTheme() {
         installed(first = 1_000, updated = 9_000)
-        assertEquals("Nobody chose a theme, so Orbit goes on following the phone", ThemeMode.SYSTEM, store.load().themeMode)
+        assertEquals("Nobody chose a theme, so Pagoda goes on following the phone", ThemeMode.SYSTEM, store.load().themeMode)
         store.save(store.load().copy(haptics = false))
         assertEquals(ThemeMode.SYSTEM, store.load().themeMode)
     }

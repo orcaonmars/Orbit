@@ -18,7 +18,7 @@ import org.junit.Test
 
 /** A restored message whose files weren't in the backup says so in the request, and nowhere else. */
 class MissingFilesNoteTest {
-    private val note = "[Orbit note: one or more photos or files from this message are not available. " +
+    private val note = "[Pagoda note: one or more photos or files from this message are not available. " +
         "Do not guess what they contained.]"
     private val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
     private val local = RelayConfig(baseUrl = "http://127.0.0.1:1234", modelId = "m")

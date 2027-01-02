@@ -16,7 +16,7 @@ object FileAttachPolicy {
     const val MAX_PDF_PAGES = 8
     /** PDFs are read up to this size for text extraction (content streams usually come first). */
     const val MAX_PDF_BYTES_FOR_TEXT = 16 * 1024 * 1024
-    /** Word files bigger than this are mostly pictures; Orbit only reads their words. */
+    /** Word files bigger than this are mostly pictures; Pagoda only reads their words. */
     const val MAX_WORD_BYTES = 24 * 1024 * 1024
 
     const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -127,12 +127,12 @@ object FileAttachPolicy {
         }
     }
 
-    /** What to say when a Word file has no words Orbit can read. */
+    /** What to say when a Word file has no words Pagoda can read. */
     fun wordFailureMessage(displayName: String, reason: String?): String {
         val name = takeWhole(displayName.replace('\n', ' '), 120)
         return when (reason) {
             DocxTextExtractor.REASON_ENCRYPTED -> "'$name' is password-protected or an older Word file. Save it as a normal .docx and try again."
-            DocxTextExtractor.REASON_NO_TEXT -> "'$name' has no text Orbit can read. It may be only pictures."
+            DocxTextExtractor.REASON_NO_TEXT -> "'$name' has no text Pagoda can read. It may be only pictures."
             DocxTextExtractor.REASON_TOO_BIG -> "'$name' has too much text to attach. Copy the part you need instead."
             else -> "'$name' is not a readable Word file."
         }

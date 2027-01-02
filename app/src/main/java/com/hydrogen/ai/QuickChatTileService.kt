@@ -7,7 +7,7 @@ import android.service.quicksettings.TileService
 import com.hydrogen.ai.model.QuickAction
 
 /**
- * "Ask Orbit" Quick Settings tile: one swipe and tap from anywhere opens a fresh chat with the
+ * "Ask Pagoda" Quick Settings tile: one swipe and tap from anywhere opens a fresh chat with the
  * keyboard up. On a locked phone it asks for unlock first, so chats are never shown over the keyguard.
  */
 class QuickChatTileService : TileService() {

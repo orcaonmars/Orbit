@@ -1,12 +1,12 @@
 # Privacy
 
-Orbit has no account, no analytics, no ads and no Orbit servers. Its makers receive nothing from the app.
+Pagoda has no account, no analytics, no ads and no Pagoda servers. Its makers receive nothing from the app.
 
 ## What stays on your phone
 
 - Chats, drafts, notes, saved prompts and your personal details.
 - API keys, encrypted with the Android Keystore.
-- Android cloud backup is off for Orbit, so none of this is copied to a backup account.
+- Android cloud backup is off for Pagoda, so none of this is copied to a backup account.
 
 ## What leaves your phone
 
@@ -24,16 +24,16 @@ Every service you contact sees your IP address.
 ## Permissions
 
 - **Internet and network state:** to reach your provider and your PC.
-- **Microphone:** only while the recording bar or voice chat is on screen. Your phone's speech recognizer turns speech into text and may use the internet for it. Orbit never saves the audio.
+- **Microphone:** only while the recording bar or voice chat is on screen. Your phone's speech recognizer turns speech into text and may use the internet for it. Pagoda never saves the audio.
 - **Notifications and foreground service:** to show a reply or a PC task that is still running.
 - **Run at startup and wake lock:** for scheduled prompts you set up.
 
 ## Age
 
-Orbit is not meant for anyone under 18.
+Pagoda is not meant for anyone under 18.
 
 ## Delete everything
 
-**Settings > Privacy and data > Delete all local data** deletes every chat, key and pairing on this phone. Uninstalling Orbit does the same. Files you exported and backups in your own folder stay until you delete them.
+**Settings > Privacy and data > Delete all local data** deletes every chat, key and pairing on this phone. Uninstalling Pagoda does the same. Files you exported and backups in your own folder stay until you delete them.
 
 Questions: orcaonmars@gmail.com

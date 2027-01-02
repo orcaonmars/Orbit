@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Focused source regression for the initial Orbit icon migration. */
+/** Focused source regression for the initial Pagoda icon migration. */
 class OrbitIconsMigrationTest {
     private fun source(file: String): String =
         String(Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/$file")), Charsets.UTF_8)
@@ -23,7 +23,7 @@ class OrbitIconsMigrationTest {
         val widths = Regex("defaultWidth\\s*=\\s*24\\.dp").findAll(icons).count()
         val heights = Regex("viewportHeight\\s*=\\s*24f").findAll(icons).count()
         assertTrue(widths >= 4)
-        assertTrue("Every Orbit icon must share the 24dp square viewport", widths == heights)
+        assertTrue("Every Pagoda icon must share the 24dp square viewport", widths == heights)
     }
 
     @Test fun migratedAppearanceUsesCustomVectorsAndValidPathSyntax() {

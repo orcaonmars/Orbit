@@ -4,10 +4,10 @@ import android.content.res.Resources
 import com.hydrogen.ai.model.PrivacyPhrase.*
 import java.net.URI
 
-/** Everything the Privacy & data page needs to describe what Orbit keeps and what it sends. */
+/** Everything the Privacy & data page needs to describe what Pagoda keeps and what it sends. */
 data class PrivacyFacts(
     val route: ProviderRoute,
-    /** The base URL Orbit actually sends chats to (RelayConfig.effectiveBaseUrl). */
+    /** The base URL Pagoda actually sends chats to (RelayConfig.effectiveBaseUrl). */
     val endpointUrl: String,
     val companionPaired: Boolean,
     val chatCount: Int,
@@ -16,7 +16,7 @@ data class PrivacyFacts(
     val savedPromptCount: Int,
     /** Whether Personal has saved details to disclose, not this chat’s sharing choice. */
     val hasPersonalProfile: Boolean = false,
-    /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
+    /** A Pagoda Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
     val desktopPaired: Boolean = false,
     val toolServers: Int = 0,
     /** Chosen chats are kept the same on the paired PC. */
@@ -156,7 +156,7 @@ object PrivacySummary {
             (octets[0] == 192 && octets[1] == 168) ||
             (octets[0] == 172 && octets[1] in 16..31) ||
             (octets[0] == 169 && octets[1] == 254) ||
-            // Orbit also accepts plain http here (some routers and private networks between your devices use it).
+            // Pagoda also accepts plain http here (some routers and private networks between your devices use it).
             (octets[0] == 100 && octets[1] in 64..127)
     }
 }

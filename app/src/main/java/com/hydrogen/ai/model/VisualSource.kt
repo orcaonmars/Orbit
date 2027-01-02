@@ -70,6 +70,6 @@ object VisualSource {
         return try { read(arguments) } catch (_: Problem) { null }
     }
 
-    /** Orbit's own tool. One with the same name on a tool server has that server's name with it. */
+    /** Pagoda's own tool. One with the same name on a tool server has that server's name with it. */
     fun isTool(call: ToolCallRecord) = call.name == TOOL && call.server == null && call.answered
 }

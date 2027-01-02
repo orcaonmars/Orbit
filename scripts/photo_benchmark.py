@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run and score Orbit's synthetic photo benchmark. Standard library only. See docs/PHOTO-BENCHMARK.md.
+"""Run and score Pagoda's synthetic photo benchmark. Standard library only. See docs/PHOTO-BENCHMARK.md.
 
   python scripts/photo_benchmark.py check                      offline, with the stand-in service
   python scripts/photo_benchmark.py real --route openai ...    sends to a real model (needs --send)
@@ -123,7 +123,7 @@ def pipeline_problems(run, key):
 def table(report, committed):
     stand_in = report["provider"] == "stand-in"
     if stand_in:
-        print("Stand-in service on this computer. This checks Orbit's photo handling only.\n"
+        print("Stand-in service on this computer. This checks Pagoda's photo handling only.\n"
               "It says nothing about how accurately any model reads photos.\n")
     else:
         print(f"Model: {report['model']} ({report['route']}). One run per set; answers can change between runs.\n")

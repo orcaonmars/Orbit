@@ -9,10 +9,10 @@ import com.hydrogen.ai.model.MessageRole
  * being sent now fails on such a photo; earlier ones go without it and carry [LEFT_OUT_NOTE] instead.
  */
 internal object HistoryImages {
-    const val LEFT_OUT_NOTE = "[Orbit note: a photo from this earlier message could not be read, so it was left out.]"
+    const val LEFT_OUT_NOTE = "[Pagoda note: a photo from this earlier message could not be read, so it was left out.]"
 
     /** Added to a request only; the saved message never holds it. File names stay on the phone, as for sent photos. */
-    const val MISSING_FILES_NOTE = "[Orbit note: one or more photos or files from this message are not available. " +
+    const val MISSING_FILES_NOTE = "[Pagoda note: one or more photos or files from this message are not available. " +
         "Do not guess what they contained.]"
 
     /**

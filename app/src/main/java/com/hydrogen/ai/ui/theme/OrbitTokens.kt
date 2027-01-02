@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Shared Orbit design tokens. Use the same 6, 10, 16 and 20 dp corners as the desktop
+ * Shared Pagoda design tokens. Use the same 6, 10, 16 and 20 dp corners as the desktop
  * app for small details, controls, cards and panels.
  *
- * Used by both the Material defaults and Orbit components.
+ * Used by both the Material defaults and Pagoda components.
  */
 @Immutable
 data class OrbitSpacing(

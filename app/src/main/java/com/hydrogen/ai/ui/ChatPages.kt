@@ -56,7 +56,7 @@ internal enum class ChatPage {
     PERSONAL, MEMORY, APPEARANCE, PRIVACY, ABOUT, LICENSES, WHATS_NEW, TOOLS, USAGE, SCHEDULE, ONLINE_BACKUP, BACKUPS
 }
 
-/** Which of those pages are open. Kept over a rotation, and when Android closes Orbit in the background. */
+/** Which of those pages are open. Kept over a rotation, and when Android closes Pagoda in the background. */
 internal class ChatPages(
     settingsOpen: MutableState<Boolean>,
     query: MutableState<TextFieldValue>,
@@ -219,7 +219,7 @@ private fun PrivacyPage(
     val crashReports = com.hydrogen.ai.data.LocalCrashReports.current
     val toolServers = viewModel.toolServers
     val showPrivacy = ChatPage.PRIVACY in pages
-    // The privacy page names the folder's use, also when Online backup was not opened since Orbit started.
+    // The privacy page names the folder's use, also when Online backup was not opened since Pagoda started.
     val backupFolder = onlineBackup?.state?.collectAsStateWithLifecycle()?.value?.address
     LaunchedEffect(showPrivacy) { if (showPrivacy) onlineBackup?.load() }
     val syncView by chatSync.view.collectAsStateWithLifecycle()

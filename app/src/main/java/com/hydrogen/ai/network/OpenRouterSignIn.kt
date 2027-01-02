@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * One short-lived, in-memory flow. The browser returns the one-time code to Orbit, or the person pastes it back.
+ * One short-lived, in-memory flow. The browser returns the one-time code to Pagoda, or the person pastes it back.
  * Never use SavedState or log the code, verifier or key.
  */
 internal class OpenRouterSignIn(
@@ -44,7 +44,7 @@ internal class OpenRouterSignIn(
         active = Attempt(now(), verifier, callback, state)
         val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(sha256(verifier))
         // This public browser URL supports a limit prefill, but not a documented reset-interval prefill.
-        return "https://openrouter.ai/auth?code_challenge=$challenge&code_challenge_method=S256&key_label=Orbit&limit=1" +
+        return "https://openrouter.ai/auth?code_challenge=$challenge&code_challenge_method=S256&key_label=Pagoda&limit=1" +
             if (callback == null) "" else "&callback_url=${URLEncoder.encode(callback, "UTF-8")}&state=$state"
     }
 

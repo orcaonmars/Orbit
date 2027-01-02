@@ -135,7 +135,7 @@ class OfflineBackendTest {
         val prompt = OfflinePrompt.prepare(session, messages, 2048, 512)
         assertTrue(prompt.endsWith(notes + "|user:Say a."))
         assertTrue(prompt.length <= 1536)
-        // A larger context keeps Orbit's detailed default unchanged.
+        // A larger context keeps Pagoda's detailed default unchanged.
         assertEquals("system:" + content + "|user:Say a.", OfflinePrompt.prepare(session, messages, 4096, 512))
     }
 

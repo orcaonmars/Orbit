@@ -11,7 +11,7 @@ object ContextWindowTrimmer {
     const val LARGE_CONTEXT_BUDGET_CHARS = 400_000
 
     /**
-     * Well-known hosted services, among them every one that Orbit offers, run models with at least
+     * Well-known hosted services, among them every one that Pagoda offers, run models with at least
      * 32k tokens of context, so they get room for a real conversation plus a message full of photos. About 25k tokens.
      */
     const val HOSTED_CONTEXT_BUDGET_CHARS = 100_000

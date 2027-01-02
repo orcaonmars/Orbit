@@ -32,7 +32,7 @@ class OpenRouterSignInTest {
         val verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         val signIn = OpenRouterSignIn(newVerifier = { verifier })
         assertEquals("https://openrouter.ai/auth?code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" +
-            "&code_challenge_method=S256&key_label=Orbit&limit=1", signIn.begin())
+            "&code_challenge_method=S256&key_label=Pagoda&limit=1", signIn.begin())
         val live = OpenRouterSignIn()
         assertNotEquals(live.begin(), live.begin())
     }

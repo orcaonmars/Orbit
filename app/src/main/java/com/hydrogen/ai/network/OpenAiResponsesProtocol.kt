@@ -72,7 +72,7 @@ internal object OpenAiResponsesProtocol {
     }
 
     /**
-     * The POST body. `store` is false: Orbit resends the whole conversation each turn and does not want the provider
+     * The POST body. `store` is false: Pagoda resends the whole conversation each turn and does not want the provider
      * keeping a server-side copy. Reasoning is sent only when the caller already decided the model accepts it.
      */
     fun requestBody(
@@ -105,7 +105,7 @@ internal object OpenAiResponsesProtocol {
 
     private val reasons = Regex("(^|/)(o\\d|gpt-([5-9]|\\d\\d))")
 
-    /** One event from the stream, or the whole body of a non-streamed reply, reduced to what Orbit uses. */
+    /** One event from the stream, or the whole body of a non-streamed reply, reduced to what Pagoda uses. */
     internal sealed interface ResponsesEvent {
         data class Text(val delta: String) : ResponsesEvent
         data class Thinking(val delta: String) : ResponsesEvent
@@ -312,7 +312,7 @@ internal object OpenAiResponsesProtocol {
                     line.isEmpty() -> if (!dispatch()) return
                     line.startsWith("data:") -> data += line.removePrefix("data:").trimStart()
                     line.startsWith("event:") -> eventName = line.removePrefix("event:").trim()
-                    else -> Unit // comments (":"), id: and retry: carry nothing Orbit uses
+                    else -> Unit // comments (":"), id: and retry: carry nothing Pagoda uses
                 }
             }
             if (data.isNotEmpty()) {

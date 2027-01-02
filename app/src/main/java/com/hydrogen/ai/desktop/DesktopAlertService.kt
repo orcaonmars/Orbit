@@ -123,7 +123,7 @@ class DesktopAlertService : Service() {
         private val watch = MutableStateFlow(DesktopAlertStatus.IDLE)
         val status = watch.asStateFlow()
 
-        /** What the open PC screen shows right now. Nothing while Orbit is in the background. */
+        /** What the open PC screen shows right now. Nothing while Pagoda is in the background. */
         @Volatile var onScreen: (DesktopTaskKey) -> Boolean = { false }
 
         fun start(context: Context) {

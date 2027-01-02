@@ -19,7 +19,7 @@ class ToolSignInActivity : Activity() {
             if (!OpenRouterReturn.offer(packageName, answer)) {
                 (application as? OrbitApp)?.toolServers?.start { finishSignIn(answer) }
             }
-            // Closes the browser tab above the chat and shows Orbit as it was.
+            // Closes the browser tab above the chat and shows Pagoda as it was.
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }

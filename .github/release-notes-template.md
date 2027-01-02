@@ -1,10 +1,10 @@
-Orbit for Android {{VERSION}}.
+Pagoda for Android {{VERSION}}.
 
 {{CHANGES}}
 
 ## Install
 
-Install `Orbit-Android-{{VERSION}}.apk`. It needs Android 8.0 or newer, and updates an Orbit you installed from this repository. [Install guide](https://github.com/orcaonmars/Orbit/blob/main/docs/INSTALL.md)
+Install `Pagoda-Android-{{VERSION}}.apk`. It needs Android 8.0 or newer, and updates a Pagoda you installed from this repository. [Install guide](https://github.com/orcaonmars/Orbit/blob/main/docs/INSTALL.md)
 
 ## Verify this download
 
@@ -20,7 +20,7 @@ Install `Orbit-Android-{{VERSION}}.apk`. It needs Android 8.0 or newer, and upda
 
 ## 安装
 
-安装 `Orbit-Android-{{VERSION}}.apk`。需要 Android 8.0 或更高版本，可直接更新从本仓库安装的 Orbit。
+安装 `Pagoda-Android-{{VERSION}}.apk`。需要 Android 8.0 或更高版本，可直接更新从本仓库安装的 Pagoda。
 
 ## 校验下载的文件
 

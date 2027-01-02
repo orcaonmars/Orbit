@@ -5,7 +5,7 @@ import java.net.URLEncoder
 /**
  * Hides API keys and tokens in text that may be shown, copied or saved (error details, the error log, a support
  * report). Some services echo part of a rejected key in their error message, and a pasted curl line can carry one.
- * Redaction is best effort and pattern based, so error text is also never sent anywhere by Orbit itself.
+ * Redaction is best effort and pattern based, so error text is also never sent anywhere by Pagoda itself.
  */
 object SecretRedactor {
     const val HIDDEN = "[hidden]"

@@ -35,7 +35,7 @@ class AccessibilityLayoutContractTest {
     fun headerOrdersSpeakerErrorTimeThenCountsWithPlurals() {
         val md = "Intro\n```kotlin\nval a = 1\n```\ntext\n```\nmore\n```\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"
         assertEquals(
-            "Orbit, error, 3 minutes ago, 2 code blocks, 1 table, 3 attachments",
+            "Pagoda, error, 3 minutes ago, 2 code blocks, 1 table, 3 attachments",
             MessageA11y.header(MessageRole.ASSISTANT, md, ago(180), now, attachmentCount = 3, isError = true)
         )
         assertEquals(
@@ -60,14 +60,14 @@ class AccessibilityLayoutContractTest {
         val step2 = "Here is\n```kotlin\nval a = 1"
         val step3 = "Here is\n```kotlin\nval a = 1\n```\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"
         val createdAt = ago(1)
-        assertEquals("Orbit, just now", MessageA11y.header(MessageRole.ASSISTANT, step1, createdAt, now))
-        assertEquals("Orbit, just now, 1 code block", MessageA11y.header(MessageRole.ASSISTANT, step2, createdAt, now))
+        assertEquals("Pagoda, just now", MessageA11y.header(MessageRole.ASSISTANT, step1, createdAt, now))
+        assertEquals("Pagoda, just now, 1 code block", MessageA11y.header(MessageRole.ASSISTANT, step2, createdAt, now))
         assertEquals(
-            "Orbit, just now, 1 code block, 1 table",
+            "Pagoda, just now, 1 code block, 1 table",
             MessageA11y.header(MessageRole.ASSISTANT, step3, createdAt, now)
         )
         assertEquals(
-            "Orbit, 2 minutes ago, 1 code block, 1 table",
+            "Pagoda, 2 minutes ago, 1 code block, 1 table",
             MessageA11y.header(MessageRole.ASSISTANT, step3, createdAt, now + 120_000)
         )
     }
@@ -76,15 +76,15 @@ class AccessibilityLayoutContractTest {
     fun labelBodyAtTheLimitStaysWholeAndOneOverCutsOnTheLastWord() {
         val text = "alpha beta gamma"
         assertEquals(
-            "Orbit, just now: alpha beta gamma",
+            "Pagoda, just now: alpha beta gamma",
             MessageA11y.label(MessageRole.ASSISTANT, text, ago(1), now, maxBodyChars = 16)
         )
         assertEquals(
-            "Orbit, just now: alpha beta…",
+            "Pagoda, just now: alpha beta…",
             MessageA11y.label(MessageRole.ASSISTANT, text, ago(1), now, maxBodyChars = 15)
         )
         assertEquals(
-            "Orbit, just now: alpha beta…",
+            "Pagoda, just now: alpha beta…",
             MessageA11y.label(MessageRole.ASSISTANT, text, ago(1), now, maxBodyChars = 10)
         )
     }
@@ -112,7 +112,7 @@ class AccessibilityLayoutContractTest {
     fun cjkBodyCutsAfterSemicolonPunctuation() {
         val text = "一二三四五；六七八九十"
         assertEquals(
-            "Orbit, just now: 一二三四五；…",
+            "Pagoda, just now: 一二三四五；…",
             MessageA11y.label(MessageRole.ASSISTANT, text, ago(1), now, maxBodyChars = 8)
         )
     }

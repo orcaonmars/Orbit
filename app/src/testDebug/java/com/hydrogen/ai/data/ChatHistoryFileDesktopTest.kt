@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A chat exported from Orbit Desktop as JSON comes in as one text-only chat, with the same filters as ChatGPT's. */
+/** A chat exported from Pagoda Desktop as JSON comes in as one text-only chat, with the same filters as ChatGPT's. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ChatHistoryFileDesktopTest {
@@ -74,7 +74,7 @@ class ChatHistoryFileDesktopTest {
         assertTrue(runCatching { read("<html>Download failed</html>") }.exceptionOrNull() !is ChatHistoryFile.CutShort)
     }
 
-    /** Built the way Orbit Desktop's Copy share code builds it. */
+    /** Built the way Pagoda Desktop's Copy share code builds it. */
     private fun code(json: String) = ChatHistoryFile.CODE_PREFIX +
         java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 

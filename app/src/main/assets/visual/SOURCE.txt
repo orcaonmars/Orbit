@@ -17,4 +17,4 @@ License:  MIT, see assets/licenses/visuals.txt, and OFL 1.1 for the KaTeX fonts,
 To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
 BundledRendererFilesTest.
 
-frame.js is Orbit's own and is under Orbit's MIT License.
+frame.js is Pagoda's own and is under Pagoda's MIT License.

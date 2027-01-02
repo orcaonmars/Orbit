@@ -155,7 +155,7 @@ class ChatSpendLayoutTest {
             PhotoJobDialog(review, onSend = { fail("Unexpected dispatch") }, onDismiss = { dismissed = true })
         }
         compose.onNodeWithText("11 photos take 3 requests", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Orbit doesn’t know this model’s price", substring = true).assertTextFits()
+        compose.onNodeWithText("Pagoda doesn’t know this model’s price", substring = true).assertTextFits()
         compose.onNodeWithText("Not now").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(dismissed) }
     }

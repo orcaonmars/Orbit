@@ -68,7 +68,7 @@ sample = """# Release notes
 
 - 三。
 """
-row = "0" * 64 + "  Orbit-Android-1.2.3.apk"
+row = "0" * 64 + "  Pagoda-Android-1.2.3.apk"
 notes = release_notes(template, "1.2.3", row + "\n", sample)
 assert "## Verify this download" in notes and row in notes and "{{" not in notes
 assert notes.index("- One.") < notes.index("- Three.") < notes.index("# 简体中文") < notes.index("- 一。") < notes.index(row)

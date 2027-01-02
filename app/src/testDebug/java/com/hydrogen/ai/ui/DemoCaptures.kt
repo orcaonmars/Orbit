@@ -412,7 +412,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
     /** Every step of the demo beside its caption. The script turns them into the animation. */
     private fun faresFrames() {
         val captions = listOf("200 screenshots.\nOne question." to "Nothing is sent yet.",
-            "Six requests.\nYou decide." to "Orbit asks before it sends.") +
+            "Six requests.\nYou decide." to "Pagoda asks before it sends.") +
             List(PARTS) { "Five parts.\nOne answer." to "Forty screenshots in each part." } +
             listOf("200 fares.\nThree picks." to "Every pick names its photo.", "Lyon, €17.\nSee for yourself." to "Photo 37 is one tap away.")
         val screens = captions.indices.map { read("fares-$it").asImageBitmap() }
@@ -436,7 +436,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
                 val dot = Color(app.getColor(R.color.orbit_mark_dot))
                 DrawCanvas(Modifier.size(30.dp)) { drawOrbitMark(colors.text, dot) }
                 Spacer(Modifier.width(10.dp))
-                Text("Orbit", style = type.displaySmall.copy(fontSize = 22.sp, lineHeight = 28.sp), color = colors.text)
+                Text("Pagoda", style = type.displaySmall.copy(fontSize = 22.sp, lineHeight = 28.sp), color = colors.text)
             }
             Column(Modifier.align(Alignment.CenterStart).padding(start = 40.dp)) {
                 Text(title, style = type.displaySmall.copy(fontSize = 42.sp, lineHeight = 49.sp), color = colors.text)
@@ -503,7 +503,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
                     val dot = Color(app.getColor(R.color.orbit_mark_dot))
                     DrawCanvas(Modifier.size(52.dp)) { drawOrbitMark(colors.text, dot) }
                     Spacer(Modifier.width(14.dp))
-                    Text("Orbit", style = type.displaySmall.copy(fontSize = 40.sp, lineHeight = 48.sp), color = colors.text)
+                    Text("Pagoda", style = type.displaySmall.copy(fontSize = 40.sp, lineHeight = 48.sp), color = colors.text)
                 }
                 Spacer(Modifier.height(44.dp))
                 Text("Your models.\nOne chat.", style = type.displaySmall.copy(fontSize = 76.sp, lineHeight = 86.sp), color = colors.text)

@@ -83,8 +83,8 @@ object PromptPackCodec {
         val start = text.indexOf(PREFIX)
         if (start < 0) {
             return failure(
-                if (text.contains("orbit-prompts:")) "This prompt pack is from a newer Orbit version."
-                else "No Orbit prompt pack found."
+                if (text.contains("orbit-prompts:")) "This prompt pack is from a newer Pagoda version."
+                else "No Pagoda prompt pack found."
             )
         }
         val token = text.substring(start + PREFIX.length).takeWhile { !it.isWhitespace() }

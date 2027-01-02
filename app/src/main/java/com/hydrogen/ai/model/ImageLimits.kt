@@ -2,7 +2,7 @@ package com.hydrogen.ai.model
 
 /**
  * How many images one request may carry. Each provider documents its own cap, and going over it fails the whole
- * request, so Orbit sends at most this many and combines any extra photos into numbered grid images.
+ * request, so Pagoda sends at most this many and combines any extra photos into numbered grid images.
  */
 object ImageLimits {
 
@@ -60,7 +60,7 @@ object ImageLimits {
         (config.maxContextTokensBudget / TOKENS_BUDGET_PER_IMAGE).coerceIn(LARGE, ceiling)
 
     /**
-     * About how many input tokens one sent photo costs on this service. Orbit sends every photo, and every grid, at
+     * About how many input tokens one sent photo costs on this service. Pagoda sends every photo, and every grid, at
      * no more than [ImageSheetPlanner.MAX_EDGE_PX] on its longest side, so the figures are for a 4:3 photo of that
      * size (1568 by 1176), from each provider's documented formula, checked December 2026:
      * - Anthropic: one token per 28 by 28 pixel patch, 2,352 on Claude 4.7 and later (older models stop at 1,568).
@@ -92,7 +92,7 @@ object ImageLimits {
 
     /**
      * Anthropic refuses a request with more than 20 images if any image is over 3,000 pixels on either side
-     * (platform.claude.com/docs/en/build-with-claude/vision). Orbit's sending edge must stay at or under this.
+     * (platform.claude.com/docs/en/build-with-claude/vision). Pagoda's sending edge must stay at or under this.
      */
     const val MANY_IMAGES_MAX_EDGE_PX = 3_000
 

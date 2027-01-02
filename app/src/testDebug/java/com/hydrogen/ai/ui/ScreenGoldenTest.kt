@@ -178,7 +178,7 @@ class ScreenGoldenTest(private val dark: Boolean, private val scale: Int) {
 
     @Test fun firstRun() {
         launch(configured = false)
-        compose.onNodeWithText("Welcome to Orbit").assertIsDisplayed()
+        compose.onNodeWithText("Welcome to Pagoda").assertIsDisplayed()
         compare("first-run")
     }
 

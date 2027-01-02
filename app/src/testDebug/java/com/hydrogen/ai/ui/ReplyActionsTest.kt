@@ -155,7 +155,7 @@ class ReplyActionsTest {
             .copy(content = "", status = MessageStatus.DISPATCHED, spend = emptyList(), replyMs = null)))
         compose.mainClock.advanceTimeBy(1_100)
         keep(name)
-        compose.onNodeWithContentDescription("Orbit is thinking", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pagoda is thinking", useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithText("3.1 s", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 

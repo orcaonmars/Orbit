@@ -2,7 +2,7 @@ package com.hydrogen.ai.model
 
 /**
  * Hands-free voice chat: listen → send → wait for the reply → read it aloud → listen again.
- * The phone's own speech recognizer (running inside Orbit) and text-to-speech do the audio; these rules decide
+ * The phone's own speech recognizer (running inside Pagoda) and text-to-speech do the audio; these rules decide
  * each next step so they can be unit tested without a device.
  */
 object VoiceConversation {

@@ -2,7 +2,7 @@ package com.hydrogen.ai.model
 
 /**
  * Pure rules for in-app voice input: the dictation bar under the composer and the listening part of voice chat.
- * The phone's own speech recognizer runs inside Orbit (no system popup); these rules turn its callbacks into
+ * The phone's own speech recognizer runs inside Pagoda (no system popup); these rules turn its callbacks into
  * what the screen shows and decide when listening stops, so they can be unit tested without a device.
  */
 object Dictation {
@@ -209,12 +209,12 @@ object Dictation {
 
     const val NO_SPEECH_MESSAGE = "Didn't catch that. Try again."
     const val SERVICE_RETRY_MESSAGE = "On-device speech stopped. Tap to try your phone's speech recognition."
-    const val MIC_PERMISSION_MESSAGE = "Orbit needs the microphone to hear you."
+    const val MIC_PERMISSION_MESSAGE = "Pagoda needs the microphone to hear you."
     const val ON_DEVICE_NOTE = "Speech is turned into text on this phone."
-    const val SERVICE_NOTE = "Your phone's speech recognition turns speech into text. Orbit doesn't keep the audio."
-    const val UNAVAILABLE_MESSAGE = "This phone has no speech recognition Orbit can use."
+    const val SERVICE_NOTE = "Your phone's speech recognition turns speech into text. Pagoda doesn't keep the audio."
+    const val UNAVAILABLE_MESSAGE = "This phone has no speech recognition Pagoda can use."
 
-    /** What happened plus the fix, in Orbit's voice. */
+    /** What happened plus the fix, in Pagoda's voice. */
     fun errorMessage(code: Int): String = when (code) {
         Error.NO_MATCH, Error.SPEECH_TIMEOUT -> NO_SPEECH_MESSAGE
         Error.NETWORK, Error.NETWORK_TIMEOUT ->

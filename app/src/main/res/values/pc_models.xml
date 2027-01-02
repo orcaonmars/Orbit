@@ -7,10 +7,10 @@
     <string name="pc_models_show_all">Show all %1$d models</string>
     <string name="pc_models_none_running">Open LM Studio or Ollama on your PC, then look again. In LM Studio, turn on the local server.</string>
     <string name="pc_models_none_installed">No chat models found. Download one in LM Studio or Ollama on your PC.</string>
-    <string name="pc_models_not_paired">No PC is paired. Open Orbit Desktop in the sidebar profile menu and pair your PC first.</string>
-    <string name="pc_models_unreachable">Can’t reach your PC. Wake it and open Orbit there. Away from home, pair it over Tailscale first.</string>
+    <string name="pc_models_not_paired">No PC is paired. Open Pagoda Desktop in the sidebar profile menu and pair your PC first.</string>
+    <string name="pc_models_unreachable">Can’t reach your PC. Wake it and open Pagoda there. Away from home, pair it over Tailscale first.</string>
     <string name="pc_models_turned_off">Chatting with this PC’s models is off. On the PC, open Phone and turn on “Let paired phones chat with these models”.</string>
-    <string name="pc_models_update">Update Orbit Desktop on your PC to chat with its models from this phone.</string>
+    <string name="pc_models_update">Update Pagoda Desktop on your PC to chat with its models from this phone.</string>
     <string name="pc_models_gone">Your PC can’t find this model. Check that LM Studio or Ollama is open there, or choose another model.</string>
     <string name="pc_models_busy">The models on your PC are busy with other replies. Try again in a moment.</string>
     <string name="pc_models_text_only">Models on your PC get text only over this link. Remove photos and files, or start a new chat.</string>
@@ -23,10 +23,10 @@
     <string name="pc_models_stopped">The model on your PC stopped with an error. Check it on the PC, then try again.</string>
     <string name="pc_models_lost">The connection to your PC was lost, so the model stopped. Any text already shown is saved.</string>
     <string name="pc_models_failed">Your PC couldn’t answer. Try again in a moment.</string>
-    <string name="pc_models_link">Couldn’t talk to your PC securely. Update Orbit on both devices, or pair them again.</string>
+    <string name="pc_models_link">Couldn’t talk to your PC securely. Update Pagoda on both devices, or pair them again.</string>
     <string name="pc_models_desk_hint">To chat over this encrypted link, choose a model under this PC’s name in a chat’s model menu.</string>
-    <string name="pc_models_step_awake">Check that the PC is awake with Orbit and LM Studio or Ollama open.</string>
-    <string name="pc_models_step_switch">In Orbit on the PC, open Phone and check that “Let paired phones chat with these models” is on.</string>
+    <string name="pc_models_step_awake">Check that the PC is awake with Pagoda and LM Studio or Ollama open.</string>
+    <string name="pc_models_step_switch">In Pagoda on the PC, open Phone and check that “Let paired phones chat with these models” is on.</string>
     <string name="pc_models_step_away">Away from home, connect both devices to Tailscale and pair with the PC’s Tailscale address.</string>
-    <string name="privacy_card_dest_pc">Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers. Orbit keeps no copy there.</string>
+    <string name="privacy_card_dest_pc">Your messages go to your paired PC over an encrypted link. LM Studio or Ollama answers. Pagoda keeps no copy there.</string>
 </resources>

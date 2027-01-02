@@ -144,7 +144,7 @@ class AccessibilityLayoutBoundaryTest {
         assertEquals(0 to 0, MessageA11y.blockCounts(md))
         assertEquals(0, MessageA11y.codeBlockCount(md))
         assertEquals(0, MessageA11y.tableCount(md))
-        assertEquals("Orbit, just now", MessageA11y.header(MessageRole.ASSISTANT, md, 5_000L, 5_000L))
+        assertEquals("Pagoda, just now", MessageA11y.header(MessageRole.ASSISTANT, md, 5_000L, 5_000L))
     }
 
     @Test

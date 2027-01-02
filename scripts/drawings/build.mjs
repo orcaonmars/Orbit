@@ -1,4 +1,4 @@
-// Writes the drawing libraries that Orbit packs, and their licence texts. With --check it only says whether the files in
+// Writes the drawing libraries that Pagoda packs, and their licence texts. With --check it only says whether the files in
 // the repository are the ones this makes. Run `npm ci` in this folder first. See app/src/main/assets/diagram/SOURCE.txt.
 import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -32,7 +32,7 @@ const styleText = { name: 'style-text', setup(build) {
 const visuals = {};
 for (const name of ['chart', 'three', 'katex']) visuals[name] = await bundle(`visual/${name}.js`, { target: 'chrome88', plugins: [styleText] });
 const word = await bundle('word/word.js', offline);
-// exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Orbit only writes files in a
+// exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Pagoda only writes files in a
 // page without a network, so each of those is swapped for a small part of its own, and none of their packages is needed.
 const swaps = [
   [/^jszip$/, 'zip.ts'],
@@ -93,7 +93,7 @@ const files = {
   'diagram/mermaid.min.js': Buffer.from(diagram.code.replaceAll('` \t\n', '` \\t\n')),
   'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),
   'licenses/mermaid.txt': Buffer.from(`Mermaid ${version}\nhttps://github.com/mermaid-js/mermaid\n\n` +
-    'Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 69.\n\n' +
+    'Pagoda builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 69.\n\n' +
     await text(join(mermaid, 'LICENSE')) + '\n\n\n' + await text(join(mermaid, 'THIRD_PARTY_NOTICES')) + '\n')
 };
 

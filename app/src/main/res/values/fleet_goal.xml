@@ -20,9 +20,9 @@
     <string name="fleet_goal_local_first">Models on the PC come first.</string>
     <string name="fleet_fix_entry">Fix on my PC</string>
     <string name="fleet_fix_goal">Fix the bug in this screenshot.</string>
-    <string name="fleet_fix_unread">Orbit couldn’t read that picture. Share another one.</string>
+    <string name="fleet_fix_unread">Pagoda couldn’t read that picture. Share another one.</string>
     <string name="fleet_fix_pair">Pair your PC to fix this screenshot there.</string>
-    <string name="fleet_fix_unsupported">Your PC can’t take a screenshot for Fleet yet. Update Orbit Desktop, and share a Fleet folder with this phone.</string>
+    <string name="fleet_fix_unsupported">Your PC can’t take a screenshot for Fleet yet. Update Pagoda Desktop, and share a Fleet folder with this phone.</string>
     <string name="fleet_goal_shot">Screenshot</string>
     <string name="fleet_goal_shot_shown">The screenshot that goes with this goal</string>
     <string name="fleet_goal_shot_look">%1$s reads it and writes down what it sees.</string>
@@ -56,7 +56,7 @@
     <string name="fleet_goal_refused_last">The last run changed. Look at it again.</string>
     <string name="fleet_goal_refused_busy">Finish or stop the current run first.</string>
     <string name="fleet_goal_refused_folder">This folder is no longer shared for Fleet.</string>
-    <string name="fleet_goal_refused_read_only">This folder is read-only in Orbit. Change that on the PC first.</string>
+    <string name="fleet_goal_refused_read_only">This folder is read-only in Pagoda. Change that on the PC first.</string>
     <plurals name="fleet_goal_over">
         <item quantity="one">Shorten this goal by %1$d character.</item>
         <item quantity="other">Shorten this goal by %1$d characters.</item>

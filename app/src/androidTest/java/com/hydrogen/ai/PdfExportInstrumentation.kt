@@ -59,7 +59,7 @@ import kotlinx.coroutines.runBlocking
  * 4. preview renders the first page at the requested width, and reports the same page count as render;
  * 5. a document with formulas, diagrams, a chart, code, a long table and Chinese text (assets/document.md) becomes a PDF
  *    with the drawings and colours in it, and a Word file with equations, pictures and the same words;
- * 6. a deck of 10 slides and a workbook of 3 sheets (the samples Orbit Desktop's tests use) become files with charts and
+ * 6. a deck of 10 slides and a workbook of 3 sheets (the samples Pagoda Desktop's tests use) become files with charts and
  *    formulas, and JSON with a mistake says where it is.
  *
  * Run it with `gradlew :app:pdfExportDeviceTest` (see docs/BUILDING.md). The Gradle task clears the debug app's data

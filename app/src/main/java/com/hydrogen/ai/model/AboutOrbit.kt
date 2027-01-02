@@ -1,18 +1,18 @@
 package com.hydrogen.ai.model
 
 /**
- * Words for the About Orbit sheet and its Open source licenses page. Pure Kotlin so AboutOrbitTest can hold the copy
+ * Words for the About Pagoda sheet and its Open source licenses page. Pure Kotlin so AboutOrbitTest can hold the copy
  * to the house rules (plain words, no exclamation marks, no em dashes) and check that every library the app ships is
  * credited here.
  */
 object AboutOrbit {
-    const val NAME = "Orbit"
+    const val NAME = "Pagoda"
     const val TAGLINE = "Open-source AI chat for your phone and your PC."
 
     fun versionLine(versionName: String): String =
         if (versionName.isBlank()) "Version unknown" else "Version $versionName"
 
-    /** What Orbit promises. Each line must stay true: PrivacySummary has the detail behind it. */
+    /** What Pagoda promises. Each line must stay true: PrivacySummary has the detail behind it. */
     val PROMISES: List<String> = listOf(
         "Your chats stay on this phone.",
         "No account, no ads and no tracking.",
@@ -31,10 +31,10 @@ object AboutOrbit {
     const val APACHE_2 = "Apache License 2.0"
     const val MIT = "MIT License"
     const val AGPL_3 = "GNU Affero General Public License 3.0 (AGPL-3.0)"
-    const val ORBIT_LICENSE_LINE = "Orbit itself is free software under the $AGPL_3."
+    const val ORBIT_LICENSE_LINE = "Pagoda itself is free software under the $AGPL_3."
 
     const val LICENSES_INTRO =
-        "Orbit is built on these open source libraries. Thank you to the people who make them."
+        "Pagoda is built on these open source libraries. Thank you to the people who make them."
     const val READ_LICENSE = "Read the $APACHE_2"
     const val BACK = "Back"
 

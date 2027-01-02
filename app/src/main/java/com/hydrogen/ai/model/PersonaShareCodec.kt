@@ -31,7 +31,7 @@ data class SharedStarter(val title: String, val hint: String = "", val prompt: S
 object PersonaShareCodec {
     const val PREFIX = "orbit-persona:v1:"
 
-    /** Codes shared before the app was renamed to Orbit; still accepted. */
+    /** Codes shared before the app was renamed to Pagoda; still accepted. */
     const val LEGACY_PREFIX = "hydrogen-persona:v1:"
     const val MAX_NAME = 40
     const val MAX_TAGLINE = 60
@@ -99,9 +99,9 @@ object PersonaShareCodec {
         if (starts.isEmpty()) {
             return failure(
                 if (text.contains("orbit-persona:") || text.contains("hydrogen-persona:")) {
-                    "This assistant code is from a newer Orbit version."
+                    "This assistant code is from a newer Pagoda version."
                 } else {
-                    "No Orbit assistant code found."
+                    "No Pagoda assistant code found."
                 }
             )
         }

@@ -19,7 +19,7 @@ private fun folderOf(root: File, id: String) = File(root, "profiles/$id")
 
 /**
  * The storage of one profile. Everything that asks this context for its files, cache or preferences gets the profile's
- * own, so no store needs to know about profiles. The main profile is the storage Orbit always used.
+ * own, so no store needs to know about profiles. The main profile is the storage Pagoda always used.
  */
 class ProfileContext(base: Context, val profile: String) : ContextWrapper(base) {
     private val main get() = profile == Profiles.MAIN
@@ -66,7 +66,7 @@ data class Profile(val id: String, val name: String)
 class ProfileProblem(val text: Int) : IOException()
 
 /**
- * Separate sets of keys, chats and settings on one phone. One run of Orbit opens one profile, so switching restarts
+ * Separate sets of keys, chats and settings on one phone. One run of Pagoda opens one profile, so switching restarts
  * the app and nothing of the old profile stays in memory. All calls read or write files.
  */
 class Profiles(context: Context, private val deleteKeys: (String) -> Unit = ::deleteKeystoreKeys) {

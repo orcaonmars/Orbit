@@ -49,7 +49,7 @@ import kotlinx.serialization.json.put
 
 /**
  * The large photo set flow, end to end on a disposable debug emulator: 40 staged photos on a connection that takes 8
- * per message. Orbit talks to a keyless fake OpenAI-compatible server on this device's loopback, so no real service
+ * per message. Pagoda talks to a keyless fake OpenAI-compatible server on this device's loopback, so no real service
  * or key is involved. It checks, through the real UI:
  * 1. the tray says the photos will be read in parts;
  * 2. after Send, the reply shows "Reading photos 1 to 20 of 40", then "21 to 40", with a progress bar that moves;
@@ -237,7 +237,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             send()
             reviewPhotos(accept = true)
             waitFor("the first part's label") { all ->
-                all.firstOrNull { it.contentDescription?.toString() == "Orbit is reading photos 1 to 20 of 40" }
+                all.firstOrNull { it.contentDescription?.toString() == "Pagoda is reading photos 1 to 20 of 40" }
             }
             val firstBar = waitFor("the progress bar") { all ->
                 all.firstOrNull { it.contentDescription?.toString() == PROGRESS_LABEL && it.rangeInfo != null }
@@ -268,7 +268,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
 
             firstPart.countDown()
             waitFor("the second part's label") { all ->
-                all.firstOrNull { it.contentDescription?.toString() == "Orbit is reading photos 21 to 40 of 40" }
+                all.firstOrNull { it.contentDescription?.toString() == "Pagoda is reading photos 21 to 40 of 40" }
             }
             waitFor("the bar at half way", timeoutMs = 5_000) { all ->
                 all.firstOrNull {
@@ -281,7 +281,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             // 3. Stop while the second part is out, then Retry.
             click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop reply" } }, "Stop")
             val retry = waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
-            check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
+            check(screen().none { it.contentDescription?.toString()?.startsWith("Pagoda is reading photos") == true }) {
                 "The reading label stayed after Stop"
             }
             capture("stopped")
@@ -347,7 +347,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
     private fun stopDuringFirstPartAndLeave(fake: FakeProvider, firstPart: CountDownLatch) {
         click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop reply" } }, "Stop")
         waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
-        check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
+        check(screen().none { it.contentDescription?.toString()?.startsWith("Pagoda is reading photos") == true }) {
             "The reading label stayed after Stop"
         }
         check(screen().none { it.contentDescription?.toString() == PROGRESS_LABEL }) {
@@ -472,7 +472,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
                     val kind = when {
                         text.contains("This part has photos 1 to 20.") -> Kind.PART_1
                         text.contains("This part has photos 21 to 40.") -> Kind.PART_2
-                        text.contains("[Orbit note:") -> Kind.ANSWER
+                        text.contains("[Pagoda note:") -> Kind.ANSWER
                         else -> Kind.OTHER
                     }
                     seen += Seen(kind, images, text, authorized)

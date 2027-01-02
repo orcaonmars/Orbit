@@ -70,11 +70,11 @@ class CompanionStatusTextTest {
     @Test
     fun pairedSummaryCountsSharedFoldersOrAsksToShareOne() {
         assertEquals(
-            "Orbit can ask to look inside 1 shared folder, read-only.",
+            "Pagoda can ask to look inside 1 shared folder, read-only.",
             CompanionStatusText.summary(true, health("paired", roots = 1))[1]
         )
         assertEquals(
-            "Orbit can ask to look inside 3 shared folders, read-only.",
+            "Pagoda can ask to look inside 3 shared folders, read-only.",
             CompanionStatusText.summary(true, health("paired", roots = 3))[1]
         )
         assertEquals(

@@ -15,7 +15,7 @@
     <string name="model_transfer_foreground">Android 无法启动后台下载，下载已停止。</string>
     <string name="model_transfer_access">Android 无法访问文件或网络，下载已停止。</string>
     <string name="model_transfer_user_cancelled">你已取消下载。</string>
-    <string name="model_transfer_app_cancelled">Orbit 已取消下载。</string>
+    <string name="model_transfer_app_cancelled">Pagoda 已取消下载。</string>
     <string name="model_transfer_system_network">网络不再满足要求，Android 已中止下载。</string>
     <string name="model_transfer_system_storage">存储空间不再满足要求，Android 已中止下载。</string>
     <string name="model_transfer_system_limit">达到后台运行时间或用量限制，Android 已中止下载。</string>

@@ -134,7 +134,7 @@ abstract class OrbitUserFlows {
     private val messageBox = hasContentDescription("Message") and hasSetTextAction()
 
     private fun addProvider() {
-        shown(hasText("Welcome to Orbit"))
+        shown(hasText("Welcome to Pagoda"))
         tap("More providers")
         tap("More: local servers and custom")
         tap("LM Studio")
@@ -149,7 +149,7 @@ abstract class OrbitUserFlows {
         launch()
         addProvider()
         shown(messageBox)
-        compose.onNodeWithText("Welcome to Orbit").assertDoesNotExist()
+        compose.onNodeWithText("Welcome to Pagoda").assertDoesNotExist()
         assertTrue(calls.isEmpty())
     }
 
@@ -306,7 +306,7 @@ abstract class OrbitUserFlows {
         close()
         launch() // New Activity, screen and stores in the same Robolectric process; no process-death claim.
         shown(messageBox)
-        compose.onNodeWithText("Welcome to Orbit").assertDoesNotExist()
+        compose.onNodeWithText("Welcome to Pagoda").assertDoesNotExist()
         compose.onNode(messageBox).assertIsDisplayed().performTextInput(QUESTION)
         compose.onNodeWithContentDescription("Send message").performClick()
         shown(hasText(REPLY))
@@ -316,16 +316,16 @@ abstract class OrbitUserFlows {
     @Test fun pairingRejectsAnIncompleteCodeBeforeConnecting() {
         launch()
         tap("A model on your PC")
-        tap("Orbit Desktop")
+        tap("Pagoda Desktop")
         val review = compose.onNode(hasText("Review code") and hasClickAction())
         review.performScrollTo().assertIsNotEnabled()
         val field = compose.onNode(hasContentDescription("Pairing code") and hasSetTextAction())
         field.performScrollTo().performTextInput("museum")
         review.performScrollTo().performClick()
-        shown(hasText("That code could not be read. Use the full pairing code from Orbit Desktop."))
+        shown(hasText("That code could not be read. Use the full pairing code from Pagoda Desktop."))
         field.performTextReplacement("orbit-desk:2:demo")
         review.performScrollTo().performClick()
-        shown(hasText("This code is from a newer Orbit Desktop. Update Orbit on this phone, then scan again."))
+        shown(hasText("This code is from a newer Pagoda Desktop. Update Pagoda on this phone, then scan again."))
         compose.onNodeWithText("Pair this phone").assertDoesNotExist()
     }
 

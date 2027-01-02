@@ -65,7 +65,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertEquals(listOf("Not checked yet. Tap Check pairing."), before)
         assertEquals(
-            listOf("Connected to your PC.", "Orbit can ask to look inside 2 shared folders, read-only."),
+            listOf("Connected to your PC.", "Pagoda can ask to look inside 2 shared folders, read-only."),
             after
         )
         assertFalse(ChatScrollPolicy.shouldFollow(following, sentNewMessage = false, flippedVersion = false))
@@ -80,7 +80,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertEquals("Paired with your PC", CompanionStatusText.headline(paired = true))
         assertEquals(
-            "Orbit can ask to look inside 1 shared folder, read-only.",
+            "Pagoda can ask to look inside 1 shared folder, read-only.",
             CompanionStatusText.summary(true, health("paired", roots = 1, workEnabled = true, pairedPhones = 1))[1]
         )
         assertTrue(ChatScrollPolicy.shouldFollow(following, sentNewMessage = false, flippedVersion = false))
@@ -179,7 +179,7 @@ class CompanionStatusUxWorkflowTest {
                 CompanionStatusText.safetyWarning(loose)
             )
             assertEquals(
-                "Orbit can ask to look inside 3 shared folders, read-only.",
+                "Pagoda can ask to look inside 3 shared folders, read-only.",
                 CompanionStatusText.summary(true, loose)[1]
             )
             assertTrue(ChatScrollPolicy.shouldFollow(following, sentNewMessage = false, flippedVersion = false))

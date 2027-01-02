@@ -158,7 +158,7 @@ internal fun rememberBackupExporter(session: ChatBackupExport): () -> Unit {
     }
 }
 
-/** The chats files Orbit kept because it couldn't read all of them, each with a tap that saves a copy elsewhere. */
+/** The chats files Pagoda kept because it couldn't read all of them, each with a tap that saves a copy elsewhere. */
 @Composable
 internal fun rememberOldChats(): List<Pair<String, () -> Unit>> {
     val context = LocalContext.current
