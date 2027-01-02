@@ -161,6 +161,14 @@ class LibraryLayoutTest {
         compose.runOnIdle { assertEquals(listOf(first.id to false, second.id to true), changes) }
     }
 
+    @Config(qualifiers = "zh-rCN")
+    @Test fun foundChatsAreCountedInChinese() {
+        drawer(ChatUiState(isLoading = false, projects = listOf(project), conversations = listOf(chat)))
+        compose.onNodeWithContentDescription("搜索对话").performTextInput("redwoods")
+        await("对话（1）")
+        compose.onNodeWithText("Chats (1)").assertDoesNotExist()
+    }
+
     @Test fun anArchivedHitCanBeFiledFromItsAccessibilityAction() {
         val other = Project("next", "Spring collection")
         var destination: Pair<String, String?>? = null

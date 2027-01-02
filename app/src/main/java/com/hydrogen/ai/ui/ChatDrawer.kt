@@ -340,9 +340,9 @@ internal fun ConversationDrawerContent(
                 }
                 val previews = results?.previews.orEmpty()
                 // Search shows one flat "Results" list and the archive one flat list; otherwise pinned chats, then by date.
-                val sections: List<Pair<String, List<Conversation>>> = remember(chats, searching, inArchive) {
+                val sections: List<Pair<String, List<Conversation>>> = remember(chats, searching, inArchive, uiResources) {
                     when {
-                        searching -> if (chats.isEmpty()) emptyList() else listOf("Chats (" + chats.size + ")" to chats)
+                        searching -> if (chats.isEmpty()) emptyList() else listOf(uiResources.getString(R.string.drawer_chats_found, chats.size) to chats)
                         inArchive -> if (chats.isEmpty()) emptyList() else listOf("" to chats)
                         else -> groupForDrawer(chats)
                     }

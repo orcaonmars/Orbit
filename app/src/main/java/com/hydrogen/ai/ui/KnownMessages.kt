@@ -36,6 +36,11 @@ internal object KnownMessages {
         R.string.say_drafts_unreadable,
         R.string.say_recording_interrupted,
         R.string.say_assistant_gone,
+        R.string.say_pack_none,
+        R.string.say_pack_newer,
+        R.string.say_pack_needs_text,
+        R.string.say_voice_needs_ok,
+        R.string.say_phone_model_missing,
         R.string.say_assistant_newer,
         R.string.say_assistant_no_code,
         R.string.say_check_fields,
@@ -106,5 +111,8 @@ internal object KnownMessages {
         R.string.say_photos_grids,
         R.string.say_photos_one_grid_dropped,
         R.string.say_photos_grids_dropped,
+        R.string.say_pack_limit,
+        R.string.say_pack_title_long,
+        R.string.say_pack_text_long,
     )
 }
