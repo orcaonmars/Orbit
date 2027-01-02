@@ -1216,7 +1216,14 @@ internal class DeskController(
         if (draft.isBlank()) return
         submit {
             uncertain = true
-            send(id, draft)
+            try {
+                send(id, draft)
+            } catch (refusal: DeskRefusal) {
+                // The PC took nothing and will listen again in a moment, so the words stay ready to send.
+                if (refusal.code != "busy" && refusal.code != "rate-limited") throw refusal
+                problem = refusal.reason
+                return@submit
+            }
             draft = ""
             openSnapshot(id)
         }
