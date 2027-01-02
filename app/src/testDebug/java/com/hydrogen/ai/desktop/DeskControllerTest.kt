@@ -358,6 +358,47 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun aFollowUpThePcHasNoTimeForKeepsItsTextAndTask() = runBlocking {
+        withTimeout(60_000) {
+            for (code in listOf("busy", "rate-limited")) DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage())
+                val draft = "Check the opening hours too. 也检查开放时间。"
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        read("task.get")
+                        reply(TEST_TASK)
+                        assertEquals(draft, read("task.send").string("text"))
+                        deny(code)
+                        // Sent once more only after another tap.
+                        assertEquals(draft, read("task.send").string("text"))
+                        reply()
+                        read("task.get")
+                        reply(TEST_TASK)
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.tasks.isNotEmpty() }
+                controller.open("t1")
+                until { !controller.busy && controller.task != null }
+                controller.changeDraft(draft)
+                controller.followUp()
+                until { !controller.busy && controller.problem != null }
+                assertEquals("t1", controller.task?.summary?.id)
+                assertEquals(draft, controller.draft)
+                controller.followUp()
+                until { !controller.busy && controller.draft.isEmpty() }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     // orbit-desktop docs/PROTOCOL.md v1: step.decide is not replayable. Only task.get
     // can restore a trusted, subscribed preview after a dropped connection.
     @Test fun reconnectsWithAFreshSnapshotAndNeverReplaysAnUnacknowledgedDecision() = runBlocking {
