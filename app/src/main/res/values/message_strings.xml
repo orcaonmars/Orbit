@@ -28,6 +28,8 @@
     <string name="say_server_not_list">Server at %1$s did not return an OpenAI-compatible model list.</string>
     <string name="say_server_no_models">Server at %1$s lists no models. Load a model there (e.g. in LM Studio), then try again.</string>
     <string name="say_wifi_unreachable">Couldn\'t reach your AI server over Wi-Fi. Check that it\'s running with \"Serve on Local Network\" on and that this phone is on the same Wi-Fi, then tap Try again.</string>
+    <string name="companion_wifi_unreachable">Can\'t reach your PC at %1$s. Check that Wi-Fi mode is on for file sharing on your PC, that both are on the same Wi-Fi, and that Windows allowed Private networks.</string>
+    <string name="locale_can_t_reach_your_pc_this_address_only">Can\'t reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC and tap Pair again.</string>
     <string name="say_wifi_unreachable_at">Couldn\'t reach %1$s over Wi-Fi. Check that the phone and PC are on the same Wi-Fi and the server is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST to the PC\'s private address and port, then restart it. Windows may ask to allow it: choose Private networks only.</string>
     <string name="say_not_connected">Orbit isn\'t connected to an AI yet. Your message is saved: tap Set up, then Retry.</string>
     <string name="say_needs_token">This server needs an access token. Add it in Set up, then tap Try again.</string>

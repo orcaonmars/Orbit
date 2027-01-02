@@ -28,6 +28,8 @@
     <string name="say_server_not_list">%1$s 的服务器没有返回 OpenAI 兼容的模型列表。</string>
     <string name="say_server_no_models">%1$s 的服务器没有列出模型。请先在那里加载模型（例如用 LM Studio），再重试。</string>
     <string name="say_wifi_unreachable">无法通过 Wi-Fi 连接你的 AI 服务器。请确认它正在运行并已开启“Serve on Local Network”，手机也连着同一个 Wi-Fi，再点「重试」。</string>
+    <string name="companion_wifi_unreachable">无法访问位于 %1$s 的电脑。请确认电脑的文件共享已打开 Wi-Fi 模式、两台设备连接同一个 Wi-Fi，并且 Windows 已允许专用网络。</string>
+    <string name="locale_can_t_reach_your_pc_this_address_only">无法访问电脑。此地址仅适用于 USB。要使用 Wi-Fi，请在电脑上打开 Wi-Fi 模式，再点「重新配对」。</string>
     <string name="say_wifi_unreachable_at">无法通过 Wi-Fi 连接 %1$s。请确认手机和电脑连着同一个 Wi-Fi，且服务器正在运行。LM Studio：开启“Serve on Local Network”。Ollama：把 OLLAMA_HOST 设为电脑的局域网地址和端口，然后重启。Windows 询问是否允许时，只选择“专用网络”。</string>
     <string name="say_not_connected">Orbit 还没有连接 AI。消息已保存：请先点「设置」，再点「重试」。</string>
     <string name="say_needs_token">此服务器需要访问令牌。请到设置中添加，再点「重试」。</string>

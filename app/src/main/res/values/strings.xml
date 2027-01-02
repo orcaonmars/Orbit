@@ -903,7 +903,6 @@
     <string name="reply_interrupted_partial">The reply stopped when Orbit closed. The text above is what arrived.</string>
     <string name="reply_interrupted_nothing">The reply stopped when Orbit closed. None of it had arrived.</string>
     <string name="companion_approval_request">Approval request: %1$s</string>
-    <string name="companion_wifi_unreachable">Can\'t reach your PC at %1$s. Check that Wi-Fi mode is on for file sharing on your PC, that both are on the same Wi-Fi, and that Windows allowed Private networks.</string>
     <string name="companion_pc_proof_missing">Update file sharing on your PC and pair again with a new code. Nothing was saved.</string>
     <string name="companion_pc_proof_failed">This PC couldn\'t prove it showed you that code. Nothing was saved. Check the address and pair again with a new code.</string>
     <string name="companion_unpaired_on_pc">This phone is unpaired on your PC. Choose Pair again to use a new code.</string>
@@ -1668,7 +1667,6 @@
     <string name="locale_approval_is_still_pending_tap_wait_or_check">Approval %1$s is still PENDING. Tap Wait or Check Once to continue checking.</string>
     <string name="locale_approval_requested_approve_it_on_your_pc">Approval %1$s requested. Approve it on your PC.</string>
     <string name="locale_can_t_reach_your_pc_check_that_your">Can\'t reach your PC. Check that it is sharing files and the address is right, then tap Check pairing.</string>
-    <string name="locale_can_t_reach_your_pc_this_address_only">Can\'t reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC and tap Pair again.</string>
     <string name="locale_checking_connection_to_your_pc">Checking your PC…</string>
     <string name="locale_cleared_active_pc_work_approval_result">Cleared active PC Work approval/result.</string>
     <string name="locale_completing_encrypted_pairing_with_your_pc">Completing encrypted pairing with your PC…</string>
