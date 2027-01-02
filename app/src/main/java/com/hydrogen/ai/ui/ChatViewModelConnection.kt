@@ -80,6 +80,10 @@ fun ChatViewModel.saveRelaySettings(
         ProviderRoute.LOCAL_OFFLINE, ProviderRoute.PC_MODEL -> ""
     }
     val previous = _uiState.value.relayConfig
+    // A phone or PC model has no key to ask about. Starting with one leaves the choice for the first key unmade.
+    val noKeyYet = token == null && !previous.isConfigured &&
+        (route == ProviderRoute.LOCAL_OFFLINE || route == ProviderRoute.PC_MODEL)
+    val rememberKeys = rememberTokenInKeystore || noKeyYet
     // Keys are looked up by service/origin; switching retains each provider's own key.
     val draft = previous.copy(
         route = route,
@@ -94,7 +98,7 @@ fun ChatViewModel.saveRelaySettings(
         maxContextTokensBudget = maxContextTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
         maxImagesPerRequest = maxImages.coerceIn(0, com.hydrogen.ai.model.ImageLimits.MAX_SETTING),
         streamingEnabled = streamingEnabled,
-        rememberTokenInKeystore = rememberTokenInKeystore,
+        rememberTokenInKeystore = rememberKeys,
         webSearchEnabled = webSearchEnabled,
         reasoningMode = reasoningMode,
         openAiProtocol = if (route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
@@ -116,8 +120,8 @@ fun ChatViewModel.saveRelaySettings(
     val sameConnection = cleaned.route == previous.route && cleaned.effectiveBaseUrl == previous.effectiveBaseUrl && token == null
     if (!sameConnection) modelListGeneration++
     val compositeStore = credentialStore as? CompositeRelayCredentialStore
-    compositeStore?.persistEnabled = rememberTokenInKeystore
-    if (!rememberTokenInKeystore) {
+    compositeStore?.persistEnabled = rememberKeys
+    if (!rememberKeys) {
         credentialStore.clearPersistedTokens()
     }
     configStore.saveConfig(cleaned)
