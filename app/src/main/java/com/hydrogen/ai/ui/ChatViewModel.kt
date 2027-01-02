@@ -483,6 +483,13 @@ class ChatViewModel(
                 attempt("API keys") { credentialStore.clearAllTokensForPrivacy() }
                 attempt("tool servers") { toolServers?.clear() }
                 attempt("model settings") { configStore.resetForPrivacy() }
+                attempt("model settings") {
+                    val none = com.hydrogen.ai.data.RelayOrder()
+                    relayOrderStore.save(none)
+                    relayOrder = none
+                    relayPlanCache = null
+                    _uiState.update { it.copy(relayOrder = none) }
+                }
                 val current = _uiState.value
                 val attachmentUris = (
                     current.conversations.flatMap { c ->

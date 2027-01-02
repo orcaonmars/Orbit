@@ -330,6 +330,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val privacyCategories = mapOf(
             "PC pairing" to R.string.locale_pc_pairing,
             "API keys" to R.string.locale_api_keys,
+            "tool servers" to R.string.locale_tool_servers,
             "model settings" to R.string.locale_connection_settings,
             "unsent drafts" to R.string.locale_unsent_drafts,
             "recovery copies" to R.string.locale_recovery_copies,
