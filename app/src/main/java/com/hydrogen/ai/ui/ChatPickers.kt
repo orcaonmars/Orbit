@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 // The phone's own screens for adding something to a chat: photos, the camera, files, and a backup to restore.
+
+/** Opens a picker. False, with a notice, on a phone that has none or doesn't allow it. */
+internal fun <I> ActivityResultLauncher<I>.launchOrSay(input: I): Boolean = try {
+    launch(input)
+    true
+} catch (_: ActivityNotFoundException) {
+    OrbitNotices.show(R.string.ui_no_file_picker_is_available_on_this_phone)
+    false
+}
 
 internal class ChatPickers(
     val photos: () -> Unit,
@@ -117,7 +127,7 @@ internal fun rememberChatPickers(
     }
     val pickImages: () -> Unit = {
         pendingImageChat = viewModel.uiState.value.activeConversationId
-        if (pendingImageChat != null) imagePicker.launch("image/*")
+        if (pendingImageChat != null && !imagePicker.launchOrSay("image/*")) pendingImageChat = null
     }
     // "Camera": the phone's camera app saves into one temporary cache file that we hand it through
     // FileProvider; the photo is then copied into Hydrogen's attachment folder like a picked image
@@ -184,7 +194,7 @@ internal fun rememberChatPickers(
     }
     return ChatPickers(pickImages, if (cameraAvailable) takePhoto else null) {
         pendingFileChat = viewModel.uiState.value.activeConversationId
-        if (pendingFileChat != null) filePicker.launch(arrayOf("*/*"))
+        if (pendingFileChat != null && !filePicker.launchOrSay(arrayOf("*/*"))) pendingFileChat = null
     }
 }
 
