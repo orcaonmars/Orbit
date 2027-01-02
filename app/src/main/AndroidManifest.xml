@@ -58,9 +58,11 @@
         <!-- Android's WebView draws diagrams from files inside Orbit. It must not report usage or look up addresses. -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+        <!-- One window only. Each one keeps every chat in memory, so a second would save over the first one's chats. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Orbit.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
