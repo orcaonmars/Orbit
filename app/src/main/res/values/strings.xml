@@ -1921,6 +1921,7 @@
     <string name="locale_of_kept_on_device">%1$d of %2$d, %3$s, kept on device</string>
     <string name="locale_pc_pairing">PC pairing</string>
     <string name="locale_personal_profile">personal profile</string>
+    <string name="locale_tool_servers">tool servers</string>
     <string name="locale_projects">projects</string>
     <string name="locale_recovery_copies">recovery copies</string>
     <string name="locale_removed_from_the_project">Removed from the project.</string>

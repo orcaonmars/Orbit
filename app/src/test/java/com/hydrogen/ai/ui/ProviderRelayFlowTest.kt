@@ -114,6 +114,18 @@ class ProviderRelayFlowTest {
             relayOrderStore = InMemoryRelayOrderStore(order), elapsedMillis = { 0L }) { 5_000L }
     }
 
+    @Test fun deletingAllLocalDataForgetsTheBackupProviders() = runTest(dispatcher) {
+        val order = InMemoryRelayOrderStore(RelayOrder(enabled = true, backups = listOf(backup)))
+        val vm = ChatViewModel(Store(), Config(google), InMemoryRelayCredentialStore(), Backend(), relayOrderStore = order) { 5_000L }
+        advanceUntilIdle()
+        var complete = false
+        vm.deleteAllLocalData(onFinished = { complete = it })
+        advanceUntilIdle()
+        assertTrue(complete)
+        assertEquals(RelayOrder(), order.load())
+        assertEquals(RelayOrder(), vm.uiState.value.relayOrder)
+    }
+
     @Test fun offlineFailureNeverOffersOrCallsAnEnabledHostedBackup() = runTest(dispatcher) {
         val hosted = Backend()
         var localCalls = 0

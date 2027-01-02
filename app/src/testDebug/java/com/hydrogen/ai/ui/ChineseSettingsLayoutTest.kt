@@ -365,6 +365,8 @@ class ChineseSettingsLayoutTest {
             copy.message("Shared: adding photos to the draft, 3 photo(s) over the 500-photo limit skipped."))
         assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的模型、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
             copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved models, prompts, assistants or cached files. Retry in Privacy and data."))
+        assertEquals("部分本机数据无法删除：工具服务器。请在「隐私和数据」中重试。",
+            copy.message("Some local data couldn't be deleted: tool servers. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
     }
