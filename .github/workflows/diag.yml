@@ -12,9 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, n: 0, mode: caught, pace: 250, cores: 2, image: 'system-images;android-26;default;x86_64' }
-          - { api: 30, n: 0, mode: caught, pace: 250, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 35, n: 0, mode: caught, pace: 250, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 30, n: 0, mode: caught, pace: 50, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 1, mode: caught, pace: 50, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 2, mode: caught, pace: 50, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
