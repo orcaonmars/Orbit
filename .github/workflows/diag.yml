@@ -12,19 +12,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 30, n: 0, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 1, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 2, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 3, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 4, mode: taps, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 0, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 1, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 2, mode: control, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 0, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 1, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 2, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 3, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
-          - { api: 30, n: 4, mode: setup, cores: 2, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 0, mode: perf, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 1, mode: perf, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 30, n: 2, mode: perf, cores: 4, image: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 35, n: 0, mode: perf, cores: 4, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 1, mode: perf, cores: 4, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 0, mode: full, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 1, mode: full, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 2, mode: full, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 3, mode: full, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 35, n: 4, mode: full, cores: 2, image: 'system-images;android-35;google_apis;x86_64' }
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
