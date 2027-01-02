@@ -118,3 +118,9 @@ internal fun HttpURLConnection.postOnce(body: ByteArray, steps: RequestSteps): I
 }
 
 private const val WRITE_BYTES = 16 * 1024
+
+/** How long a chat request may hear nothing, the same as for a model on a paired PC. */
+internal const val REPLY_TIMEOUT_MS = 5 * 60_000
+
+/** The same for a connection test or a model list. */
+internal const val CHECK_TIMEOUT_MS = 60_000
