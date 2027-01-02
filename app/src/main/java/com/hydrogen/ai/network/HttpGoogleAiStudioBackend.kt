@@ -36,7 +36,7 @@ import kotlinx.serialization.json.put
 class HttpGoogleAiStudioBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
-    private val readTimeoutMs: Int = 60_000,
+    private val readTimeoutMs: Int = REPLY_TIMEOUT_MS,
     /** Metadata transport seam for synthetic model-list tests; generation keeps its fixed official endpoint. */
     private val openModelConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     /** The same for sending a chat: tests take the official address and answer from a local server instead. */
@@ -97,7 +97,7 @@ class HttpGoogleAiStudioBackend(
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs.coerceAtLeast(1)
-                    readTimeout = readTimeoutMs.coerceAtLeast(1)
+                    readTimeout = minOf(readTimeoutMs, CHECK_TIMEOUT_MS).coerceAtLeast(1)
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("x-goog-api-key", apiKey)
                 }
@@ -148,7 +148,7 @@ class HttpGoogleAiStudioBackend(
                             instanceFollowRedirects = false
                             requestMethod = "GET"
                             connectTimeout = connectTimeoutMs.coerceAtLeast(1)
-                            readTimeout = readTimeoutMs.coerceAtLeast(1)
+                            readTimeout = minOf(readTimeoutMs, CHECK_TIMEOUT_MS).coerceAtLeast(1)
                             setRequestProperty("Accept", "application/json")
                             setRequestProperty("x-goog-api-key", apiKey)
                         }

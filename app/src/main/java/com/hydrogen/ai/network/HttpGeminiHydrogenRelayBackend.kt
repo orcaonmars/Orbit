@@ -61,12 +61,15 @@ internal fun openRouterAppHeaders(endpoint: URL): Map<String, String> =
 class HttpGeminiHydrogenRelayBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
-    private val readTimeoutMs: Int = 60_000,
+    /** A chat may stay quiet this long: a model can load, or think, for minutes before its first word. */
+    private val readTimeoutMs: Int = REPLY_TIMEOUT_MS,
     /** Tests only: dial another address than the one in the URL (e.g. a fake server on 127.0.0.1). */
     private val lanDialAddress: (ByteArray) -> ByteArray = { it },
     /** The same for sending a chat to a hosted address. */
     private val openChatConnection: (URL) -> HttpURLConnection = ::providerConnection
 ) : ChatBackend {
+    /** A connection test or a model list answers at once or not at all. */
+    private val checkTimeoutMs = minOf(readTimeoutMs, CHECK_TIMEOUT_MS)
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
         withContext(Dispatchers.IO) {
@@ -99,7 +102,7 @@ class HttpGeminiHydrogenRelayBackend(
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
+                    readTimeout = checkTimeoutMs
                     setRequestProperty("Accept", "application/json")
                     if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
                 }
@@ -532,7 +535,7 @@ class HttpGeminiHydrogenRelayBackend(
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
+                readTimeout = checkTimeoutMs
                 setRequestProperty("Accept", "application/json")
                 if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
             }
@@ -603,7 +606,7 @@ class HttpGeminiHydrogenRelayBackend(
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
+                readTimeout = checkTimeoutMs
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Authorization", "Bearer "+token)
             }
@@ -642,7 +645,7 @@ class HttpGeminiHydrogenRelayBackend(
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
+                readTimeout = checkTimeoutMs
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Authorization", "Bearer $token")
             }
@@ -713,7 +716,7 @@ class HttpGeminiHydrogenRelayBackend(
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
+                    readTimeout = checkTimeoutMs
                     setRequestProperty("Accept", "application/json")
                     if (token.isNotEmpty() && !publicCatalog) setRequestProperty("Authorization", "Bearer $token")
                 }
@@ -777,7 +780,7 @@ class HttpGeminiHydrogenRelayBackend(
             headers = headers,
             body = body,
             connectTimeoutMs = connectTimeoutMs,
-            readTimeoutMs = readTimeoutMs,
+            readTimeoutMs = if (method == "GET") checkTimeoutMs else readTimeoutMs,
             onSocket = onSocket,
             onStep = onStep
         )
