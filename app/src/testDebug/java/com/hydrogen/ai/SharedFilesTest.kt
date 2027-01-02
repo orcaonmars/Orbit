@@ -2,6 +2,7 @@ package com.hydrogen.ai
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import com.hydrogen.ai.model.ShareIntentParser
@@ -31,6 +32,16 @@ class SharedFilesTest {
             for (type in listOf("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/json", "text/plain", "text/csv", "image/png")) assertTrue("$action $type", takes(action, type))
             assertFalse(action, takes(action, "video/mp4"))
+        }
+    }
+
+    /** Each chat window holds every chat in memory, so a second one saves over what was written in the first. */
+    @Test fun aShareOrTheAssistantNeverOpensASecondChatWindow() {
+        for (intent in listOf(Intent(Intent.ACTION_SEND).setType("text/plain"), Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/png"),
+            Intent(Intent.ACTION_ASSIST), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))) {
+            val window = app.packageManager.queryIntentActivities(intent.setPackage(app.packageName), 0)
+                .single { it.activityInfo.name == MainActivity::class.java.name }.activityInfo
+            assertEquals(intent.action, ActivityInfo.LAUNCH_SINGLE_TASK, window.launchMode)
         }
     }
 
