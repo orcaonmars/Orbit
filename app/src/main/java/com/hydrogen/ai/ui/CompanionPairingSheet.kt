@@ -147,7 +147,7 @@ fun CompanionPairingSheet(
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
                 companionState.errorMessage?.takeIf { submitted || savedLink == null }?.let { error ->
-                    OrbitProblem(pcErrorCopy(error).text(uiResources))
+                    OrbitProblem(companionNotice(uiResources, error, companionState))
                 }
                 Text(
                     text = uiResources.getString(R.string.ui_on_wi_fi_turn_on_wi_fi_mode_on, CompanionDefaults.defaultUrl()),
@@ -522,7 +522,7 @@ private fun CompanionWorkSection(
                 selected = selectedAction == action,
                 onClick = { if (!busy) selectedAction = action },
                 enabled = !busy,
-                label = { Text(action.displayName) }
+                label = { Text(action.label(uiResources)) }
             )
         }
     }
@@ -569,10 +569,10 @@ private fun CompanionWorkSection(
     }
 
     companionState.errorMessage?.let { err ->
-        OrbitProblem(text = err, style = MaterialTheme.typography.bodySmall)
+        OrbitProblem(text = companionNotice(uiResources, err, companionState), style = MaterialTheme.typography.bodySmall)
     } ?: companionState.statusMessage?.let { msg ->
         Text(
-            text = msg,
+            text = companionNotice(uiResources, msg, companionState),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -620,7 +620,7 @@ private fun CompanionApprovalCard(
             // "Approval " stays at the start: QA scripts match it on screen.
             Text(
                 text = LocalResources.current.getString(R.string.companion_approval_request,
-                    WorkActionType.values().firstOrNull { it.wireName == approval.actionType }?.displayName ?: approval.actionType),
+                    WorkActionType.values().firstOrNull { it.wireName == approval.actionType }?.label(uiResources) ?: approval.actionType),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -631,7 +631,8 @@ private fun CompanionApprovalCard(
             )
             if (approval.isAssistantProposed) {
                 Text(
-                    text = approval.reason?.let { "Suggested by Orbit in chat: “$it”" } ?: "Suggested by Orbit in chat.",
+                    text = approval.reason?.let { uiResources.getString(R.string.companion_suggested_reason, it) }
+                        ?: uiResources.getString(R.string.companion_suggested),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -733,7 +734,7 @@ private fun CompanionWorkTaskCard(
                 }
             )
             Text(
-                text = (WorkActionType.values().firstOrNull { it.wireName == task.actionType }?.displayName ?: task.actionType) +
+                text = (WorkActionType.values().firstOrNull { it.wireName == task.actionType }?.label(uiResources) ?: task.actionType) +
                     ", ${task.targetName}",
                 style = MaterialTheme.typography.bodySmall
             )
@@ -945,6 +946,10 @@ private fun companionNotice(resources: Resources, text: String, state: Companion
         "Completing encrypted pairing with your PC…" -> R.string.locale_completing_encrypted_pairing_with_your_pc
         "Unpairing from your PC…" -> R.string.locale_unpairing_from_your_pc
         "Couldn't save the PC pairing. Try pairing again." -> R.string.locale_couldn_t_save_the_pc_pairing_try_pairing
+        "Update file sharing on your PC and pair again with a new code. Nothing was saved." -> R.string.companion_pc_proof_missing
+        "This PC couldn't prove it showed you that code. Nothing was saved. Check the address and pair again with a new code." -> R.string.companion_pc_proof_failed
+        "This phone is unpaired on your PC. Choose Pair again to use a new code." -> R.string.companion_unpaired_on_pc
+        "Pairing checked." -> R.string.companion_pairing_checked
         "PC files paired." -> R.string.locale_pc_files_paired
         "PC files removed from this phone." -> R.string.locale_pc_files_removed_from_this_phone
         "Already unpaired on your PC; cleared on this phone." -> R.string.locale_already_unpaired_on_your_pc_cleared_on_this
@@ -955,8 +960,8 @@ private fun companionNotice(resources: Resources, text: String, state: Companion
         "Target path on Windows PC is required." -> R.string.locale_target_path_on_windows_pc_is_required
         "Sent to your PC. Approve or deny it there." -> R.string.locale_sent_to_your_pc_approve_or_deny_it
         "Target path is missing for approved request." -> R.string.locale_target_path_is_missing_for_approved_request
-        "Can't reach your PC. This address only works over USB. For Wi-Fi, turn on Wi-Fi mode there and pair again." -> R.string.locale_can_t_reach_your_pc_this_address_only
-        "Can't reach your PC. Check that it is sharing files and the address is right, then tap Check pairing." -> R.string.locale_can_t_reach_your_pc_check_that_your
+        CompanionStatusText.unreachable(loopback = true) -> R.string.locale_can_t_reach_your_pc_this_address_only
+        CompanionStatusText.unreachable(loopback = false) -> R.string.locale_can_t_reach_your_pc_check_that_your
         else -> null
     }
     if (fixed != null) return resources.getString(fixed)
@@ -973,8 +978,42 @@ private fun companionNotice(resources: Resources, text: String, state: Companion
             resources.getString(R.string.locale_explicit_windows_owner_approval_is_required_current_state, approval.status)
         task != null && text == "Work task ${task.taskId}: ${task.status} (${task.progressPercent}%)." ->
             resources.getString(R.string.locale_work_task, task.taskId, task.status, task.progressPercent)
-        else -> pcErrorCopy(text).text(resources)
+        else -> companionDetail(resources, text) ?: pcErrorCopy(text).text(resources)
     }
+}
+
+internal fun WorkActionType.label(resources: Resources): String = resources.getString(when (this) {
+    WorkActionType.LIST_DIRECTORY -> R.string.companion_list_directory
+    WorkActionType.READ_FILE_PREVIEW -> R.string.companion_read_preview
+})
+
+/** The phone's own sentences with an address, request or file in them. */
+private val companionDetails = listOf(
+    """Can't reach your PC at ([0-9.]+)\. Check that Wi-Fi mode is on .*""" to R.string.companion_wifi_unreachable,
+    """Your PC stopped accepting file requests from this phone \((.+)\)\. Use a new code .*""" to R.string.companion_access_stopped,
+    """Waiting for explicit approval on your PC \((.+)\)…""" to R.string.companion_waiting_approval,
+    """Approval (\S+) was ([A-Z]+) on your PC\. Request it again .*""" to R.string.companion_approval_ended,
+    """Approval (\S+) APPROVED on Windows PC\. Ready to run\.""" to R.string.companion_approval_ready,
+    """Approval (\S+): ([A-Z]+)\.""" to R.string.companion_approval_status,
+    """Stopped waiting for approval (\S+)\. Tap .*""" to R.string.companion_stopped_waiting,
+    """Work task (\S+) is still active; tap .*""" to R.string.companion_task_still_active,
+    """Work task (\S+): ([A-Z]+)\.""" to R.string.companion_task_status,
+    """Starting approved (.+) task\.\.\.""" to R.string.companion_task_starting,
+    """(Staged .+\.) Approval (\S+) \(([A-Z]+)\) was for a different target and no longer applies\.""" to R.string.companion_staged_detached,
+    """Staged next chunk for (.+) from byte (\d+)\. Request .*""" to R.string.companion_staged_next,
+    """Staged (.+?) for '(.+)'\. Request .*""" to R.string.companion_staged,
+).map { (english, id) -> Regex(english) to id }
+
+private fun companionDetail(resources: Resources, text: String): String? {
+    for ((english, id) in companionDetails) {
+        val words = english.matchEntire(text)?.groupValues?.drop(1) ?: continue
+        val shown = words.map { word ->
+            WorkActionType.values().firstOrNull { it.displayName == word }?.label(resources)
+                ?: if (word.startsWith("Staged ")) companionDetail(resources, word) ?: word else word
+        }
+        return resources.getString(id, *shown.toTypedArray())
+    }
+    return null
 }
 
 internal object CompanionPairingSheetHelper {
