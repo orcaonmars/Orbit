@@ -58,9 +58,9 @@ def read_answers(text):
 
 
 def score(key, text):
-    """Four separate results. A right answer with the wrong photos never counts as trusted."""
+    """Four separate results. A right answer with the wrong photos never counts as both right."""
     rows = read_answers(text)
-    result = {"answerable": 0, "right_answers": 0, "exact_evidence": 0, "trusted": 0, "photos_needed": 0, "photos_cited": 0,
+    result = {"answerable": 0, "right_answers": 0, "exact_evidence": 0, "both_right": 0, "photos_needed": 0, "photos_cited": 0,
               "unanswerable": 0, "correct_abstentions": 0, "invented_answers": 0, "false_abstentions": 0, "no_clear_line": 0,
               "questions": []}
     for question in key["questions"]:
@@ -86,7 +86,7 @@ def score(key, text):
             result["answerable"] += 1
             result["right_answers"] += right
             result["exact_evidence"] += exact
-            result["trusted"] += right and exact
+            result["both_right"] += right and exact
             result["photos_needed"] += len(best)
             result["photos_cited"] += len(best & (photos or set()))
             result["false_abstentions"] += abstained
@@ -96,7 +96,7 @@ def score(key, text):
 
 
 def complete(result):
-    return (result["trusted"] == result["answerable"] and result["photos_cited"] == result["photos_needed"]
+    return (result["both_right"] == result["answerable"] and result["photos_cited"] == result["photos_needed"]
             and result["correct_abstentions"] == result["unanswerable"])
 
 
@@ -135,7 +135,7 @@ def table(report, committed):
         problems = pipeline_problems(run, key)
         good = good and complete(result) and not problems
         n = result["answerable"]
-        cells = (f"{result['right_answers']}/{n}", f"{result['exact_evidence']}/{n}", f"{result['trusted']}/{n}",
+        cells = (f"{result['right_answers']}/{n}", f"{result['exact_evidence']}/{n}", f"{result['both_right']}/{n}",
                  f"{result['photos_cited']}/{result['photos_needed']}",
                  f"{result['correct_abstentions']}/{result['unanswerable']}", result["invented_answers"], run["counts"]["requests"])
         print("{:<7}{:<14}{:<14}{:<6}{:<21}{:<21}{:<10}{:<10}{}".format(run["set"], *cells, "; ".join(problems) or "ok"))
