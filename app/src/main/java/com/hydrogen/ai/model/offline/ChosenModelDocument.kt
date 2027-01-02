@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import com.hydrogen.ai.ui.launchOrSay
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ internal fun rememberModelDocumentPicker(onFinished: (Boolean) -> Unit): () -> U
             callback.value(ok)
         }
     }
-    return { launcher.launch(arrayOf("*/*")) }
+    return { launcher.launchOrSay(arrayOf("*/*")) }
 }
 
 private fun readChosenModel(context: Context, uri: Uri, active: () -> Unit): InstalledModel {
