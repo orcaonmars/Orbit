@@ -36,6 +36,7 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         "Camera unavailable. Copy the code as text from your PC." -> R.string.locale_camera_unavailable_copy_the_code_as_text_from
         "That code is too long. Copy just the pairing code." -> R.string.locale_that_code_is_too_long_copy_just_the
         "This code expired. Show a new code on your computer." -> R.string.locale_this_code_expired_show_a_new_code_on
+        "That code expired. Show a new code on your PC." -> R.string.locale_this_code_expired_show_a_new_code_on
         "Check the time on both devices and show a new code." -> R.string.locale_check_the_time_on_both_devices_and_show
         "Show a new pairing code on your PC and scan it again." -> R.string.locale_show_a_new_pairing_code_on_your_pc
         "No local address found. Connect the PC to your network and show a new code." -> R.string.locale_no_local_address_found_connect_the_pc_to
